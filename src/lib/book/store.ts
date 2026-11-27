@@ -181,6 +181,8 @@ export async function listBooks(): Promise<CatalogItem[]> {
           chapters: counts.chapters,
           passages: counts.passages,
           kind: entry.kind ?? "story",
+          ...(entry.subject ? { subject: entry.subject } : {}),
+          ...(entry.grade ? { grade: entry.grade } : {}),
           ...(entry.uploaded ? { uploaded: true } : {}),
         };
       } catch {

@@ -7,7 +7,7 @@ import { sentenceSpans, sentenceStartAtOrBefore, spanAt } from "./sentences";
 
 const texts = (text: string) => sentenceSpans(text).map((s) => text.slice(s.start, s.end));
 
-const raw = readFileSync(path.join(process.cwd(), "data", "alice.txt"), "utf8");
+const raw = readFileSync(path.join(process.cwd(), "src/lib/book/fixtures/alice.txt"), "utf8");
 const book = parseBook(raw, { id: "alice", title: "Alice", author: "Carroll", source: "test", language: "English" });
 
 describe("sentenceSpans", () => {

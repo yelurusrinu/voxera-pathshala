@@ -55,4 +55,6 @@ export interface CatalogItem {
   passages: number;
   uploaded?: boolean;
   kind?: BookKind;
+  subject?: string;
+  grade?: string;
 }

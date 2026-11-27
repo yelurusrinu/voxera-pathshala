@@ -178,7 +178,9 @@ function ShelfDetails({
       <div className="min-w-0">
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-muted">
           <span className="size-2 rounded-full" style={{ background: book.color }} />
-          <span lang={book.lang}>{languageLabel(book.language)}</span> · {book.chapters} chapters
+          {book.subject && <span>{book.subject}</span>}
+          {book.grade && <span>· {book.grade} ·</span>}
+          <span lang={book.lang}>{languageLabel(book.language)}</span> · {book.chapters} {book.kind === "textbook" ? "lessons" : "chapters"}
         </div>
         <h3 lang={book.lang} className="mt-2 font-serif text-2xl leading-snug text-ink sm:text-[28px]">
           <button type="button" onClick={() => onOpen(book.id)} className="text-left transition-colors hover:text-violet">

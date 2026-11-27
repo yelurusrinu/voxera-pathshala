@@ -33,7 +33,19 @@ cp .env.example .env.local             # local URLs only; no keys
 pnpm dev                               # in another terminal: http://localhost:3211
 ```
 
-Open **http://localhost:3211**, filter the shelf to **Textbooks**, open *Electricity*, allow the microphone and tap the orb. Headphones stop the app hearing itself.
+Open **http://localhost:3211**, pick **Science**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
+
+## Try saying
+
+| Say | What happens |
+|---|---|
+| "Class 7" / "పదో తరగతి" / "कक्षा 8" / "UPSC" | Sets your level; explanations match it |
+| "What is chlorophyll?" | Direct answer in simple words, plus one everyday example |
+| "Still not clear" / "simpler" | A different explanation with a new example |
+| "idi ante enti?" / "ఇది అర్థం కాలేదు" | Same help, in Telugu, even with English words mixed in |
+| "Explain in Hindi" | Switches language and keeps teaching in Hindi |
+| "Stop" / "ఆపు" / "रुको", then "continue" | Pauses, then resumes from the exact sentence |
+| (at the end of a lesson) explain the idea back | Graded as understood / partly / to revise in the Progress tab |
 
 ## How it works
 
@@ -60,21 +72,25 @@ Known limit: with the small 2B local model, Telugu and Hindi explanations are we
 
 The preferred voice is `ai4bharat/indic-parler-tts`. It is gated on Hugging Face: accept its terms and run `huggingface-cli login` to use it. Without that, the server falls back to Meta's MMS-TTS voices for each language.
 
-## Content and licences
+## The shelf
 
-| Book | Source |
-|---|---|
-| Electricity: Current, Resistance and Safety | Written for this project (MIT) |
-| Fundamental Rights: Articles 14–21A | Constitution of India, Part III, as on 9 Sep 2020, via Wikisource (public domain) |
-| Alice, Oz, Sherlock Holmes, The Time Machine, Frankenstein | Project Gutenberg (public domain) |
-| భారత నీతికథలు, ఆర్యకథానిధి | Telugu Wikisource (public domain) |
+Every book is a study unit, labelled by subject and class, and is legally shareable. NCERT and state-board textbooks are copyrighted, so the units are written for this project or taken from public-domain government text.
 
-You can also add your own books from the shelf.
+| Subject | Unit | Class | Language | Source |
+|---|---|---|---|---|
+| Science | Photosynthesis: How Plants Make Food | 7 | English | Written for this project (MIT) |
+| Science | కిరణజన్య సంయోగక్రియ (Photosynthesis) | 7 | Telugu | Written for this project (MIT) |
+| Science | Electricity: Current, Resistance and Safety | 10 | English | Written for this project (MIT) |
+| Maths | Percentages, Profit and Simple Interest | 7–8 | English | Written for this project (MIT) |
+| Social studies | Our Constitution: Preamble, Rights (Art. 14–21A) and Duties (Art. 51A) | 8–10, exams | English | Constitution of India, text as on 9 Sep 2020, via Wikisource (public domain) |
+| Telugu reading | భారత నీతికథలు, ఆర్యకథానిధి | 4 and up | Telugu | Telugu Wikisource (public domain); Voxera retells the old literary Telugu in everyday Telugu |
+
+Teachers and students can add their own notes or books (.txt or .epub) from the shelf.
 
 ## Tests
 
 ```bash
-pnpm test                                                        # 224 tests
+pnpm test                                                        # 222 tests
 cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 54 tests
 ```
 

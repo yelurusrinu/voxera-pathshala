@@ -1,0 +1,65 @@
+# Lesson 1 — What is a percentage?
+
+"Per cent" means "out of a hundred". The sign for per cent is %. So 25% means 25 out of every 100.
+
+A percentage is just a fraction with 100 at the bottom. 25% is the same as 25/100, which simplifies to 1/4. As a decimal it is 0.25.
+
+To change a fraction into a percentage, multiply it by 100. For example, 3/5 × 100 = 60, so 3/5 is 60%.
+
+Percentages make comparisons easy. Suppose Ravi scores 18 out of 25 in a test and Meena scores 35 out of 50 in another test. Ravi's score is 18/25 × 100 = 72%. Meena's score is 35/50 × 100 = 70%. Now we can see at once that Ravi did a little better, even though the tests had different totals.
+
+# Lesson 2 — Finding a percentage of an amount
+
+To find a percentage of an amount, change the percentage into a fraction and multiply.
+
+For example, 20% of 450 rupees is 20/100 × 450 = 90 rupees.
+
+A quick trick: 10% of any amount is that amount divided by 10. So 10% of 450 rupees is 45 rupees, and 20% is twice that, 90 rupees. 5% is half of 10%, which is 22 rupees 50 paise.
+
+Shops use percentages for discounts. A saree is marked at 1,200 rupees, and the shop gives a 15% discount. The discount is 15/100 × 1,200 = 180 rupees. So you pay 1,200 − 180 = 1,020 rupees.
+
+# Lesson 3 — Percentage increase and decrease
+
+Prices go up and down, and percentages tell us by how much compared with the starting price.
+
+Percentage change = change ÷ original amount × 100.
+
+Last month tomatoes cost 40 rupees a kilo. This month they cost 50 rupees a kilo. The increase is 10 rupees. The percentage increase is 10/40 × 100 = 25%.
+
+If the price then falls from 50 rupees back to 40 rupees, the decrease is also 10 rupees, but the percentage decrease is 10/50 × 100 = 20%. The percentage is different because we now compare with 50, the new starting price.
+
+# Lesson 4 — Profit and loss
+
+The price at which a shopkeeper buys something is called the cost price. The price at which it is sold is called the selling price.
+
+If the selling price is more than the cost price, there is a profit. Profit = selling price − cost price.
+
+If the selling price is less than the cost price, there is a loss. Loss = cost price − selling price.
+
+Profit and loss percentages are always worked out on the cost price.
+
+A fruit seller buys mangoes for 2,000 rupees and sells them for 2,500 rupees. The profit is 500 rupees. The profit percentage is 500/2,000 × 100 = 25%.
+
+Someone buys a phone for 8,000 rupees and later sells it for 6,800 rupees. The loss is 1,200 rupees. The loss percentage is 1,200/8,000 × 100 = 15%.
+
+# Lesson 5 — Simple interest: borrowing and saving
+
+When you keep money in a bank, the bank pays you extra money for using it. When you borrow money, you pay extra to the lender. This extra money is called interest.
+
+The money deposited or borrowed is called the principal (P). The rate of interest (R) is the percentage charged for each year. The time (T) is the number of years.
+
+Simple interest = P × R × T ÷ 100.
+
+Suppose you deposit 10,000 rupees in a bank at 6% per year for 3 years. The interest is 10,000 × 6 × 3 ÷ 100 = 1,800 rupees. At the end you get back 10,000 + 1,800 = 11,800 rupees. This total is called the amount.
+
+We can also find the time. How long will 4,000 rupees take to earn 600 rupees of interest at 5% per year? Time = interest × 100 ÷ (P × R) = 600 × 100 ÷ (4,000 × 5) = 3 years.
+
+# Lesson 6 — Why the rate matters: a moneylender's loan
+
+Some moneylenders charge interest every month, for example "2 rupees per hundred per month". That sounds small, but it means 2% each month, which is 2 × 12 = 24% per year.
+
+On a loan of 5,000 rupees for one year, that is 5,000 × 24 × 1 ÷ 100 = 1,200 rupees of interest.
+
+A bank or a self-help group loan at 12% per year would cost 5,000 × 12 × 1 ÷ 100 = 600 rupees for the same year. That is half as much.
+
+So before borrowing, always turn the rate into a yearly percentage and compare. Knowing percentages can save a family a lot of money.

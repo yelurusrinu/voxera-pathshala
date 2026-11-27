@@ -152,6 +152,7 @@ describe("Telugu catalog", () => {
   const expected: Record<string, { chapters: number; first: string }> = {
     "bharata-neeti-kathalu": { chapters: 24, first: "అంగారపర్ణుఁడు — గర్వభంగము" },
     "arya-katha-nidhi": { chapters: 131, first: "ఆడి తప్పరాదు" },
+    "photosynthesis-telugu": { chapters: 5, first: "పాఠం 1 — మొక్కలు ఆహారాన్ని ఎలా పొందుతాయి?" },
   };
 
   it.each(CATALOG.filter((e) => e.language === "Telugu").map((e) => [e.id, e] as const))("parses %s", (id, entry) => {

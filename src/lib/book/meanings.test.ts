@@ -64,7 +64,7 @@ describe("verse meanings", () => {
   });
 });
 
-describe.each(CATALOG.filter((e) => e.language === "Telugu").map((e) => [e.id, e] as const))("%s meanings file", (id, entry) => {
+describe.each(CATALOG.filter((e) => e.language === "Telugu" && e.verse).map((e) => [e.id, e] as const))("%s meanings file", (id, entry) => {
   const raw = readFileSync(path.join(process.cwd(), "data", entry.file), "utf8");
   const file = path.join(process.cwd(), "data", `${id}.meanings.json`);
   const meanings = (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}) as MeaningFile;

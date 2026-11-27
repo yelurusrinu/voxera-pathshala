@@ -2,7 +2,7 @@
 
 import { BookCheck, Clock, Flame, Menu, Play } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import type { BookKind, CatalogItem } from "@/lib/book/types";
+import type { CatalogItem } from "@/lib/book/types";
 import type { Bookmark } from "@/lib/context/manager";
 import { Drawer, useMedia } from "@/components/Drawer";
 import { HomeSidebar, SidebarDrawerContent, type SavedLine, type SidebarData } from "@/components/HomeSidebar";
@@ -132,14 +132,18 @@ export function Catalog({
     }
     return [...counts].map(([language, { count, lang }]) => ({ language, count, lang }));
   }, [books]);
-  const [kindFilter, setKindFilter] = useState<"all" | BookKind>("all");
-  const textbooks = (books ?? []).filter((b) => b.kind === "textbook").length;
+  const [subject, setSubject] = useState("all");
+  const subjects = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of books ?? []) counts.set(b.subject ?? "Your books", (counts.get(b.subject ?? "Your books") ?? 0) + 1);
+    return [...counts];
+  }, [books]);
   const shown = useMemo(
     () =>
       (books ?? []).filter(
-        (b) => (filter === "all" || b.language === filter) && (kindFilter === "all" || (b.kind ?? "story") === kindFilter),
+        (b) => (filter === "all" || b.language === filter) && (subject === "all" || (b.subject ?? "Your books") === subject),
       ),
-    [books, filter, kindFilter],
+    [books, filter, subject],
   );
 
   const sidebar: SidebarData = useMemo(() => {
@@ -249,21 +253,16 @@ export function Catalog({
               ) : (
                 <h2 className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted">On the shelf</h2>
               )}
-              {books && textbooks > 0 && (
-                <div role="group" aria-label="Filter by kind of book" className="flex flex-wrap gap-1.5">
-                  <FilterChip active={kindFilter === "all"} count={books.length} onClick={() => setKindFilter("all")}>
-                    Everything
+              {books && subjects.length > 1 && (
+                <div role="group" aria-label="Filter by subject" className="flex flex-wrap gap-1.5">
+                  <FilterChip active={subject === "all"} count={books.length} onClick={() => setSubject("all")}>
+                    All subjects
                   </FilterChip>
-                  <FilterChip active={kindFilter === "textbook"} count={textbooks} onClick={() => setKindFilter("textbook")}>
-                    Textbooks
-                  </FilterChip>
-                  <FilterChip
-                    active={kindFilter === "story"}
-                    count={books.length - textbooks}
-                    onClick={() => setKindFilter("story")}
-                  >
-                    Stories
-                  </FilterChip>
+                  {subjects.map(([name, count]) => (
+                    <FilterChip key={name} active={subject === name} count={count} onClick={() => setSubject(name)}>
+                      {name}
+                    </FilterChip>
+                  ))}
                 </div>
               )}
               {books && languages.length > 1 && (
@@ -294,7 +293,7 @@ export function Catalog({
                 </div>
               ) : (
                 <Bookshelf
-                  key={`${filter}:${kindFilter}`}
+                  key={`${filter}:${subject}`}
                   books={shown}
                   progress={progress}
                   initialActive={shown.some((b) => b.id === resume?.id) ? resume?.id : undefined}

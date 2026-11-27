@@ -1,3 +1,19 @@
+# Preamble
+
+WE, THE PEOPLE OF INDIA, having solemnly resolved to constitute India into a SOVEREIGN SOCIALIST SECULAR DEMOCRATIC REPUBLIC and to secure to all its citizens:
+
+JUSTICE, social, economic and political;
+
+LIBERTY of thought, expression, belief, faith and worship;
+
+EQUALITY of status and of opportunity;
+
+and to promote among them all
+
+FRATERNITY assuring the dignity of the individual and the unity and integrity of the Nation;
+
+IN OUR CONSTITUENT ASSEMBLY this twenty-sixth day of November, 1949, do HEREBY ADOPT, ENACT AND GIVE TO OURSELVES THIS CONSTITUTION.
+
 # Article 14 — Equality before law
 
 The State shall not deny to any person equality before the law or the equal protection of the laws within the territory of India.
@@ -105,3 +121,29 @@ No person shall be deprived of his life or personal liberty except according to 
 # Article 21A — Right to education
 
 The State shall provide free and compulsory education to all children of the age of six to fourteen years in such manner as the State may, by law, determine.
+
+# Article 51A — Fundamental duties
+
+It shall be the duty of every citizen of India—
+
+(a) to abide by the Constitution and respect its ideals and institutions, the National Flag and the National Anthem;
+
+(b) to cherish and follow the noble ideals which inspired our national struggle for freedom;
+
+(c) to uphold and protect the sovereignty, unity and integrity of India;
+
+(d) to defend the country and render national service when called upon to do so;
+
+(e) to promote harmony and the spirit of common brotherhood amongst all the people of India transcending religious, linguistic and regional or sectional diversities; to renounce practices derogatory to the dignity of women;
+
+(f) to value and preserve the rich heritage of our composite culture;
+
+(g) to protect and improve the natural environment including forests, lakes, rivers and wild life, and to have compassion for living creatures;
+
+(h) to develop the scientific temper, humanism and the spirit of inquiry and reform;
+
+(i) to safeguard public property and to abjure violence;
+
+(j) to strive towards excellence in all spheres of individual and collective activity so that the nation constantly rises to higher levels of endeavour and achievement;
+
+(k) who is a parent or guardian to provide opportunities for education to his child or, as the case may be, ward between the age of six and fourteen years.

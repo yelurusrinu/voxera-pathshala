@@ -588,7 +588,7 @@ function PageView({
           <span className="flex items-center gap-2 pt-1">
             <span aria-hidden className="h-px w-5 bg-page-ink/20" />
             <span className="font-sans text-[10px] font-medium uppercase tracking-[0.2em] text-violet">
-              {ending === "book" ? (book.lang === "te" ? "సమాప్తం" : "The end") : book.lang === "te" ? "కథ ముగిసింది" : "End of chapter"}
+              {ending === "book" ? (book.lang === "te" ? "సమాప్తం" : "The end") : endOfPart(book)}
             </span>
             <span aria-hidden className="h-px w-5 bg-page-ink/20" />
             <span>{page.number}</span>
@@ -670,4 +670,9 @@ function ToolbarButton({ children, label, onClick }: { children: React.ReactNode
       {children}
     </button>
   );
+}
+
+function endOfPart(book: Book): string {
+  if (book.kind === "textbook") return book.lang === "te" ? "పాఠం ముగిసింది" : "End of lesson";
+  return book.lang === "te" ? "కథ ముగిసింది" : "End of chapter";
 }

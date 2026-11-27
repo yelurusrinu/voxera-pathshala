@@ -33,7 +33,7 @@ export function detectLearner(text: string): string | null {
 }
 
 export function ideaOf(chapter: Pick<Chapter, "title">): string {
-  return chapter.title.replace(/^(lesson|chapter|unit)\s+\w+\s*[—–:-]\s*/i, "").replace(/\?$/, "").trim() || chapter.title;
+  return chapter.title.replace(/^(?:lesson|chapter|unit|పాఠం|పాఠము|अध्याय|पाठ)\s+\S+\s*[—–:-]\s*/iu, "").replace(/\?$/, "").trim() || chapter.title;
 }
 
 export function finishedChapter(state: ContextState, chapters: Chapter[]): Chapter | null {

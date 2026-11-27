@@ -7,7 +7,7 @@ import { chunkParagraphs, MAX_CHUNK_CHARS, parseBook, stripGutenbergBoilerplate 
 import { buildIndex, search, tokenize } from "./search";
 import { NARRATION_BLOCK, readPassage, searchBook, type ReadingState } from "./tools";
 
-const raw = readFileSync(path.join(process.cwd(), "data", "alice.txt"), "utf8");
+const raw = readFileSync(path.join(process.cwd(), "src/lib/book/fixtures/alice.txt"), "utf8");
 const book = parseBook(raw, { id: "alice", title: "Alice", author: "Carroll", source: "test", language: "English" });
 const index = buildIndex(book.chunks);
 const deps = { book, index };
@@ -174,13 +174,10 @@ describe("read_passage tool", () => {
 
 describe("catalog", () => {
   const expected: Record<string, { chapters: number; first: string; opens: string }> = {
-    alice: { chapters: 12, first: "CHAPTER I: Down the Rabbit-Hole", opens: "Alice was beginning" },
-    "wizard-of-oz": { chapters: 24, first: "Chapter I: The Cyclone", opens: "Dorothy lived" },
-    sherlock: { chapters: 12, first: "I. A Scandal In Bohemia", opens: "To Sherlock Holmes she is always" },
-    "time-machine": { chapters: 16, first: "I: Introduction", opens: "The Time Traveller" },
-    frankenstein: { chapters: 28, first: "Letter 1", opens: "To Mrs. Saville, England." },
+    "photosynthesis": { chapters: 5, first: "Lesson 1 — How do plants get their food?", opens: "Every living thing needs food." },
+    "percentages-interest": { chapters: 6, first: "Lesson 1 — What is a percentage?", opens: "\"Per cent\" means \"out of a hundred\"." },
     "electricity-basics": { chapters: 5, first: "Lesson 1 — What is electric current?", opens: "Everything around us is made of tiny particles" },
-    "constitution-fundamental-rights": { chapters: 9, first: "Article 14 — Equality before law", opens: "The State shall not deny to any person" },
+    "constitution-for-students": { chapters: 11, first: "Preamble", opens: "WE, THE PEOPLE OF INDIA" },
   };
 
   it.each(CATALOG.filter((e) => e.language === "English").map((e) => [e.id, e] as const))("parses %s into its chapters", (id, entry) => {

@@ -36,6 +36,7 @@ describe("lesson checks", () => {
   it("names the idea after the lesson title", () => {
     expect(ideaOf(chapters[0])).toBe("What is electric current");
     expect(ideaOf({ title: "Article 14 — Equality before law" })).toBe("Article 14 — Equality before law");
+    expect(ideaOf({ title: "పాఠం 2 — ఆకు: మొక్క యొక్క ఆహార కర్మాగారం" })).toBe("ఆకు: మొక్క యొక్క ఆహార కర్మాగారం");
   });
 
   it("finds the lesson that just ended", () => {
