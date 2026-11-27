@@ -1,7 +1,8 @@
 import { type NextRequest } from "next/server";
 import { CATALOG } from "@/lib/book/catalog";
 import { catalogEntries, forgetBook, listBooks } from "@/lib/book/store";
-import { convertUpload, MAX_UPLOAD_BYTES } from "@/lib/upload/convert";
+import { convertUpload, detectFormat, MAX_UPLOAD_BYTES } from "@/lib/upload/convert";
+import { readPdf } from "@/lib/upload/pdf";
 import { addUpload, isUploadId, newUploadId, readUploads, removeUpload } from "@/lib/upload/registry";
 import { UploadError } from "@/lib/upload/text";
 
@@ -60,13 +61,16 @@ export async function POST(request: Request) {
     return fail("bad_request", "The upload could not be read.", 400);
   }
   const file = form.get("file");
-  if (!file || typeof file === "string") return fail("bad_request", "Choose a .txt or .epub file to upload.", 400);
+  if (!file || typeof file === "string") return fail("bad_request", "Choose a .txt, .epub or .pdf file to upload.", 400);
 
   let converted;
   try {
+    const data = Buffer.from(await file.arrayBuffer());
+    const filename = file.name || "book.txt";
     converted = convertUpload({
-      data: Buffer.from(await file.arrayBuffer()),
-      filename: file.name || "book.txt",
+      data,
+      filename,
+      pdf: detectFormat(data, filename) === "pdf" ? await readPdf(data) : undefined,
       title: field(form, "title"),
       author: field(form, "author"),
       language: field(form, "language"),
@@ -88,6 +92,7 @@ export async function POST(request: Request) {
       lang: converted.lang,
       addedAt: new Date().toISOString(),
       source: "upload",
+      ...(field(form, "kind") === "textbook" ? { kind: "textbook" as const } : {}),
     },
     converted.text,
   );

@@ -1,7 +1,7 @@
 import unittest
 import routing
 
-from routing import ToolTextFilter, as_text_turns, clean_options, retell_note, route, scrub, tapped_passage_note, tapped_passage_number, redirect_to_tapped, valid_calls, drop_read_after_question, language_hint, listener_language, one_call_per_tool, is_question, forced_search, limit_searches, forced_read
+from routing import ToolTextFilter, armed_note, as_text_turns, clean_options, retell_note, route, scrub, tapped_passage_note, tapped_passage_number, redirect_to_tapped, valid_calls, drop_read_after_question, language_hint, listener_language, one_call_per_tool, is_question, forced_search, limit_searches, forced_read
 
 TOOLS = ["search_book", "read_passage", "offer_choices", "set_reading_position"]
 
@@ -11,6 +11,65 @@ def run(chunks):
     speech = "".join(f.feed(c) for c in chunks)
     tail, calls = f.finish()
     return scrub(speech + tail, False), [(c["function"]["name"], c["function"]["arguments"]) for c in calls]
+
+
+class LoopGuardTest(unittest.TestCase):
+    def test_repeated_sentences_are_skipped_then_stopped(self):
+        g = routing.LoopGuard()
+        self.assertEqual(g.check("ఆమ్లం, క్షారం కలిస్తే మధ్యలో ఉంటాయి."), "speak")
+        self.assertEqual(g.check("Next idea."), "speak")
+        self.assertEqual(g.check("ఆమ్లం క్షారం కలిస్తే మధ్యలో ఉంటాయి"), "skip")
+        self.assertEqual(g.check("ఆమ్లం, క్షారం కలిస్తే మధ్యలో ఉంటాయి."), "stop")
+
+
+class MathMarkupTest(unittest.TestCase):
+    def test_latex_wrapped_terms_are_spoken_as_plain_words(self):
+        self.assertEqual(scrub("నీరు యొక్క $\\text{pH}$ విలువ ఎంత?", True, "te"), "నీరు యొక్క పీహెచ్ విలువ ఎంత?")
+        self.assertEqual(scrub("The $pH$ of water is $7$.", False, "en"), "The pH of water is 7.")
+        self.assertEqual(scrub("pH 2 ज़्यादा तेज़ है", True, "hi"), "पीएच 2 ज़्यादा तेज़ है")
+
+
+class ArmedNoteTest(unittest.TestCase):
+    def test_conditional_note_fires_only_on_a_match_and_is_used_once(self):
+        notes = [{"text": "start quiz", "when": r"\bquiz me\b|క్విజ్"}, {"text": "start revision", "when": "revis"}]
+        self.assertEqual(armed_note(notes, "what is pH?"), (None, notes))
+        note, rest = armed_note(notes, "నాకు క్విజ్ పెట్టు")
+        self.assertEqual(note["text"], "start quiz")
+        self.assertEqual(rest, [notes[1]])
+
+    def test_unconditional_note_applies_to_the_next_turn_and_drops_the_rest(self):
+        notes = [{"text": "answer to question 1"}, {"text": "start quiz", "when": "quiz"}]
+        self.assertEqual(armed_note(notes, "seven"), (notes[0], [notes[1]]))
+
+    def test_grade_reply_maps_to_progress_results(self):
+        self.assertEqual(routing.parse_grade("Right."), "understood")
+        self.assertEqual(routing.parse_grade("partly"), "partly")
+        self.assertEqual(routing.parse_grade("Wrong"), "revise")
+        self.assertIsNone(routing.parse_grade("I am not sure"))
+
+    def test_verdict_note_leads_with_the_result(self):
+        self.assertIn("saying it is right, then give the reason in one sentence: 7", routing.verdict_note("understood", "7"))
+        self.assertIn("say the correct answer and the reason: pH 2", routing.verdict_note("revise", "pH 2"))
+        self.assertIn("The correct answer and reason: 7", routing.verdict_note(None, "7"))
+        self.assertIn("explain the right answer", routing.verdict_note("revise", ""))
+        self.assertNotIn("A correct answer", routing.grade_prompt("What is neutralisation?", "", "acid and base cancel"))
+
+    def test_bad_pattern_is_ignored(self):
+        self.assertEqual(armed_note([{"text": "x", "when": "("}], "("), (None, [{"text": "x", "when": "("}]))
+
+
+class ActionWordTest(unittest.TestCase):
+    def test_words_ending_in_action_are_spoken_not_cut(self):
+        for chunks in (["It is because of refraction: light bends."], ["It is because of refr", "action: light bends."],
+                       ["A chemical reaction", ": acid plus base."]):
+            speech, calls = run(chunks)
+            self.assertIn("light bends" if "refr" in chunks[0] else "acid plus base", speech)
+            self.assertEqual(calls, [])
+
+    def test_mangled_action_marker_is_still_caught(self):
+        speech, calls = run(["SAY: సరే. అCTION: read_passage{from:next}"])
+        self.assertNotIn("CTION", speech)
+        self.assertEqual(calls[0][0], "read_passage")
 
 
 class RouteTest(unittest.TestCase):

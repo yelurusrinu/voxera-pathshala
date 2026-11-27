@@ -137,6 +137,7 @@ class Session:
         self.ws = ws
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=5.0))
         self.instructions = ""
+        self.armed: list[dict] = []
         self.latest_instructions = ""
         self.history_start = 0
         self.reply_timer: asyncio.TimerHandle | None = None
@@ -248,7 +249,38 @@ class Session:
             last["content"] = f"{last['content']} {text}".strip()
         else:
             self.history.append({"role": "user", "content": text})
+        await self.attach_armed(text)
         self.respond_soon()
+
+    async def attach_armed(self, text: str):
+        found, self.armed = routing.armed_note(self.armed, text)
+        if not found or not found.get("text"):
+            return
+        turn = self.history[-1]
+        if found.get("check") and not self.previous_assistant_text():
+            found = {k: v for k, v in found.items() if k != "check"}
+        note = found["text"]
+        if isinstance(check := found.get("check"), dict):
+            check = {**check, "question": check.get("question") or self.previous_assistant_text()}
+            result = await self.grade(check, text)
+            await self.send({"type": "graded", "question": check.get("id") or check["question"], "result": result})
+            note = f"{routing.verdict_note(result, str(check.get('answer', '')))} {note}"
+        log(f"armed note attached: {note[:80]!r}")
+        turn["content"] = f"{turn['content']}\n\n[App note: {note}]"
+
+    # Measured 2026-11-27: gemma4:e2b's own verdict inside a quiz reply called "pH 5 is the stronger acid" right; a separate one-word check does not.
+    async def grade(self, check: dict, answer: str) -> str | None:
+        body = {"model": self.route.llm, "prompt": routing.grade_prompt(str(check.get("question", "")), str(check.get("answer", "")), answer),
+                "stream": False, "think": False, "keep_alive": "30m", "options": {"num_ctx": NUM_CTX, "num_predict": 6, "temperature": 0}}
+        started = time.perf_counter()
+        try:
+            reply = (await self.http.post(f"{OLLAMA_URL}/api/generate", json=body)).json().get("response", "")
+        except Exception as err:
+            log(f"grading failed: {err}")
+            return None
+        result = routing.parse_grade(reply)
+        log(f"graded {answer[:40]!r} as {result} in {time.perf_counter() - started:.2f}s")
+        return result
 
     def stt_language(self) -> str:
         if self.language in WHISPER_LANGS:
@@ -342,6 +374,9 @@ class Session:
                 body["tools"] = ollama_tools(self.tools)
             buffer = ""
             last_sentence = ""
+            guard = routing.LoopGuard()
+            looping = False
+            said: list[str] = []
             indic = self.route.language in routing.INDIC
             tool_text = routing.ToolTextFilter([t["name"] for t in self.tools]) if self.route.text_tools else None
             async with self.http.stream("POST", f"{OLLAMA_URL}/api/chat", json=body) as res:
@@ -367,9 +402,20 @@ class Session:
                     parts = SENTENCE_END.split(buffer)
                     for done in parts[:-1]:
                         if spoken := routing.scrub(clean(done), indic, self.language, self.route.mixed):
-                            sentences.put_nowait(spoken)
-                            last_sentence = spoken
+                            verdict = guard.check(spoken)
+                            if verdict == "stop":
+                                looping = True
+                                break
+                            if verdict == "speak":
+                                sentences.put_nowait(spoken)
+                                last_sentence = spoken
+                                said.append(done.strip())
                     buffer = parts[-1]
+                    if looping:
+                        log("stopped a repetition loop in the reply")
+                        text = " ".join(said)
+                        buffer = ""
+                        break
             if tool_text:
                 tail, written_calls = tool_text.finish()
                 text += tail
@@ -638,6 +684,7 @@ class Session:
             self.drop_unanswered_greeting()
             log(f"typed: {msg.get('text', '')[:120]!r}")
             self.history.append({"role": "user", "content": msg.get("text", "")})
+            await self.attach_armed(msg.get("text", "").split("\n\n[App note:")[0])
             self.wait_after_question = routing.TAPPED_PASSAGE in msg.get("text", "")
             self.searches = 0
             self.answer_forced = False
@@ -645,6 +692,8 @@ class Session:
             if note := routing.tapped_passage_note(msg.get("text", ""), self.language):
                 self.history.append({"role": "user", "content": f"{APP_NOTE}\n{note}"})
             self.respond()
+        elif kind == "armed_notes":
+            self.armed = [n for n in msg.get("notes", []) if isinstance(n, dict) and isinstance(n.get("text"), str)][:4]
         elif kind == "note":
             self.history.append({"role": "user", "content": f"{APP_NOTE}\n{msg.get('text', '')}"})
         elif kind == "instructions":

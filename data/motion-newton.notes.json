@@ -1,0 +1,144 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "An object that changes its position is in motion; one that does not change its position is at rest.",
+        "Speed is the distance covered in a unit of time: speed = distance ÷ time.",
+        "A boy who runs 100 metres in 20 seconds has a speed of 5 metres per second.",
+        "The standard unit of speed is metres per second (m/s), but on Indian roads we usually use kilometres per hour (km/h).",
+        "To change km/h into m/s, multiply by 1000 and divide by 3600; so 36 km/h is 10 m/s."
+      ],
+      "words": [
+        {"term": "motion", "meaning": "The state of an object that is changing its position."},
+        {"term": "rest", "meaning": "The state of an object that is not changing its position."},
+        {"term": "speed", "meaning": "The distance an object covers in a unit of time."}
+      ],
+      "map": {
+        "label": "Distance, time and speed",
+        "children": [
+          {"label": "Motion and rest", "children": [{"label": "Moving bus is in motion"}, {"label": "Roadside tree is at rest"}]},
+          {"label": "Speed", "children": [{"label": "Speed = distance ÷ time"}, {"label": "100 m in 20 s is 5 m/s"}]},
+          {"label": "Units", "children": [{"label": "Standard unit: m/s"}, {"label": "Roads in India: km/h"}]},
+          {"label": "Converting km/h to m/s", "children": [{"label": "Multiply by 1000, divide by 3600"}, {"label": "36 km/h is 10 m/s"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is the formula for speed?", "a": "Speed is distance divided by time.", "options": ["Distance times time", "Distance divided by time", "Time divided by distance", "Distance plus time"], "correct": 1},
+        {"q": "How do you change kilometres per hour into metres per second?", "a": "Multiply by 1000 and divide by 3600. For example, 36 kilometres per hour is 10 metres per second.", "options": ["Multiply by 3600, divide by 1000", "Multiply by 1000, divide by 60", "Divide by 1000 only", "Multiply by 1000, divide by 3600"], "correct": 3},
+        {"q": "You walk 10 metres in 5 seconds. What is your speed?", "a": "10 divided by 5 is 2 metres per second.", "options": ["2 metres per second", "50 metres per second", "0.5 metres per second", "15 metres per second"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Vehicles do not move at the same speed all the time, so we use average speed = total distance ÷ total time.",
+        "A train that travels 300 km in 5 hours has an average speed of 60 km/h.",
+        "Velocity is speed in a given direction; two cars at 50 km/h going north and south have different velocities.",
+        "Acceleration is the change in velocity in each second: a = (v − u) ÷ t.",
+        "A scooter going from rest to 10 m/s in 5 seconds has an acceleration of 2 m/s².",
+        "When a vehicle slows down its acceleration is negative, which is called retardation."
+      ],
+      "words": [
+        {"term": "average speed", "meaning": "Total distance divided by total time."},
+        {"term": "velocity", "meaning": "Speed in a given direction."},
+        {"term": "acceleration", "meaning": "The change in velocity in each second."},
+        {"term": "retardation", "meaning": "Negative acceleration, when a body slows down."}
+      ],
+      "map": {
+        "label": "Speed, velocity, acceleration",
+        "children": [
+          {"label": "Average speed", "children": [{"label": "Total distance ÷ total time"}, {"label": "300 km in 5 h is 60 km/h"}]},
+          {"label": "Velocity", "children": [{"label": "Speed with a direction"}, {"label": "North and south cars differ"}]},
+          {"label": "Acceleration", "children": [{"label": "a = (v − u) ÷ t"}, {"label": "Scooter: 10 m/s in 5 s is 2 m/s²"}]},
+          {"label": "Retardation", "children": [{"label": "Slowing down"}, {"label": "Negative acceleration"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is velocity?", "a": "Velocity is speed in a given direction.", "options": ["Distance in a given direction", "Speed without any direction", "Speed in a given direction", "Change in speed every second"], "correct": 2},
+        {"q": "Two cars both move at 50 kilometres per hour. How can their velocities be different?", "a": "If they move in different directions, such as one north and one south, their velocities are different.", "options": ["They move in different directions", "One car is heavier than the other", "One car started earlier", "Velocity does not depend on direction"], "correct": 0},
+        {"q": "A bus travels 120 kilometres in 2 hours. What is its average speed?", "a": "120 divided by 2 is 60 kilometres per hour.", "options": ["240 kilometres per hour", "120 kilometres per hour", "2 kilometres per hour", "60 kilometres per hour"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "Newton's first law: an object at rest stays at rest, and an object in motion keeps moving in a straight line at the same speed, unless a force acts on it.",
+        "Inertia is the tendency of an object to resist a change in its state of motion.",
+        "When a bus starts suddenly, standing passengers fall backwards because the upper body tends to stay at rest.",
+        "When a bus brakes suddenly, passengers fall forwards because the body tends to keep moving; this is why seat belts are important.",
+        "Objects with more mass have more inertia, so a loaded bullock cart is harder to push than an empty one."
+      ],
+      "words": [
+        {"term": "inertia", "meaning": "The tendency of an object to resist a change in its state of motion."},
+        {"term": "force", "meaning": "A push or pull that can change the motion of an object."}
+      ],
+      "map": {
+        "label": "Newton's first law",
+        "children": [
+          {"label": "The law", "children": [{"label": "At rest stays at rest"}, {"label": "Moving keeps moving straight"}, {"label": "Unless a force acts"}]},
+          {"label": "Inertia", "children": [{"label": "Resists change in motion"}, {"label": "More mass, more inertia"}]},
+          {"label": "Bus examples", "children": [{"label": "Sudden start: fall backwards"}, {"label": "Sudden brake: fall forwards"}, {"label": "Why seat belts matter"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is inertia?", "a": "Inertia is the tendency of an object to resist a change in its state of motion.", "options": ["The force that stops moving objects", "Tendency to resist a change in motion", "The speed of an object at rest", "The pull of the Earth on an object"], "correct": 1},
+        {"q": "Why do standing passengers fall forwards when a bus brakes suddenly?", "a": "Because of inertia, their body tends to keep moving forward even though the bus has stopped.", "options": ["The brakes push them forwards", "Gravity pulls them forwards", "Inertia keeps their body moving", "The bus pushes them forwards"], "correct": 2},
+        {"q": "Why is it harder to push a loaded bullock cart than an empty one?", "a": "The loaded cart has more mass, so it has more inertia and resists a change in its motion more.", "options": ["More mass means more inertia", "The wheels turn more slowly", "Gravity is weaker on empty carts", "The bullock gets tired faster"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Newton's second law: acceleration is directly proportional to the force applied and inversely proportional to the mass.",
+        "This is written as F = m × a, where F is force, m is mass and a is acceleration.",
+        "Force is measured in newtons (N); one newton gives a 1 kg mass an acceleration of 1 m/s².",
+        "To give a 50 kg box an acceleration of 2 m/s², we need a force of 50 × 2 = 100 newtons.",
+        "A cricketer pulls his hands back while catching, which increases the time to stop the ball, so a smaller force acts on his hands."
+      ],
+      "words": [
+        {"term": "newton", "meaning": "The unit of force; it gives a 1 kg mass an acceleration of 1 m/s²."},
+        {"term": "mass", "meaning": "The quantity m in F = m × a, measured in kilograms."},
+        {"term": "directly proportional", "meaning": "If one quantity doubles, the other also doubles."},
+        {"term": "inversely proportional", "meaning": "If one quantity doubles, the other becomes half."}
+      ],
+      "map": {
+        "label": "Newton's second law",
+        "children": [
+          {"label": "The law", "children": [{"label": "More force, more acceleration"}, {"label": "More mass, less acceleration"}]},
+          {"label": "Formula", "children": [{"label": "F = m × a"}, {"label": "50 kg × 2 m/s² = 100 N"}]},
+          {"label": "Unit of force", "children": [{"label": "Newton (N)"}, {"label": "1 kg at 1 m/s² needs 1 N"}]},
+          {"label": "Catching a ball", "children": [{"label": "Pull hands back"}, {"label": "More time, smaller force"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is the unit of force?", "a": "Force is measured in newtons.", "options": ["Joules", "Kilograms", "Metres per second", "Newtons"], "correct": 3},
+        {"q": "Why does a cricketer pull his hands back while catching a fast ball?", "a": "It increases the time taken to stop the ball, so a smaller force acts on his hands and they hurt less.", "options": ["To make the ball go faster", "To take longer, so less force acts", "To add more force to the ball", "To stop the ball more quickly"], "correct": 1},
+        {"q": "What force is needed to give a 10 kilogram trolley an acceleration of 3 metres per second squared?", "a": "Force is mass times acceleration, so 10 times 3 is 30 newtons.", "options": ["3.3 newtons", "13 newtons", "30 newtons", "0.3 newtons"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Newton's third law: to every action there is an equal and opposite reaction.",
+        "Forces always come in pairs; when you push a wall, the wall pushes back on your hands with an equal force.",
+        "When you walk, your foot pushes the ground backwards and the ground pushes you forwards; a swimmer pushes water back and moves forward.",
+        "A rocket pushes hot gases downwards and the gases push the rocket upwards, which is how ISRO's rockets lift satellites.",
+        "When a gun is fired, the bullet moves forward and the gun kicks back against the shoulder; this is called recoil."
+      ],
+      "words": [
+        {"term": "action and reaction", "meaning": "A pair of equal and opposite forces that always come together."},
+        {"term": "recoil", "meaning": "The backward kick of a gun when a bullet is fired."}
+      ],
+      "map": {
+        "label": "Newton's third law",
+        "children": [
+          {"label": "The law", "children": [{"label": "Equal and opposite reaction"}, {"label": "Forces come in pairs"}]},
+          {"label": "Everyday examples", "children": [{"label": "Pushing a wall"}, {"label": "Walking on the ground"}, {"label": "Swimming"}]},
+          {"label": "Rockets", "children": [{"label": "Gases pushed down"}, {"label": "Rocket pushed up"}]},
+          {"label": "Recoil", "children": [{"label": "Bullet goes forward"}, {"label": "Gun kicks back"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What does Newton's third law say?", "a": "To every action there is an equal and opposite reaction.", "options": ["Every action has an equal, opposite reaction", "Force equals mass times acceleration", "Objects resist a change in motion", "Every action has a bigger reaction"], "correct": 0},
+        {"q": "How does a rocket move upwards?", "a": "It pushes hot gases out downwards at great speed, and the gases push the rocket upwards.", "options": ["Air pulls it up from above", "Its wings lift it upwards", "It is lighter than the air", "Gases pushed down push it upwards"], "correct": 3},
+        {"q": "When you walk, what pushes you forward?", "a": "Your foot pushes the ground backwards, and the ground pushes you forwards with an equal and opposite force.", "options": ["Your legs push you directly forwards", "The ground pushes you forwards", "Air pushes you from behind", "Your inertia pushes you forwards"], "correct": 1}
+      ]
+    }
+  ]
+}

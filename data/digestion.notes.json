@@ -1,0 +1,219 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "Food like rice, dal and chapati is made of large, complex substances that the body cannot use as they are.",
+        "Digestion is the breaking down of food into small, simple substances that can pass into the blood.",
+        "Food travels through a long tube from the mouth to the anus called the alimentary canal, or digestive tract.",
+        "The main parts of the alimentary canal are the mouth, food pipe, stomach, small intestine, large intestine and anus.",
+        "Glands such as the salivary glands, the liver and the pancreas pour digestive juices into the alimentary canal."
+      ],
+      "words": [
+        {"term": "digestion", "meaning": "The breaking down of food into small, simple substances the body can use."},
+        {"term": "alimentary canal", "meaning": "The long tube from the mouth to the anus through which food travels."},
+        {"term": "digestive juices", "meaning": "Liquids poured into the alimentary canal by glands to help break down food."},
+        {"term": "gland", "meaning": "A body part, like the liver or pancreas, that makes and releases juices."}
+      ],
+      "map": {
+        "label": "Why we digest food",
+        "children": [
+          {"label": "Need for digestion", "children": [
+            {"label": "Food has large, complex substances"},
+            {"label": "Broken into simple substances"},
+            {"label": "Simple substances pass into blood"}
+          ]},
+          {"label": "Alimentary canal", "children": [
+            {"label": "Long tube, mouth to anus"},
+            {"label": "Also called digestive tract"}
+          ]},
+          {"label": "Main parts", "children": [
+            {"label": "Mouth, food pipe, stomach"},
+            {"label": "Small and large intestine"},
+            {"label": "Anus"}
+          ]},
+          {"label": "Glands", "children": [
+            {"label": "Salivary glands"},
+            {"label": "Liver and pancreas"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is the long tube from the mouth to the anus called?", "a": "The alimentary canal, or digestive tract.", "options": ["The oesophagus", "The alimentary canal", "The small intestine", "The large intestine"], "correct": 1},
+        {"q": "Why must food be digested before the body can use it?", "a": "Because food is made of large, complex substances. They must be broken into small, simple substances that can pass into the blood.", "options": ["Food must be warmed up first", "Food must become liquid only", "Large substances must become small, simple ones", "Food must be mixed with air"], "correct": 2},
+        {"q": "You eat a plate of rice and dal. Name two glands that will pour juices on it during digestion.", "a": "Any two of the salivary glands, the liver and the pancreas.", "options": ["Salivary glands and pancreas", "Heart and lungs", "Kidneys and gall bladder", "Stomach and large intestine"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Digestion starts in the mouth, where teeth cut and grind food into small pieces.",
+        "Adults have 32 permanent teeth: incisors for cutting, canines for tearing, and premolars and molars for chewing and grinding.",
+        "Saliva wets the food and contains an enzyme that begins to change starch into sugar, so chapati or rice tastes slightly sweet when chewed for long.",
+        "The tongue mixes food with saliva and pushes it back to be swallowed.",
+        "The walls of the food pipe, or oesophagus, squeeze and relax in waves to push food down to the stomach; this movement happens all along the alimentary canal."
+      ],
+      "words": [
+        {"term": "saliva", "meaning": "The juice from the salivary glands that wets food and starts changing starch into sugar."},
+        {"term": "enzyme", "meaning": "A substance in digestive juices that helps break down food."},
+        {"term": "incisors", "meaning": "Front teeth used for cutting food."},
+        {"term": "canines", "meaning": "Pointed teeth used for tearing food."},
+        {"term": "molars", "meaning": "Back teeth used for chewing and grinding food."},
+        {"term": "oesophagus", "meaning": "The food pipe that carries swallowed food to the stomach."}
+      ],
+      "map": {
+        "label": "Mouth and food pipe",
+        "children": [
+          {"label": "Teeth", "children": [
+            {"label": "32 permanent teeth in adults"},
+            {"label": "Incisors cut, canines tear"},
+            {"label": "Premolars and molars grind"}
+          ]},
+          {"label": "Saliva", "children": [
+            {"label": "Wets the food"},
+            {"label": "Enzyme turns starch into sugar"},
+            {"label": "Chewed rice tastes sweet"}
+          ]},
+          {"label": "Tongue", "children": [
+            {"label": "Mixes food with saliva"},
+            {"label": "Pushes food back to swallow"}
+          ]},
+          {"label": "Food pipe", "children": [
+            {"label": "Also called oesophagus"},
+            {"label": "Walls squeeze and relax in waves"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "How many permanent teeth does an adult have?", "a": "32 permanent teeth.", "options": ["20", "28", "30", "32"], "correct": 3},
+        {"q": "Why does rice taste slightly sweet if you chew it for a long time?", "a": "Because saliva contains an enzyme that begins to change starch into sugar.", "options": ["Saliva turns starch into sugar", "Rice contains a lot of salt", "Teeth add sugar to the rice", "Saliva turns protein into sugar"], "correct": 0},
+        {"q": "When you bite into a guava, which teeth do you use to cut it?", "a": "The incisors, which are used for cutting.", "options": ["Molars", "Canines", "Incisors", "Premolars"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "The stomach is a thick-walled, J-shaped bag that churns food and mixes it with digestive juices.",
+        "The inner lining of the stomach releases mucus, hydrochloric acid and digestive juices.",
+        "The acid kills many germs that come in with food and makes the stomach acidic, which its juices need to work.",
+        "The digestive juices of the stomach begin to break down proteins.",
+        "Mucus protects the stomach lining from its own acid; too much acid causes a burning feeling called acidity."
+      ],
+      "words": [
+        {"term": "stomach", "meaning": "A thick-walled, J-shaped bag that churns food and mixes it with juices."},
+        {"term": "hydrochloric acid", "meaning": "The acid made in the stomach that kills germs and helps its juices work."},
+        {"term": "mucus", "meaning": "A substance that protects the stomach lining from its own acid."},
+        {"term": "acidity", "meaning": "A burning feeling caused by too much acid in the stomach."}
+      ],
+      "map": {
+        "label": "The stomach",
+        "children": [
+          {"label": "Shape and work", "children": [
+            {"label": "Thick-walled, J-shaped bag"},
+            {"label": "Churns and mixes food"}
+          ]},
+          {"label": "Hydrochloric acid", "children": [
+            {"label": "Kills germs in food"},
+            {"label": "Makes stomach acidic"}
+          ]},
+          {"label": "Digestive juices", "children": [
+            {"label": "Begin breaking down proteins"}
+          ]},
+          {"label": "Mucus", "children": [
+            {"label": "Protects lining from acid"},
+            {"label": "Too much acid causes acidity"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What three things does the inner lining of the stomach release?", "a": "Mucus, hydrochloric acid and digestive juices.", "options": ["Bile, saliva and mucus", "Mucus, hydrochloric acid and digestive juices", "Bile, acid and pancreatic juice", "Saliva, mucus and villi"], "correct": 1},
+        {"q": "Why doesn't the stomach's own acid damage its lining?", "a": "Because mucus protects the stomach lining from the acid.", "options": ["Bile protects it from the acid", "The acid is too weak to harm it", "Saliva neutralises the acid", "Mucus protects the lining"], "correct": 3},
+        {"q": "Your uncle feels a burning sensation in his stomach after a meal. What is this called, and what causes it?", "a": "It is called acidity. It is caused by too much acid in the stomach.", "options": ["Acidity, from too much acid", "Diarrhoea, from too much water", "Acidity, from too little acid", "Constipation, from too little fibre"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "The small intestine is a highly coiled tube about 7.5 metres long, where digestion is completed.",
+        "The liver makes bile, stored in the gall bladder, which helps digest fats.",
+        "The pancreas makes pancreatic juice, which works on carbohydrates, fats and proteins; the intestine walls also release juices.",
+        "Carbohydrates become simple sugars like glucose, fats become fatty acids and glycerol, and proteins become amino acids.",
+        "Tiny finger-like villi greatly increase the surface area; digested food passes through them into the blood, which is called absorption."
+      ],
+      "words": [
+        {"term": "bile", "meaning": "A juice made by the liver and stored in the gall bladder that helps digest fats."},
+        {"term": "pancreatic juice", "meaning": "Juice from the pancreas that works on carbohydrates, fats and proteins."},
+        {"term": "villi", "meaning": "Tiny finger-like outgrowths on the inner wall of the small intestine."},
+        {"term": "absorption", "meaning": "The passing of digested food through the intestine wall into the blood."},
+        {"term": "amino acids", "meaning": "The simple substances that proteins are broken into."}
+      ],
+      "map": {
+        "label": "Small intestine",
+        "children": [
+          {"label": "The tube", "children": [
+            {"label": "Highly coiled, about 7.5 metres"},
+            {"label": "Digestion is completed here"}
+          ]},
+          {"label": "Juices", "children": [
+            {"label": "Liver: bile, helps digest fats"},
+            {"label": "Pancreas: works on all three"},
+            {"label": "Intestine walls add juices"}
+          ]},
+          {"label": "End products", "children": [
+            {"label": "Carbohydrates to glucose"},
+            {"label": "Fats to fatty acids and glycerol"},
+            {"label": "Proteins to amino acids"}
+          ]},
+          {"label": "Absorption", "children": [
+            {"label": "Villi increase surface area"},
+            {"label": "Food passes into the blood"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Which organ makes bile, and where is it stored?", "a": "The liver makes bile, and it is stored in the gall bladder.", "options": ["Made by the gall bladder, stored in liver", "Made by the pancreas, stored in stomach", "Made by the liver, stored in gall bladder", "Made by the stomach, stored in liver"], "correct": 2},
+        {"q": "How do villi help the small intestine absorb food?", "a": "They greatly increase the surface area, so more digested food can pass through into the blood.", "options": ["They make digestive juices", "They increase the surface area", "They push food along quickly", "They break food into pieces"], "correct": 1},
+        {"q": "You eat a chapati. What simple sugar does its carbohydrate finally become?", "a": "Simple sugars like glucose.", "options": ["Amino acids", "Fatty acids", "Starch", "Glucose"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "The large intestine is wider but shorter than the small intestine, about 1.5 metres long, and mainly absorbs water and some salts.",
+        "The remaining waste, called faeces, is stored in the rectum and passed out through the anus; this is egestion.",
+        "Fibre, or roughage, from vegetables, fruits and whole grains is not digested but helps waste move easily and prevents constipation.",
+        "Diarrhoea, often caused by germs in unclean food or water, makes the body lose much water and salt; the patient should drink ORS and see a doctor if it does not stop.",
+        "ORS is clean boiled water with a little sugar and salt; washing hands with soap and drinking clean water prevent most such infections."
+      ],
+      "words": [
+        {"term": "large intestine", "meaning": "A wide, short tube that absorbs water and some salts from undigested food."},
+        {"term": "egestion", "meaning": "Passing out the waste, called faeces, through the anus."},
+        {"term": "roughage", "meaning": "Fibre from plant foods that is not digested but helps waste move easily."},
+        {"term": "diarrhoea", "meaning": "An illness that makes the body lose a lot of water and salts."},
+        {"term": "ORS", "meaning": "Oral rehydration solution: clean boiled water with a little sugar and salt."}
+      ],
+      "map": {
+        "label": "Large intestine and health",
+        "children": [
+          {"label": "Large intestine", "children": [
+            {"label": "Wider but shorter, about 1.5 m"},
+            {"label": "Absorbs water and some salts"}
+          ]},
+          {"label": "Egestion", "children": [
+            {"label": "Faeces stored in the rectum"},
+            {"label": "Passed out through the anus"}
+          ]},
+          {"label": "Fibre", "children": [
+            {"label": "Vegetables, fruits, whole grains"},
+            {"label": "Prevents constipation"}
+          ]},
+          {"label": "Diarrhoea", "children": [
+            {"label": "Germs in unclean food or water"},
+            {"label": "Drink ORS, see a doctor"},
+            {"label": "Wash hands, drink clean water"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is the main job of the large intestine?", "a": "To absorb water and some salts from the undigested food.", "options": ["To absorb water and some salts", "To make bile and digestive juices", "To digest proteins into amino acids", "To absorb most of the digested food"], "correct": 0},
+        {"q": "Why should a person with diarrhoea drink ORS?", "a": "Because diarrhoea makes the body lose a lot of water and salts, and ORS helps replace them.", "options": ["ORS stops all water loss at once", "ORS kills the germs in the stomach", "ORS replaces lost water and salts", "ORS gives the body extra protein"], "correct": 2},
+        {"q": "A friend often has constipation. What kind of food would help?", "a": "Food with fibre, like vegetables, fruits and whole grains, which helps waste move easily.", "options": ["White bread and biscuits", "Fried, oily snacks", "Food with fibre, like vegetables", "Sweets and chocolates"], "correct": 2}
+      ]
+    }
+  ]
+}

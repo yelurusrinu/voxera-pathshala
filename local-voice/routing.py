@@ -122,6 +122,9 @@ def drop_latin(text: str) -> str:
 
 
 CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# Seen live 2026-11-27: gemma4:e2b wrote "$\\text{pH}$" in a Telugu quiz; drop_latin then left "$\\{}$" to be spoken.
+LATEX = re.compile(r"\$+\s*(?:\\[a-zA-Z]+\s*)?\{?([^${}]*?)\}?\s*\$+")
+SPOKEN_TERMS = {"te": {"pH": "పీహెచ్"}, "hi": {"pH": "पीएच"}}
 
 
 def scrub(text: str, indic: bool, language: str | None = None, mixed: bool = False) -> str:
@@ -129,6 +132,9 @@ def scrub(text: str, indic: bool, language: str | None = None, mixed: bool = Fal
     text = NARRATION_MARKER.sub("", LEAD_LABEL.sub("", SAY.sub("", text)))
     text = THEN_JOIN.sub(r"\1. ", text)
     text = EMOJI.sub("", CONTROL.sub("", text)).replace("(", "").replace(")", "")
+    text = LATEX.sub(r"\1", text)
+    for term, spoken in SPOKEN_TERMS.get(language or "", {}).items():
+        text = re.sub(rf"(?<![A-Za-z]){re.escape(term)}(?![A-Za-z])", spoken, text)
     if indic:
         text = FOREIGN.sub("", text)
         if pattern := other_indic_scripts(language):
@@ -189,9 +195,11 @@ class ToolTextFilter:
 
     def __init__(self, names: list[str]):
         self.canonical = {n.lower(): n for n in names}
-        self.pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b|\S?CTION\s*:", re.IGNORECASE) if names else None
+        # Without the lookbehind, "refraction: light bends" cut the reply at "refr" (seen live 2026-11-27).
+        self.pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b|(?<![^\W\d_])\S?CTION\s*:", re.IGNORECASE) if names else None
         self.longest = max((len(n) for n in names), default=0)
         self.pending = ""
+        self.before = ""
         self.tool_text = ""
 
     def feed(self, piece: str) -> str:
@@ -199,12 +207,15 @@ class ToolTextFilter:
             self.tool_text += piece
             return ""
         self.pending += piece
-        if self.pattern and (match := self.pattern.search(self.pending)):
-            speech, self.tool_text = self.pending[:match.start()], self.pending[match.start():]
+        if self.pattern and (match := self.pattern.search(self.before + self.pending, len(self.before))):
+            at = match.start() - len(self.before)
+            speech, self.tool_text = self.pending[:at], self.pending[at:]
             self.pending = ""
             return speech
         cut = max(0, len(self.pending) - self.longest)
         speech, self.pending = self.pending[:cut], self.pending[cut:]
+        if speech:
+            self.before = speech[-1]
         return speech
 
     def finish(self) -> tuple[str, list[dict]]:
@@ -440,3 +451,63 @@ def direct_read(listener: str, previous_assistant: str) -> list[dict]:
     if READ_REQUEST.search(text) or (offered and AFFIRM.search(text)):
         return [{"function": {"name": "read_passage", "arguments": {"from": "next"}}}]
     return []
+
+
+
+def armed_note(notes: list[dict], text: str) -> tuple[dict | None, list[dict]]:
+    """Returns the note to attach to this listener turn and the notes still armed after it."""
+    for i, note in enumerate(notes):
+        when = note.get("when")
+        try:
+            hit = not when or re.search(when, text, re.IGNORECASE)
+        except re.error:
+            hit = False
+        if hit:
+            return note, [n for n in notes if n.get("when")] if not when else notes[:i] + notes[i + 1:]
+    return None, notes
+
+
+def grade_prompt(question: str, correct: str, answer: str) -> str:
+    known = f"A correct answer is: {correct}\n" if correct else ""
+    return (f"A teacher asked a student: {question}\n{known}The student said: {answer}\n"
+            "The student may answer in any language or mix of languages, and in their own words; numbers may be said as words "
+            "in any language (ఏడు, सात and seven all mean 7). Judge only the meaning: if the main idea is right, it is right, "
+            "even without the example or every detail of the correct answer. "
+            "Is the student's answer right? Reply with one word: right, partly or wrong.")
+
+
+GRADES = {"right": "understood", "partly": "partly", "wrong": "revise"}
+
+
+def verdict_note(result: str | None, correct: str) -> str:
+    """Keep the wording identical to verdictNote in src/lib/study.ts (tapped answers use that one)."""
+    if result is None:
+        known = f" The correct answer and reason: {correct}" if correct else ""
+        return f"Begin your reply by saying kindly whether the answer is right; if it is not, say it is almost there.{known}"
+    if result == "understood":
+        reason = f", then give the reason in one sentence: {correct}" if correct else ""
+        return f"The app checked the answer: it is right. Begin your reply with one short, warm sentence saying it is right{reason}."
+    part = "partly right" if result == "partly" else "not right yet"
+    fix = f"say the correct answer and the reason: {correct}" if correct else "explain the right answer in one or two sentences."
+    return f"The app checked the answer: it is {part}. Begin your reply by saying kindly that it is almost there, then {fix}"
+
+
+def parse_grade(reply: str) -> str | None:
+    word = re.search(r"\b(right|partly|wrong)\b", reply.lower())
+    return GRADES[word.group(1)] if word else None
+
+
+# Seen live 2026-11-27: in a Telugu revision gemma4:e2b repeated one sentence for 63 s until num_ctx ran out.
+class LoopGuard:
+    def __init__(self, max_repeats: int = 2):
+        self.seen: set[str] = set()
+        self.repeats = 0
+        self.max_repeats = max_repeats
+
+    def check(self, sentence: str) -> str:
+        key = re.sub(r"[\W_]+", " ", sentence.lower()).strip()
+        if not key or key not in self.seen:
+            self.seen.add(key)
+            return "speak"
+        self.repeats += 1
+        return "stop" if self.repeats >= self.max_repeats else "skip"

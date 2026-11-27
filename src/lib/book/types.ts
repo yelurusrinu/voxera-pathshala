@@ -20,6 +20,8 @@ export interface Chapter {
   lastChunk: number;
 }
 
+import type { LessonNotes } from "./notes";
+
 export type BookKind = "story" | "textbook";
 
 export interface Book {
@@ -32,6 +34,7 @@ export interface Book {
   lang?: string;
   chapters: Chapter[];
   chunks: Chunk[];
+  notes?: (LessonNotes | null)[];
 }
 
 export interface Passage {

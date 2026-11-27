@@ -207,7 +207,7 @@ describe("parseTxt", () => {
   });
 
   it("validates format, emptiness and language", () => {
-    expect(() => convertUpload({ data: Buffer.from("hi"), filename: "x.pdf" })).toThrow(/Only .txt and .epub/);
+    expect(() => convertUpload({ data: Buffer.from("hi"), filename: "x.pdf" })).toThrow(/Only .txt, .epub and .pdf/);
     expect(() => convertUpload({ data: Buffer.alloc(0), filename: "x.txt" })).toThrow(/empty/);
     expect(() => convertUpload({ data: Buffer.from("tiny"), filename: "x.txt" })).toThrow(/too little/);
     expect(() => convertUpload({ data: Buffer.from(para(5, "x")), filename: "x.txt", language: "Klingonese" })).toThrow(/Unknown language/);

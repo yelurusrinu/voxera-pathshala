@@ -1,10 +1,17 @@
 import { loadBook } from "@/lib/book/store";
 import type { Book } from "@/lib/book/types";
+import { cleanNotes, fillNotes, notesLines, parseNumbered } from "@/lib/book/notes";
 import { complete, jsonIn } from "@/lib/ollama";
 
-type Kind = "summary" | "characters" | "translate";
+type Kind = "summary" | "characters" | "translate" | "notes" | "notes-translate";
 
-const MAX_SOURCE_CHARS = 24000;
+const KINDS: Kind[] = ["summary", "characters", "translate", "notes", "notes-translate"];
+
+function translatePrompt(lines: string[], language: string): string {
+  return `Translate each numbered line of these school revision notes into ${language}, in its own script, in simple words a school student understands. Keep scientific terms students learn in English in brackets after the translation, such as "పత్రహరితం (chlorophyll)". Keep numbers as they are. Reply with every line, using the same numbers, one per line, such as "1. <translation of line 1>", and nothing else.\n\n${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}`;
+}
+
+const MAX_SOURCE_CHARS = 14000;
 const cache = new Map<string, unknown>();
 
 function sameOrigin(request: Request): boolean {
@@ -33,6 +40,16 @@ function textOf(book: Book, from: number, to: number): string {
 
 function prompt(kind: Kind, book: Book, language: string, source: string, label: string): string {
   const tongue = `Write in ${language}, in its own script, in plain everyday words.`;
+  if (kind === "notes") {
+    return `You are a school teacher making revision notes for ${label} of the textbook "${book.title}". ${tongue} Use only the lesson text below. Reply with JSON only, in this shape:
+{"points": ["4 to 6 key points, one clear sentence each"], "words": [{"term": "a key term", "meaning": "one short sentence"}], "map": {"label": "the lesson idea in a few words", "children": [{"label": "a branch in 2 to 4 words", "children": [{"label": "a detail in a few words"}]}]}, "quiz": [{"q": "a short question a teacher would ask aloud", "a": "its answer in one sentence", "options": ["four short choices, one of them correct"], "correct": 0}]}
+Give 3 to 6 words, 3 to 5 map branches with up to 3 details each, and exactly 3 quiz questions answerable from the lesson. Each question has 4 options and "correct" is the index of the right one; vary its position.
+
+${source}`;
+  }
+  if (kind === "summary" && book.kind === "textbook") {
+    return `Write revision notes for ${label} of the textbook "${book.title}" for a student, to be read aloud: five to seven short sentences giving the key ideas in order, the important terms with what they mean, and one everyday example. ${tongue} Use only the text below. Output only the notes.\n\n${source}`;
+  }
   if (kind === "summary") {
     return `Summarise ${label} of "${book.title}" by ${book.author} for a listener, in six to eight short sentences that can be read aloud: who appears, what happens in order, and how it ends. ${tongue} Use only the text below. Output only the summary.\n\n${source}`;
   }
@@ -51,7 +68,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const kind = body?.kind;
   const language = typeof body?.language === "string" && body.language.trim() ? body.language.trim().slice(0, 40) : "English";
-  if ((kind !== "summary" && kind !== "characters" && kind !== "translate") || typeof body?.bookId !== "string") {
+  if (!KINDS.includes(kind as Kind) || typeof body?.bookId !== "string") {
     return fail("Invalid request.", 400);
   }
 
@@ -67,7 +84,27 @@ export async function POST(request: Request) {
   let from: number;
   let to: number;
   let label: string;
-  if (kind === "summary") {
+  if (kind === "notes-translate") {
+    const chapter = Number(body.chapter);
+    const source = book.notes?.[chapter] ?? cleanNotes(body.notes);
+    if (!book.chapters[chapter] || !source) return fail("No notes for this lesson.", 400);
+    const key = `${book.id}:notes-translate:${chapter}:${language}`;
+    if (cache.has(key)) return Response.json(cache.get(key));
+    try {
+      const lines = notesLines(source);
+      const reply = await ask(translatePrompt(lines, language));
+      const translated = parseNumbered(reply, lines.length);
+      if (translated.filter(Boolean).length < lines.length / 2) return fail("The translation came back incomplete. Try again.", 502);
+      const notes = fillNotes(source, lines.map((l, i) => translated[i] || l));
+      cache.set(key, { notes });
+      return Response.json({ notes });
+    } catch (err) {
+      console.error("notes translation failed", err instanceof Error ? err.message : "");
+      return fail("Voxera could not translate these notes right now. Try again in a moment.", 502);
+    }
+  }
+
+  if (kind === "summary" || kind === "notes") {
     const chapter = book.chapters[Number(body.chapter)];
     if (!chapter) return fail("No such chapter.", 400);
     [from, to, label] = [chapter.firstChunk, chapter.lastChunk, `the chapter "${chapter.title}"`];
@@ -84,9 +121,13 @@ export async function POST(request: Request) {
   const key = `${book.id}:${kind}:${from}:${to}:${language}`;
   if (cache.has(key)) return Response.json(cache.get(key));
   try {
-    const text = await ask(prompt(kind, book, language, textOf(book, from, to), label));
+    const text = await ask(prompt(kind as Kind, book, language, textOf(book, from, to), label));
     let result: unknown;
-    if (kind === "characters") {
+    if (kind === "notes") {
+      const notes = cleanNotes(jsonIn(text));
+      if (!notes) return fail("Voxera could not prepare notes for this lesson. Try again.", 502);
+      result = { notes };
+    } else if (kind === "characters") {
       const parsed = jsonIn(text);
       const list = (Array.isArray(parsed) ? parsed : Object.values((parsed ?? {}) as object).find(Array.isArray) ?? []) as { name?: unknown; who?: unknown }[];
       result = {

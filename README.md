@@ -14,10 +14,17 @@ Today, a student stuck on a textbook line types a question into a search box or 
 
 1. Open a textbook from the shelf and tap the orb (or press Space).
 2. Voxera asks **which class or exam** you are studying for. Say "Class 10", "పదో తరగతి", "कक्षा 8" or "UPSC". The app recognises it and pitches every explanation to that level.
-3. It **reads the lesson aloud**, highlighting each word, and checks in: *"Shall I go on, or explain this?"*
-4. **Interrupt any time with a doubt.** You get the direct answer first, in everyday words, then one real-life example ("current is like water flowing in a pipe"). Say "still not clear" and it explains differently.
-5. When a lesson ends, it asks you to **explain the idea in your own words**. Your answer is graded by meaning (understood / partly / to revise) against the lesson text, in any language.
-6. The Notebook's **Progress** tab shows each idea and its result. Ideas to revise come back in the next session's recap.
+3. It **teaches the whole lesson in one go**: it reads each passage, highlighting every word, explains it in two or three simple sentences with an everyday example, and moves straight on. It never stops to ask questions. It only stops when you say "stop".
+4. **Interrupt any time with a doubt.** You get the direct answer first, in everyday words, then one real-life example. Say "still not clear" and it explains differently. Every doubt is saved in the Notebook's **Doubts** tab under its lesson.
+5. **At the end of each lesson a quiz starts by itself.** It is spoken and also appears on screen as multiple choice: tap an option or say the answer. Each answer is checked *before* Voxera replies, so "that's right" or "almost there" is always accurate, and you always get **the correct answer with the reason**. Then the next lesson starts automatically.
+6. **More practice, by voice or from the Notebook:**
+   - "quiz me" runs a **lesson quiz**.
+   - "test me on the whole book" runs a **whole-book test**: up to 10 questions from every lesson, with a score and a review of every answer and reason.
+   - "flashcards" drills the **key words**.
+   - "revise my weak topics" re-teaches what you missed.
+7. **Spaced revision.** A missed idea comes back after 1, 3 and 7 days until you get it right.
+8. **Study notes for every lesson:** key points (with Listen), key words, a **mind map** and practice questions with answers and reasons. One tap shows the notes **in your language** (Telugu, Hindi, Tamil and others, translated on your computer).
+9. **My study** on the home screen shows each unit's progress, your score, streak, ideas to revise today and your doubts. **Share with parent or teacher** sends a progress report (or opens WhatsApp). Several children can use one phone: each profile keeps its own class, progress and streak.
 
 Say "stop", "ఆపు" or "रुको" to pause. It always resumes from the exact sentence where you stopped.
 
@@ -46,6 +53,10 @@ Open **http://localhost:3211**, pick **Biology**, open *Photosynthesis* (or the 
 | "Explain in Hindi" | Switches language and keeps teaching in Hindi |
 | "Stop" / "ఆపు" / "रुको", then "continue" | Pauses, then resumes from the exact sentence |
 | (at the end of a lesson) explain the idea back | Graded as understood / partly / to revise in the Progress tab |
+| "Quiz me" / "క్విజ్ పెట్టు" / "mujhe quiz do" | A lesson quiz, spoken and on screen; correct answer and reason after each |
+| "Test me on the whole book" | Whole-book test with a score and a review of every answer |
+| "Flashcards" / "ఫ్లాష్ కార్డ్స్" | Key-word drill: say what each word means |
+| "Revise my weak topics" | Re-teaches what you missed, then checks it again |
 
 ## How it works
 
@@ -54,13 +65,17 @@ Browser (Next.js)                         local-voice/ (Python, ws://127.0.0.1:8
  mic ── 16 kHz PCM ──────────────────────▶ Silero VAD ─▶ whisper.cpp (large-v3-turbo)
  reading place, level, progress            │
  book tools: read_passage, search_book ◀── gemma4:e2b via Ollama (tool calls)
- /api/check: grades explain-back answers    │
+ /api/check: grades explain-back answers    │  quiz answers are graded here, before the reply
+ armed notes: next quiz step ─────────────▶ attached to the learner's next turn
  speaker ◀──────────── audio + text ────── Indic Parler TTS, or MMS-TTS
 ```
 
 - The **app keeps the reading place**, not the model, so "continue" is always exact.
 - Answers are grounded in the book. The model searches the text, the passages it used are highlighted, and it is told to say when the book doesn't cover something.
 - The small local model is not trusted with bookkeeping. The **app** detects the learner's class, decides when a lesson has ended, and asks a separate local call to grade the explain-back answer.
+- The **app drives quizzes**, not the model. Before each answer it hands the voice server a note for the learner's next turn: which question was asked, its correct answer, and the exact next question. The server grades the answer with a one-word local check (about 0.3 s), tells the tutor the verdict, and sends the same verdict to Progress. Left to itself, the 2B model asked "shall I start?", answered its own questions and called wrong answers right.
+- Study notes, mind maps and quiz questions (with four options each) for the built-in units were written by hand, alongside the lessons. For uploaded books the local model writes them on demand. Notes in another language are translated line by line by the local model.
+- The voice server stops a reply that starts repeating itself (the 2B model sometimes loops in Telugu).
 
 ## Languages, including Tenglish and Hinglish
 
@@ -75,6 +90,8 @@ Voxera switches to Tenglish or Hinglish when you speak or type that way ("photos
 
 - The local model is small (2B parameters), so Telugu and Hindi explanations are weaker than English ones.
 - For a question outside the textbook it sometimes says it will explain but stops short.
+- Telugu revision is weaker than Telugu quizzes. When a topic name is English ("Neutralisation"), the 2B model can garble it. Quizzes work in English, Telugu and Hinglish.
+- Notes generated for uploaded PDFs, and notes translated into other languages, are only as good as the 2B model (for example it can blur "transparent" and "translucent" in Telugu). The app labels them as machine-translated.
 - With the fallback MMS voices, a Tenglish or Hinglish sentence switches between an English voice and a Telugu or Hindi voice mid-sentence. The Indic Parler voice (below) speaks mixed sentences in one voice.
 
 ## Voice
@@ -106,8 +123,8 @@ Teachers and students can add their own notes or books (.txt or .epub) from the 
 ## Tests
 
 ```bash
-pnpm test                                                        # 235 tests
-cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 57 tests
+pnpm test                                                        # 279 tests
+cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 66 tests
 ```
 
 ## Licence

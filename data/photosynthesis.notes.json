@@ -1,0 +1,148 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "Every living thing needs food for energy to move, grow and repair the body.",
+        "Green plants do not eat; they make their own food, so they are called autotrophs.",
+        "Animals, including humans, cannot make their own food and depend on plants directly or indirectly; they are called heterotrophs.",
+        "Photosynthesis is the process by which green plants make their own food.",
+        "\"Photo\" means light and \"synthesis\" means putting together, so photosynthesis means putting food together with the help of light."
+      ],
+      "words": [
+        {"term": "autotroph", "meaning": "A living thing that makes its own food, like a green plant."},
+        {"term": "heterotroph", "meaning": "A living thing that depends on others for its food, like a cow or a tiger."},
+        {"term": "photosynthesis", "meaning": "The process by which green plants make their own food using light."}
+      ],
+      "map": {
+        "label": "How plants get food",
+        "children": [
+          {"label": "Why food is needed", "children": [{"label": "Energy to move, grow and repair"}]},
+          {"label": "Autotrophs", "children": [{"label": "Make their own food"}, {"label": "Green plants"}]},
+          {"label": "Heterotrophs", "children": [{"label": "Depend on others for food"}, {"label": "Cow, child, tiger"}]},
+          {"label": "Photosynthesis", "children": [{"label": "Photo means light"}, {"label": "Synthesis means putting together"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What do we call living things that make their own food?", "a": "They are called autotrophs. Green plants are autotrophs.", "options": ["Heterotrophs", "Autotrophs", "Decomposers", "Parasites"], "correct": 1},
+        {"q": "Why are humans called heterotrophs?", "a": "Because humans cannot make their own food and depend on plants and animals for it.", "options": ["They breathe in oxygen", "They can walk and move around", "They eat only cooked food", "They cannot make their own food"], "correct": 3},
+        {"q": "A goat eats grass. Is the goat an autotroph or a heterotroph?", "a": "The goat is a heterotroph, because it depends on grass for its food instead of making its own.", "options": ["Heterotroph, it depends on grass", "Autotroph, it eats green grass", "Autotroph, it makes its own food", "Neither, it is an animal"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Most of a plant's food is made in its leaves, so leaves are called the food factories of the plant.",
+        "Leaves are green because they contain chlorophyll, which traps the energy of sunlight.",
+        "Tiny pores called stomata on the leaf let air enter and leave; two guard cells open and close each pore.",
+        "To make food a plant needs carbon dioxide, water, sunlight and chlorophyll.",
+        "Water is absorbed by the roots and carried up the stem to the leaves through thin tubes.",
+        "Other green parts can also make food; a cactus has thorns instead of broad leaves, so its thick green stem does photosynthesis."
+      ],
+      "words": [
+        {"term": "chlorophyll", "meaning": "The green substance in leaves that traps the energy of sunlight."},
+        {"term": "stomata", "meaning": "Tiny pores on the surface of a leaf through which air enters and leaves the plant."},
+        {"term": "guard cells", "meaning": "The two cells around each stoma that open and close it."},
+        {"term": "carbon dioxide", "meaning": "A gas in the air that the plant takes in through the stomata to make food."}
+      ],
+      "map": {
+        "label": "The leaf: food factory",
+        "children": [
+          {"label": "Chlorophyll", "children": [{"label": "Makes leaves green"}, {"label": "Traps sunlight energy"}]},
+          {"label": "Stomata", "children": [{"label": "Tiny pores on the leaf"}, {"label": "Guard cells open and close them"}]},
+          {"label": "Four needs for food", "children": [{"label": "Carbon dioxide from air"}, {"label": "Water from roots via stem"}, {"label": "Sunlight and chlorophyll"}]},
+          {"label": "Other green parts", "children": [{"label": "Cactus stem makes food"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What are the tiny pores on a leaf called?", "a": "They are called stomata. Air enters and leaves the plant through them.", "options": ["Chlorophyll", "Root hairs", "Stomata", "Veins"], "correct": 2},
+        {"q": "Why can a plant not make food without chlorophyll?", "a": "Because chlorophyll is what traps the energy of sunlight, and the plant needs that energy to make food.", "options": ["It traps the energy of sunlight", "It lets air enter the leaf", "It carries water from the roots", "It stores the food as starch"], "correct": 0},
+        {"q": "A cactus has thorns instead of broad leaves. How does it still make food?", "a": "Its thick green stem does the work of photosynthesis instead of leaves.", "options": ["Its thorns make the food", "Its roots make the food", "It takes its food from the soil", "Its thick green stem makes food"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "In the leaf, chlorophyll uses sunlight energy to join carbon dioxide and water into a simple sugar called glucose.",
+        "Oxygen is given out as a by-product of photosynthesis.",
+        "Word equation: carbon dioxide plus water, in the presence of sunlight and chlorophyll, gives glucose plus oxygen.",
+        "The plant uses glucose for energy, and changes extra glucose into starch for storage, as in rice, wheat and potatoes.",
+        "Almost all the oxygen we breathe comes from photosynthesis by plants and algae.",
+        "Photosynthesis happens only in light, so plants make food during the day, but they keep breathing at night too."
+      ],
+      "words": [
+        {"term": "glucose", "meaning": "A simple sugar made in the leaf during photosynthesis."},
+        {"term": "starch", "meaning": "The form in which a plant stores its extra glucose."},
+        {"term": "oxygen", "meaning": "The gas given out by plants during photosynthesis, which we breathe."},
+        {"term": "by-product", "meaning": "Something that is made along with the main product, like oxygen in photosynthesis."}
+      ],
+      "map": {
+        "label": "Inside photosynthesis",
+        "children": [
+          {"label": "Raw materials", "children": [{"label": "Carbon dioxide"}, {"label": "Water"}]},
+          {"label": "Needed conditions", "children": [{"label": "Sunlight"}, {"label": "Chlorophyll"}]},
+          {"label": "Products", "children": [{"label": "Glucose, used for energy"}, {"label": "Extra stored as starch"}, {"label": "Oxygen goes into the air"}]},
+          {"label": "Day and night", "children": [{"label": "Food made only in light"}, {"label": "Plants breathe all the time"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What two things does a plant make during photosynthesis?", "a": "It makes glucose, a simple sugar, and gives out oxygen.", "options": ["Glucose and carbon dioxide", "Glucose and oxygen", "Starch and water", "Oxygen and water"], "correct": 1},
+        {"q": "Why do plants make food only during the day?", "a": "Because photosynthesis needs sunlight, and it happens only when there is light.", "options": ["Plants rest at night", "There is no water at night", "Photosynthesis needs sunlight", "There is no air at night"], "correct": 2},
+        {"q": "Why is a potato full of starch?", "a": "The plant changes its extra glucose into starch and stores it, and the potato is one of the parts where it is stored.", "options": ["Extra glucose is stored as starch", "It absorbs starch from the soil", "Its roots make starch at night", "The potato makes starch underground"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Iodine solution turns blue-black when it is added to starch, so it is used to test a leaf for starch.",
+        "Keep one potted plant in a dark room for two or three days and another of the same kind in sunlight, then pick a leaf from each.",
+        "Boil each leaf in water to soften it, then warm it in alcohol in a water bath to remove the chlorophyll.",
+        "Never heat alcohol directly on a flame, because it catches fire easily.",
+        "The leaf from sunlight turns blue-black but the leaf from the dark room does not, which shows a leaf needs sunlight to make starch."
+      ],
+      "words": [
+        {"term": "iodine solution", "meaning": "A liquid that turns blue-black when it touches starch."},
+        {"term": "water bath", "meaning": "A container of hot water used to warm the alcohol safely instead of heating it on a flame."},
+        {"term": "alcohol", "meaning": "A liquid that removes the green chlorophyll from the leaf, but catches fire easily."}
+      ],
+      "map": {
+        "label": "Starch test on a leaf",
+        "children": [
+          {"label": "Setup", "children": [{"label": "One plant in the dark for 2-3 days"}, {"label": "One plant in sunlight"}]},
+          {"label": "Steps", "children": [{"label": "Boil leaf in water to soften"}, {"label": "Warm in alcohol to remove green"}, {"label": "Wash and add iodine"}]},
+          {"label": "Safety", "children": [{"label": "Never heat alcohol on a flame"}]},
+          {"label": "Result", "children": [{"label": "Sunlight leaf turns blue-black"}, {"label": "Dark leaf does not"}, {"label": "Sunlight needed to make starch"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "What colour does iodine turn when it is added to starch?", "a": "It turns blue-black.", "options": ["Green", "Brown", "Red", "Blue-black"], "correct": 3},
+        {"q": "Why do we warm the leaf in alcohol before adding iodine?", "a": "The alcohol removes the green chlorophyll, so the leaf turns pale and the colour change can be seen.", "options": ["It kills germs on the leaf", "It removes the green chlorophyll", "It adds starch to the leaf", "It makes the leaf soft to cut"], "correct": 1},
+        {"q": "If you kept a plant in a dark cupboard for three days, what would the iodine test on its leaf show?", "a": "The leaf would not turn blue-black, showing no starch, because the plant had no sunlight to make it.", "options": ["Blue-black, full of starch", "Blue-black only at the edges", "No blue-black, so no starch", "The leaf would turn red"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Photosynthesis is the starting point of almost every food chain; for example, grass to goat to a person who drinks goat's milk.",
+        "The energy in our food first came from the Sun and was trapped by green plants.",
+        "Photosynthesis keeps the air fit to breathe, because plants take in carbon dioxide and give out oxygen.",
+        "When forests are cut down, there are fewer plants to do this work.",
+        "Crops like paddy and sugarcane need enough sunlight, water and healthy green leaves for a good harvest.",
+        "If leaves turn yellow from disease or lack of nutrients, the plant makes less food and the yield falls."
+      ],
+      "words": [
+        {"term": "food chain", "meaning": "A series showing who eats whom, like grass eaten by a goat."},
+        {"term": "yield", "meaning": "The amount of crop a farmer harvests."},
+        {"term": "nutrients", "meaning": "Substances a plant needs to stay healthy; without them leaves can turn yellow."}
+      ],
+      "map": {
+        "label": "Why photosynthesis matters",
+        "children": [
+          {"label": "Food chains", "children": [{"label": "Grass, goat, person"}, {"label": "Energy first came from the Sun"}]},
+          {"label": "Clean air", "children": [{"label": "Takes in carbon dioxide"}, {"label": "Gives out oxygen"}, {"label": "Cutting forests reduces this"}]},
+          {"label": "Farming", "children": [{"label": "Needs sun, water, green leaves"}, {"label": "Yellow leaves mean lower yield"}]}
+        ]
+      },
+      "quiz": [
+        {"q": "Where does almost every food chain start?", "a": "It starts with photosynthesis, when green plants make food using sunlight.", "options": ["Photosynthesis in green plants", "Herbivores eating plants", "Decomposers in the soil", "Carnivores hunting prey"], "correct": 0},
+        {"q": "How does cutting down forests affect the air?", "a": "There are fewer plants to take in carbon dioxide and give out oxygen, so less of this work is done.", "options": ["The air gets more oxygen", "More carbon dioxide is taken in", "Nothing changes in the air", "Less carbon dioxide used, less oxygen made"], "correct": 3},
+        {"q": "A farmer sees the leaves of his paddy turning yellow. Why should he worry?", "a": "Yellow leaves make less food, so the plant grows less and the harvest will fall.", "options": ["Yellow leaves mean the crop is ripe", "Yellow leaves make less food", "Yellow leaves need less water", "Yellow leaves make more starch"], "correct": 1}
+      ]
+    }
+  ]
+}

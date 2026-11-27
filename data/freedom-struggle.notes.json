@@ -1,0 +1,235 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "The English East India Company came to India to trade, but over about a hundred years it took control of large parts of the country.",
+        "Under Company rule, farmers paid heavy taxes, artisans lost work and many Indian rulers lost their kingdoms.",
+        "On 10 May 1857, Indian soldiers of the Company's army, called sepoys, rose up in Meerut.",
+        "A rumour that the new rifle cartridges were greased with cow and pig fat hurt the beliefs of both Hindus and Muslims.",
+        "The rebels made Bahadur Shah Zafar their leader, and Rani Lakshmibai, Nana Saheb, Tantia Tope and Begum Hazrat Mahal fought the British.",
+        "The British crushed the revolt by 1858, and in 1858 the British Crown took over the government of India from the Company."
+      ],
+      "words": [
+        {"term": "East India Company", "meaning": "An English trading company that came to India to trade and slowly took control of large parts of the country."},
+        {"term": "sepoy", "meaning": "An Indian soldier in the East India Company's army."},
+        {"term": "revolt", "meaning": "An uprising in which people fight against those who rule them."},
+        {"term": "cartridge", "meaning": "The small case holding gunpowder and a bullet that was loaded into a rifle."},
+        {"term": "British Crown", "meaning": "The government of the British king or queen, which ruled India directly after 1858."}
+      ],
+      "map": {
+        "label": "Revolt of 1857",
+        "children": [
+          {"label": "Causes", "children": [
+            {"label": "Heavy taxes on farmers"},
+            {"label": "Artisans lost work, rulers lost kingdoms"},
+            {"label": "Rumour of greased cartridges"}
+          ]},
+          {"label": "Beginning", "children": [
+            {"label": "Sepoys rose in Meerut, 10 May 1857"},
+            {"label": "Rebels marched to Delhi"},
+            {"label": "Bahadur Shah Zafar declared leader"}
+          ]},
+          {"label": "Leaders", "children": [
+            {"label": "Rani Lakshmibai of Jhansi"},
+            {"label": "Nana Saheb and Tantia Tope"},
+            {"label": "Begum Hazrat Mahal of Awadh"}
+          ]},
+          {"label": "Result", "children": [
+            {"label": "Crushed by the British by 1858"},
+            {"label": "Crown took over from the Company in 1858"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Where and when did the sepoys rise up in 1857?", "a": "The sepoys rose up in Meerut on 10 May 1857.", "options": ["Delhi, on 10 May 1857", "Meerut, on 10 May 1857", "Meerut, on 15 August 1857", "Lucknow, on 10 May 1858"], "correct": 1},
+        {"q": "Why did the rumour about the new cartridges anger the sepoys?", "a": "People said the cartridges were greased with cow and pig fat, which hurt the religious beliefs of both Hindus and Muslims.", "options": ["The new rifles were too heavy to carry", "The cartridges cost a month's pay", "Cartridges were said to have cow and pig fat", "The cartridges were made only in Britain"], "correct": 2},
+        {"q": "Imagine you were an artisan in 1857. Why might you have supported the revolt?", "a": "Under Company rule many artisans lost their work, so an artisan had reason to be angry with the Company and support the revolt.", "options": ["Artisans had lost their work under Company rule", "The Company had given artisans more work", "The Company had lowered taxes on artisans", "Artisans wanted to join the Company's army"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "In the late 1800s, educated Indians began to come together to speak for the whole country.",
+        "The Indian National Congress was founded in Bombay in 1885.",
+        "Moderates like Dadabhai Naoroji, Gopal Krishna Gokhale and Pherozeshah Mehta used petitions, speeches and newspapers to ask for more Indians in government and fairer taxes.",
+        "Dadabhai Naoroji showed how British rule was draining India's wealth.",
+        "When the British divided Bengal in 1905, the Swadeshi movement began: people boycotted British goods, burned foreign cloth and used Indian-made goods.",
+        "Tilak, Lala Lajpat Rai and Bipin Chandra Pal demanded stronger action, and Tilak declared, \"Swaraj is my birthright and I shall have it.\""
+      ],
+      "words": [
+        {"term": "moderates", "meaning": "Early Congress leaders who asked for change through peaceful petitions, speeches and newspapers."},
+        {"term": "petition", "meaning": "A written request to the government asking for something to be done."},
+        {"term": "Swadeshi", "meaning": "Using goods made in one's own country instead of foreign goods."},
+        {"term": "boycott", "meaning": "Refusing to buy or use something as a form of protest."},
+        {"term": "Swaraj", "meaning": "Self-rule, meaning Indians governing themselves."},
+        {"term": "partition of Bengal", "meaning": "The division of the province of Bengal by the British in 1905."}
+      ],
+      "map": {
+        "label": "Congress and early nationalists",
+        "children": [
+          {"label": "Congress founded", "children": [
+            {"label": "1885, in Bombay"},
+            {"label": "Educated Indians speak for the country"}
+          ]},
+          {"label": "Moderates", "children": [
+            {"label": "Naoroji, Gokhale, Pherozeshah Mehta"},
+            {"label": "Petitions, speeches, newspapers"},
+            {"label": "Drain of India's wealth"}
+          ]},
+          {"label": "Partition of Bengal, 1905", "children": [
+            {"label": "Seen as a way to divide people"}
+          ]},
+          {"label": "Swadeshi movement", "children": [
+            {"label": "Boycott of British goods"},
+            {"label": "Burning foreign cloth"},
+            {"label": "Using Indian-made goods"}
+          ]},
+          {"label": "Stronger action", "children": [
+            {"label": "Tilak, Lala Lajpat Rai, Bipin Chandra Pal"},
+            {"label": "Swaraj is my birthright"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "When and where was the Indian National Congress founded?", "a": "It was founded in 1885 in Bombay.", "options": ["In Calcutta in 1885", "In Bombay in 1905", "In Delhi in 1857", "In Bombay in 1885"], "correct": 3},
+        {"q": "How did the moderates try to get their demands met?", "a": "They used petitions, speeches and newspapers to ask for more Indians in government and fairer taxes.", "options": ["Armed revolt against British rule", "Burning foreign cloth in public", "Petitions, speeches and newspapers", "Refusing to pay any taxes at all"], "correct": 2},
+        {"q": "If you lived during the Swadeshi movement, what would you do when buying cloth?", "a": "I would boycott British cloth and buy Indian-made cloth instead, as the Swadeshi movement asked.", "options": ["Buy British cloth because it is cheaper", "Boycott British cloth, buy Indian-made cloth", "Buy only cloth imported from Britain", "Buy any cloth; it makes no difference"], "correct": 1}
+      ]
+    },
+    {
+      "points": [
+        "Mohandas Karamchand Gandhi returned to India from South Africa in 1915.",
+        "In South Africa he had developed satyagraha, a way of fighting injustice through truth and non-violence.",
+        "His first satyagraha in India was in 1917 at Champaran in Bihar, for farmers forced by planters to grow indigo.",
+        "On 13 April 1919, British troops under General Dyer fired on a peaceful crowd at Jallianwala Bagh in Amritsar, killing hundreds of people.",
+        "In 1920 Gandhiji launched the Non-Cooperation Movement: Indians gave up British titles, left government schools and courts, and boycotted foreign cloth.",
+        "After a mob set fire to a police station at Chauri Chaura in 1922, Gandhiji called off the movement because he would not accept violence."
+      ],
+      "words": [
+        {"term": "satyagraha", "meaning": "A way of fighting injustice through truth and non-violence."},
+        {"term": "non-violence", "meaning": "Struggling for a cause without hurting or attacking anyone."},
+        {"term": "indigo", "meaning": "A plant used to make blue dye, which Champaran farmers were forced to grow."},
+        {"term": "massacre", "meaning": "The cruel killing of many people who cannot defend themselves."},
+        {"term": "non-cooperation", "meaning": "Refusing to work with or help the government as a protest."}
+      ],
+      "map": {
+        "label": "Gandhiji and non-violence",
+        "children": [
+          {"label": "Satyagraha", "children": [
+            {"label": "Developed in South Africa"},
+            {"label": "Truth and non-violence"},
+            {"label": "Gandhiji returned to India, 1915"}
+          ]},
+          {"label": "Champaran, 1917", "children": [
+            {"label": "Bihar indigo farmers"},
+            {"label": "First satyagraha in India"}
+          ]},
+          {"label": "Jallianwala Bagh", "children": [
+            {"label": "13 April 1919, Amritsar"},
+            {"label": "General Dyer's troops fired on a crowd"},
+            {"label": "Hundreds killed; nation shocked"}
+          ]},
+          {"label": "Non-Cooperation, 1920", "children": [
+            {"label": "Gave up British titles"},
+            {"label": "Left government schools and courts"},
+            {"label": "Called off after Chauri Chaura, 1922"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Where was Gandhiji's first satyagraha in India?", "a": "It was at Champaran in Bihar in 1917, for farmers forced to grow indigo.", "options": ["At Champaran in Bihar, in 1917", "At Dandi in Gujarat, in 1930", "At Amritsar in Punjab, in 1919", "At Chauri Chaura, in 1922"], "correct": 0},
+        {"q": "Why did Gandhiji call off the Non-Cooperation Movement?", "a": "A mob set fire to a police station at Chauri Chaura in 1922, and Gandhiji would not accept violence.", "options": ["The British agreed to all his demands", "He was arrested during the Dandi March", "People stopped boycotting foreign cloth", "A mob burned a police station at Chauri Chaura"], "correct": 3},
+        {"q": "If you saw something unfair in your school, how could you protest in Gandhiji's way?", "a": "I would protest peacefully, using truth and non-violence, without hurting anyone, just as satyagraha teaches.", "options": ["Damage school property to show anger", "Fight the people who were unfair", "Protest peacefully with truth and non-violence", "Stay silent and accept the unfairness"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "In 1930 Gandhiji chose salt as a symbol, because a British law taxed salt and stopped Indians from making it, though everyone needed it.",
+        "On 12 March 1930 he began the Dandi March from Sabarmati Ashram, walking about 385 kilometres to the sea at Dandi in Gujarat.",
+        "On 6 April 1930 he made salt from sea water, breaking the law, and people across India joined the Civil Disobedience Movement.",
+        "Revolutionaries like Bhagat Singh, Sukhdev and Rajguru chose a different path and became heroes to the youth; Subhas Chandra Bose later led the Indian National Army.",
+        "On 8 August 1942 the Congress launched the Quit India Movement, and Gandhiji gave the call \"Do or die\".",
+        "Leaders were arrested, but ordinary people, students and women like Aruna Asaf Ali kept the movement alive."
+      ],
+      "words": [
+        {"term": "civil disobedience", "meaning": "Openly and peacefully breaking an unjust law as a protest."},
+        {"term": "salt tax", "meaning": "A British tax on salt, with a law that also stopped Indians from making it."},
+        {"term": "revolutionaries", "meaning": "Freedom fighters like Bhagat Singh who chose a different path from Gandhiji's to fight British rule."},
+        {"term": "Indian National Army", "meaning": "An army led by Subhas Chandra Bose that fought against the British."},
+        {"term": "Quit India", "meaning": "The 1942 movement demanding that the British leave India."}
+      ],
+      "map": {
+        "label": "Salt March and Quit India",
+        "children": [
+          {"label": "Salt as a symbol", "children": [
+            {"label": "Law taxed salt, banned making it"},
+            {"label": "Everyone needs salt"}
+          ]},
+          {"label": "Dandi March, 1930", "children": [
+            {"label": "Began 12 March from Sabarmati Ashram"},
+            {"label": "About 385 km to Dandi, Gujarat"},
+            {"label": "Made salt from sea water, 6 April"}
+          ]},
+          {"label": "Other paths", "children": [
+            {"label": "Bhagat Singh, Sukhdev, Rajguru"},
+            {"label": "Subhas Chandra Bose and the INA"}
+          ]},
+          {"label": "Quit India, 1942", "children": [
+            {"label": "Launched 8 August 1942"},
+            {"label": "Call of \"Do or die\""},
+            {"label": "People like Aruna Asaf Ali carried on"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "When did the Quit India Movement begin?", "a": "The Congress launched it on 8 August 1942.", "options": ["12 March 1930", "8 August 1942", "6 April 1930", "15 August 1947"], "correct": 1},
+        {"q": "Why did Gandhiji choose salt as a symbol?", "a": "Everyone needed salt, yet a British law taxed it and stopped Indians from making it, so breaking that law united everyone.", "options": ["Everyone needed salt, but a British law taxed it", "Salt was the costliest item in India", "Salt was found only near Sabarmati Ashram", "Only rich Indians could afford salt"], "correct": 0},
+        {"q": "When the leaders were arrested in 1942, who kept the movement going?", "a": "Ordinary people, students and women like Aruna Asaf Ali kept the Quit India Movement alive.", "options": ["Only the arrested leaders, from prison", "Only British officials who backed freedom", "Only the rulers of the princely states", "Ordinary people, students and women"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "After the Second World War, Britain was weak and the demand for freedom could no longer be stopped.",
+        "India became independent on 15 August 1947, and Jawaharlal Nehru became the first Prime Minister.",
+        "Freedom came with great pain: the country was partitioned into India and Pakistan, and millions had to leave their homes amid terrible violence.",
+        "Sardar Vallabhbhai Patel worked to bring more than 500 princely states into the Indian Union.",
+        "The Constituent Assembly wrote the Constitution, and Dr B. R. Ambedkar was the chairman of its drafting committee.",
+        "The Constitution was adopted on 26 November 1949 and came into force on 26 January 1950, so we celebrate Constitution Day on 26 November and Republic Day on 26 January."
+      ],
+      "words": [
+        {"term": "partition", "meaning": "The division of the country into India and Pakistan in 1947."},
+        {"term": "princely states", "meaning": "Areas ruled by Indian princes, which Sardar Patel brought into the Indian Union."},
+        {"term": "Constituent Assembly", "meaning": "The group of people who wrote the Constitution of India."},
+        {"term": "drafting committee", "meaning": "The committee of the Constituent Assembly that prepared the written text of the Constitution."},
+        {"term": "Republic Day", "meaning": "26 January, the day in 1950 when the Constitution came into force."}
+      ],
+      "map": {
+        "label": "Independence and the Constitution",
+        "children": [
+          {"label": "Freedom", "children": [
+            {"label": "Britain weak after Second World War"},
+            {"label": "Independent on 15 August 1947"},
+            {"label": "Nehru first Prime Minister"}
+          ]},
+          {"label": "Partition", "children": [
+            {"label": "India and Pakistan"},
+            {"label": "Millions left their homes"}
+          ]},
+          {"label": "Uniting the country", "children": [
+            {"label": "Sardar Vallabhbhai Patel"},
+            {"label": "Over 500 princely states joined"}
+          ]},
+          {"label": "Constitution", "children": [
+            {"label": "Ambedkar chaired drafting committee"},
+            {"label": "Adopted 26 November 1949"},
+            {"label": "In force 26 January 1950"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Who was the chairman of the drafting committee of the Constitution?", "a": "Dr B. R. Ambedkar was the chairman of the drafting committee.", "options": ["Jawaharlal Nehru", "Sardar Vallabhbhai Patel", "Dr B. R. Ambedkar", "Mohandas Karamchand Gandhi"], "correct": 2},
+        {"q": "Why do we celebrate Republic Day on 26 January?", "a": "Because the Constitution of India came into force on 26 January 1950.", "options": ["India became independent on 26 January 1947", "The Constitution came into force on 26 January 1950", "The Constitution was adopted on 26 January 1949", "Quit India began on 26 January 1942"], "correct": 1},
+        {"q": "Your school is planning a Constitution Day event. On which date should it be held, and why?", "a": "On 26 November, because the Constitution was adopted on 26 November 1949.", "options": ["26 January, when the Constitution was adopted", "15 August, when India became independent", "26 January, when India became independent", "26 November, when the Constitution was adopted"], "correct": 3}
+      ]
+    }
+  ]
+}

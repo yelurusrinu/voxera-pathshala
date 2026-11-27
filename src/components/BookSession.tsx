@@ -8,6 +8,8 @@ import { AssistantDock } from "@/components/AssistantDock";
 import { BookPages } from "@/components/BookPages";
 import { LogoMark } from "@/components/Logo";
 import { Notebook } from "@/components/Notebook";
+import { StudyNotes } from "@/components/StudyNotes";
+import { DrillCard } from "@/components/DrillCard";
 import { TranslationPanel } from "@/components/TranslationPanel";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SettingsMenu } from "@/components/SettingsMenu";
@@ -58,6 +60,8 @@ const PROMPTS = [
   "What has happened so far?",
 ];
 
+const STUDY_PROMPTS = ["Continue where we stopped", "Explain this lesson simply", "Quiz me on this lesson", "Flashcards for key words", "Test me on the whole book", "Revise my weak topics"];
+
 function wordAt(text: string, offset: number): string {
   const isWord = (ch: string) => /[\p{L}\p{M}\p{N}'’-]/u.test(ch);
   let start = Math.min(Math.max(0, offset), text.length - 1);
@@ -70,10 +74,10 @@ function wordAt(text: string, offset: number): string {
 
 const STATS_TICK_S = 15;
 
-function quickReplies(language: string | null, reading: boolean, started: boolean): string[] {
-  if (reading) return ["Explain that", "Continue reading", "Recap so far"];
+function quickReplies(language: string | null, reading: boolean, started: boolean, study = false): string[] {
+  if (reading) return study ? ["Explain simply", "Give an everyday example", "Continue reading"] : ["Explain that", "Continue reading", "Recap so far"];
   const chosen = findLanguage(language);
-  if (started) return ["Continue where we stopped", "Recap so far", "Reset the memory"];
+  if (started) return study ? ["Continue where we stopped", "Quiz me", "Revise my weak topics"] : ["Continue where we stopped", "Recap so far", "Reset the memory"];
   if (chosen) return [chosen.startPrompt, "Tell me about this book first"];
   return [
     LANGUAGES[0].startPrompt,
@@ -165,6 +169,7 @@ function Session({
   const [voiceFocus, setFocus] = useState(loadVoiceFocus);
   const [speed, setSpeed] = useState(loadSpeed);
   const [translating, setTranslating] = useState<number | null>(null);
+  const [notesFor, setNotesFor] = useState<number | null>(null);
   const live = v.status !== "idle" && v.status !== "connecting";
   const otherLanguage =
     v.ctx.language && v.ctx.language !== book.language
@@ -330,6 +335,13 @@ function Session({
             onListen={(title, text) => listenTo(`summary of ${title}`, text)}
             onOpenPassage={v.showPassage}
             onDeleteBookmark={v.deleteBookmark}
+            onNotes={setNotesFor}
+            onQuiz={(chapter) => v.beginDrill("quiz", chapter)}
+            onCards={(chapter) => v.beginDrill("cards", chapter)}
+            onTest={() => v.beginDrill("test", 0)}
+            onRevise={() => v.beginDrill("revise", 0)}
+            doubts={v.ctx.doubts ?? []}
+            tests={v.ctx.tests ?? []}
           />
           <SettingsMenu
             textSize={textSize}
@@ -432,7 +444,7 @@ function Session({
             }}
             message={v.error ?? v.notice}
             isError={Boolean(v.error)}
-            replies={v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0)}
+            replies={v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0, book.kind === "textbook")}
             onDismissMessage={v.dismissMessage}
             language={v.ctx.language ?? ""}
             getLevel={v.getLevel}
@@ -492,11 +504,11 @@ function Session({
             </div>
             <div className="border-t border-line px-5 py-4">
               <div className="mb-3 flex flex-wrap gap-2">
-                {PROMPTS.map((p) => (
+                {(book.kind === "textbook" ? STUDY_PROMPTS : PROMPTS).map((p) => (
                   <button
                     key={p}
                     type="button"
-                    onClick={() => v.sendText(p)}
+                    onClick={() => v.sendText(p, { detect: true })}
                     disabled={v.status === "connecting"}
                     className="rounded-full border border-line px-3 py-1.5 text-xs text-ink/80 transition hover:border-violet hover:text-violet disabled:pointer-events-none disabled:opacity-50"
                   >
@@ -527,6 +539,38 @@ function Session({
           </div>
         </aside>
       </div>
+      {v.ctx.drill && (
+        <DrillCard
+          key={`${v.ctx.drill.kind}:${v.ctx.drill.title}`}
+          drill={v.ctx.drill}
+          onPick={v.answerOption}
+          onSelf={v.markSelf}
+          onClose={v.endDrill}
+          onAgain={() => {
+            const d = v.ctx.drill!;
+            v.beginDrill(d.kind, d.items[0]?.chapter ?? 0, d.kind === "quiz" || d.kind === "cards" ? d.items : undefined);
+          }}
+        />
+      )}
+      {notesFor !== null && (
+        <StudyNotes
+          key={notesFor}
+          book={book}
+          chapter={notesFor}
+          onChapter={setNotesFor}
+          onClose={() => setNotesFor(null)}
+          onListen={(title, text) => listenTo(title, text)}
+          language={v.ctx.language}
+          onQuiz={(chapter, notes) => {
+            setNotesFor(null);
+            v.beginDrill(
+              "quiz",
+              chapter,
+              notes.quiz.map((x) => ({ idea: x.q, chapter, q: x.q, a: x.a, ...(x.options ? { options: x.options, correct: x.correct } : {}) })),
+            );
+          }}
+        />
+      )}
       {translating !== null && (
         <TranslationPanel
           book={book}

@@ -19,6 +19,8 @@ interface ServerMessage {
   rate?: number;
   message?: string;
   spoke?: boolean;
+  question?: string;
+  result?: string | null;
   calls?: { id: string; name: string; args: Record<string, unknown> }[];
 }
 
@@ -144,6 +146,9 @@ export class LocalTransport implements VoiceTransport {
         if (this.stale(msg) || !msg.calls?.length) return;
         this.handlers.toolCalls(msg.calls, Boolean(msg.spoke));
         return;
+      case "graded":
+        this.handlers.graded?.(String(msg.question ?? ""), typeof msg.result === "string" ? msg.result : null);
+        break;
       case "turn_complete":
         if (this.stale(msg)) return;
         this.endAssistant();
@@ -173,6 +178,10 @@ export class LocalTransport implements VoiceTransport {
     if (results.length === 0) return false;
     this.send({ type: "tool_results", results, respond: continueSpeaking });
     return true;
+  }
+
+  armNotes(notes: { text: string; when?: string; check?: { id: string; question: string; answer: string } }[]) {
+    this.send({ type: "armed_notes", notes });
   }
 
   updateInstructions(full: string, stateNote: string) {

@@ -2,11 +2,13 @@
 
 import { Check, Plus, Trash2, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { learnerOf } from "@/lib/learner";
 import { activeProfileId, addProfile, listProfiles, removeProfile, switchProfile, type Profile } from "@/lib/profile";
 
 export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
   const [profiles, setProfiles] = useState<Profile[]>(listProfiles);
   const [active] = useState(activeProfileId);
+  const learners = Object.fromEntries(profiles.map((p) => [p.id, learnerOf(p.id)]));
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const current = profiles.find((p) => p.id === active) ?? profiles[0];
@@ -51,7 +53,7 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
 
   return (
     <div aria-label="Who is listening" role="group">
-      <div className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Who&apos;s listening</div>
+      <div className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Who&apos;s studying</div>
       <ul className="flex flex-col gap-0.5">
         {profiles.map((p) => (
           <li key={p.id} className="group flex items-center gap-1">
@@ -64,7 +66,10 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-on-accent" style={{ backgroundColor: p.color }}>
                 {p.name.slice(0, 1).toUpperCase()}
               </span>
-              <span className="truncate">{p.name}</span>
+              <span className="min-w-0">
+                <span className="block truncate">{p.name}</span>
+                {learners[p.id] && <span className="block truncate text-[11px] text-muted">{learners[p.id]}</span>}
+              </span>
               {p.id === active && <Check size={14} className="ml-auto shrink-0" />}
             </button>
             {p.id !== "default" && (

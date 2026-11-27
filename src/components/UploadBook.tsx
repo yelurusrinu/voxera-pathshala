@@ -6,7 +6,7 @@ import type { CatalogItem } from "@/lib/book/types";
 import { LANGUAGES } from "@/lib/languages";
 
 const MAX_BYTES = 15 * 1024 * 1024;
-const ACCEPT = ".txt,.epub,text/plain,application/epub+zip";
+const ACCEPT = ".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf";
 
 type Status = { kind: "idle" } | { kind: "uploading"; percent: number } | { kind: "processing" } | { kind: "error"; message: string };
 
@@ -25,7 +25,7 @@ export async function removeUploadedBook(id: string): Promise<void> {
 }
 
 function validate(file: File): string | null {
-  if (!/\.(txt|epub)$/i.test(file.name)) return "Choose a .txt or .epub file.";
+  if (!/\.(txt|epub|pdf)$/i.test(file.name)) return "Choose a .txt, .epub or .pdf file.";
   if (file.size === 0) return "That file is empty.";
   if (file.size > MAX_BYTES) return "That file is larger than 15 MB.";
   return null;
@@ -76,7 +76,7 @@ export function UploadBook({
             <Plus size={22} />
           </span>
           <span className="font-serif text-lg leading-tight text-ink">Add your book</span>
-          <span className="text-xs">.txt or .epub</span>
+          <span className="text-xs">.pdf, .txt or .epub</span>
         </button>
       ) : (
         <button
@@ -109,6 +109,7 @@ function UploadDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id:
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [language, setLanguage] = useState("");
+  const [textbook, setTextbook] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const busy = status.kind === "uploading" || status.kind === "processing";
@@ -143,6 +144,7 @@ function UploadDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id:
     if (title.trim()) form.append("title", title.trim());
     if (author.trim()) form.append("author", author.trim());
     if (language) form.append("language", language);
+    form.append("kind", textbook ? "textbook" : "story");
     setStatus({ kind: "uploading", percent: 0 });
     try {
       const { id } = await send(form, (percent) =>
@@ -172,7 +174,7 @@ function UploadDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id:
             <h2 id={titleId} className="font-serif text-2xl leading-tight text-ink">
               Add your book
             </h2>
-            <p className="mt-1 text-sm text-muted">A plain-text (.txt) or EPUB file, up to 15 MB.</p>
+            <p className="mt-1 text-sm text-muted">A textbook PDF with selectable text, or a .txt or EPUB file, up to 15 MB.</p>
           </div>
           <button
             type="button"
@@ -216,7 +218,7 @@ function UploadDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id:
               <>
                 <Upload size={26} className="text-violet" />
                 <span className="text-sm text-ink">Drop a file here, or click to choose</span>
-                <span className="text-xs text-muted">.txt or .epub</span>
+                <span className="text-xs text-muted">.pdf, .txt or .epub</span>
               </>
             )}
             <input
@@ -252,6 +254,14 @@ function UploadDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id:
               </select>
             </label>
           </div>
+
+          <label className="flex items-start gap-2.5 rounded-xl border border-line bg-soft px-3 py-2.5 text-sm text-ink">
+            <input type="checkbox" checked={textbook} onChange={(e) => setTextbook(e.target.checked)} disabled={busy} className="mt-0.5 accent-violet" />
+            <span>
+              This is a textbook or study material
+              <span className="block text-xs text-muted">Voxera teaches it lesson by lesson, with notes, mind maps and quizzes.</span>
+            </span>
+          </label>
 
           {status.kind === "error" && (
             <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-danger">

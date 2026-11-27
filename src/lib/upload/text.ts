@@ -34,6 +34,8 @@ export function letterCount(s: string): number {
 export const HEADING_PATTERNS: RegExp[] = [
   /^#{1,2}\s+\S.{0,80}$/,
   /^(?:chapter|letter)\s+(?:[ivxlcdm]+|\d+|[a-z]+(?:-[a-z]+)?)\b\.?(?:\s*[:.—–-]?\s+\S.{0,70})?$/i,
+  /^(?:lesson|unit)\s+(?:[ivxlcdm]+|\d+)\b\.?(?:\s*[:.—–-]?\s+\S.{0,70})?$/i,
+  /^(?:పాఠం|పాఠము|पाठ)\s*[-:.]?\s*[\d౦-౯०-९]+.{0,60}$/,
   /^(?:part|book)\s+(?:[ivxlcdm]+|\d+|[a-z]+(?:-[a-z]+)?)\b\.?(?:\s*[:.—–-]?\s+\S.{0,70})?$/i,
   /^[IVXLC]+\.\s+[A-Z][A-Z’'",.!?: -]+$/,
   /^[IVXLCDM]+\.?$/,

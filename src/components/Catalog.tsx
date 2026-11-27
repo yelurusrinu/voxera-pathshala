@@ -13,6 +13,7 @@ import { Bookshelf, languageLabel, ShelfSkeleton, ShelfVolume } from "@/componen
 import { ThemeCycleButton } from "@/components/ThemeSwitch";
 import { UploadBook } from "@/components/UploadBook";
 import { loadStats, minutesSince, streak } from "@/lib/stats";
+import { StudyDashboard } from "@/components/StudyDashboard";
 import { scoped } from "@/lib/profile";
 
 const LAST_BOOK_KEY = "voxera:last-book";
@@ -239,6 +240,8 @@ export function Catalog({
           )}
 
           {!wide && <ListeningStats {...listening} />}
+
+          {books && <StudyDashboard books={books} onOpen={open} />}
 
           {error && (
             <p role="alert" className="mt-10 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">

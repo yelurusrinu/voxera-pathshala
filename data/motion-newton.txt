@@ -36,7 +36,7 @@ This tendency of an object to resist a change in its state of motion is called i
 
 When a bus suddenly starts, standing passengers fall backwards. Their feet move with the bus, but the upper body tends to stay at rest. When the bus brakes suddenly, they fall forwards, because the body tends to keep moving. This is why seat belts are important.
 
-Heavier objects have more inertia. It is harder to push a loaded bullock cart than an empty one.
+Objects with more mass have more inertia. It is harder to push a loaded bullock cart than an empty one.
 
 # Lesson 4 — Newton's second law: force and acceleration
 

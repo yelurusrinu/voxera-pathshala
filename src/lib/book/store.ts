@@ -5,6 +5,7 @@ import { findLanguage } from "@/lib/languages";
 import { readUploads, type UploadEntry } from "@/lib/upload/registry";
 import { CATALOG, type CatalogEntry } from "./catalog";
 import { attachMeanings, type MeaningFile } from "./meanings";
+import { cleanNotes } from "./notes";
 import { PARSER_VERSION, parseBook } from "./parse";
 import { buildIndex, type SearchIndex } from "./search";
 import type { Book, CatalogItem } from "./types";
@@ -32,6 +33,7 @@ function remember<T>(cache: Map<string, Promise<T>>, key: string, make: () => Pr
 }
 
 const meaningsPath = (entry: CatalogEntry) => path.join(process.cwd(), "data", entry.file.replace(/\.txt$/, ".meanings.json"));
+const notesPath = (entry: CatalogEntry) => path.join(process.cwd(), "data", entry.file.replace(/\.txt$/, ".notes.json"));
 
 function mtime(file: string): number {
   try {
@@ -44,7 +46,8 @@ function mtime(file: string): number {
 // Rebuilding data/ while `next dev` runs must not keep serving the old parse.
 function cacheKey(entry: CatalogEntry): string {
   const meanings = entry.verse ? mtime(meaningsPath(entry)) : 0;
-  return `${entry.id}@${mtime(path.join(process.cwd(), "data", entry.file))}:${meanings}`;
+  const notes = entry.kind === "textbook" ? mtime(notesPath(entry)) : 0;
+  return `${entry.id}@${mtime(path.join(process.cwd(), "data", entry.file))}:${meanings}:${notes}`;
 }
 
 function langOf(entry: CatalogEntry): string | undefined {
@@ -60,11 +63,22 @@ async function readMeanings(entry: CatalogEntry): Promise<MeaningFile | null> {
   }
 }
 
+async function readNotes(entry: CatalogEntry): Promise<unknown[] | null> {
+  try {
+    const file = JSON.parse(await readFile(notesPath(entry), "utf8")) as { lessons?: unknown };
+    return Array.isArray(file.lessons) ? file.lessons : null;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
 function parseEntry(entry: CatalogEntry): Promise<Book> {
   return remember(parsed, cacheKey(entry), async () => {
-    const [raw, meanings] = await Promise.all([
+    const [raw, meanings, notes] = await Promise.all([
       readFile(path.join(process.cwd(), "data", entry.file), "utf8"),
       entry.verse ? readMeanings(entry) : null,
+      entry.kind === "textbook" ? readNotes(entry) : null,
     ]);
     const book = parseBook(
       raw,
@@ -86,7 +100,8 @@ function parseEntry(entry: CatalogEntry): Promise<Book> {
         maxChunkChars: entry.maxChunkChars,
       },
     );
-    return meanings ? attachMeanings(book, meanings) : book;
+    const withMeanings = meanings ? attachMeanings(book, meanings) : book;
+    return notes ? { ...withMeanings, notes: withMeanings.chapters.map((_, i) => cleanNotes(notes[i])) } : withMeanings;
   });
 }
 
@@ -112,6 +127,7 @@ function uploadEntry(u: UploadEntry): CatalogEntry {
     markers: true,
     maxChunkChars: LONG_SCRIPT_LANGS.has(u.lang ?? "") ? 1300 : undefined,
     uploaded: true,
+    ...(u.kind === "textbook" ? { kind: "textbook" as const, subject: "My textbooks" } : {}),
   };
 }
 

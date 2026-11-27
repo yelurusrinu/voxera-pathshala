@@ -1,0 +1,222 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "Nutrients are substances in food that our body needs.",
+        "The main nutrients are carbohydrates, proteins, fats, vitamins and minerals.",
+        "Dietary fibre and water are not nutrients, but they are just as important.",
+        "Different foods are rich in different nutrients.",
+        "A plate of rice, dal, a green vegetable, curd and a fruit together gives us almost everything we need."
+      ],
+      "words": [
+        {"term": "nutrients", "meaning": "Substances in food that our body needs."},
+        {"term": "carbohydrates", "meaning": "A main nutrient found in foods like rice and wheat."},
+        {"term": "dietary fibre", "meaning": "A part of food that is not a nutrient but is important for us."}
+      ],
+      "map": {
+        "label": "What is in our food",
+        "children": [
+          {"label": "Nutrients", "children": [
+            {"label": "Substances the body needs"}
+          ]},
+          {"label": "Main nutrients", "children": [
+            {"label": "Carbohydrates, proteins, fats"},
+            {"label": "Vitamins and minerals"}
+          ]},
+          {"label": "Also important", "children": [
+            {"label": "Dietary fibre"},
+            {"label": "Water"}
+          ]},
+          {"label": "A good plate", "children": [
+            {"label": "Rice, dal, green vegetable"},
+            {"label": "Curd and a fruit"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Name the five main nutrients.", "a": "Carbohydrates, proteins, fats, vitamins and minerals.", "options": ["Carbohydrates, proteins, fats, vitamins, fibre", "Carbohydrates, proteins, fats, vitamins, minerals", "Carbohydrates, proteins, water, fibre, minerals", "Starch, proteins, fats, vitamins, water"], "correct": 1},
+        {"q": "Why should we eat many different foods instead of just one?", "a": "Because different foods are rich in different nutrients, so a mix gives us almost everything we need.", "options": ["One food has only carbohydrates", "Eating many foods makes us eat less", "Different foods have different nutrients", "Eating one food causes obesity"], "correct": 2},
+        {"q": "Your lunch is rice, dal, a green vegetable, curd and a banana. Is it a good meal?", "a": "Yes. Rice, dal, a green vegetable, curd and a fruit together give almost everything we need.", "options": ["Yes, it gives almost everything we need", "No, it has no protein in it", "No, it has too much fat", "No, it has no carbohydrates"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Carbohydrates give us energy; rice, wheat, ragi, jowar, potatoes and sugar are rich in them.",
+        "Most of the energy for playing, studying and working comes from carbohydrates.",
+        "Starch is a kind of carbohydrate; a few drops of dilute iodine solution turn a food blue-black if starch is present.",
+        "Fats give more energy than the same amount of carbohydrate; ghee, butter, oil, groundnuts and coconut are rich in fats.",
+        "We need some fat, but too much oily and fried food can lead to obesity and heart disease."
+      ],
+      "words": [
+        {"term": "carbohydrates", "meaning": "Energy-giving nutrients found in rice, wheat, potatoes and sugar."},
+        {"term": "starch", "meaning": "A kind of carbohydrate, found in foods like potato."},
+        {"term": "iodine test", "meaning": "Adding dilute iodine solution to food; a blue-black colour shows starch."},
+        {"term": "fats", "meaning": "Energy-giving nutrients found in ghee, butter, oil and groundnuts."},
+        {"term": "obesity", "meaning": "Being very overweight, which too much oily food can cause."}
+      ],
+      "map": {
+        "label": "Energy-giving foods",
+        "children": [
+          {"label": "Carbohydrates", "children": [
+            {"label": "Main source of energy"},
+            {"label": "Rice, wheat, ragi, jowar"},
+            {"label": "Potatoes and sugar"}
+          ]},
+          {"label": "Starch test", "children": [
+            {"label": "Add dilute iodine solution"},
+            {"label": "Blue-black means starch"},
+            {"label": "Try on a potato slice"}
+          ]},
+          {"label": "Fats", "children": [
+            {"label": "More energy than carbohydrates"},
+            {"label": "Ghee, butter, oil, groundnuts"}
+          ]},
+          {"label": "Too much fat", "children": [
+            {"label": "Obesity"},
+            {"label": "Heart disease"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Name two foods rich in carbohydrates.", "a": "Any two of rice, wheat, ragi, jowar, potatoes and sugar.", "options": ["Dal and paneer", "Rice and wheat", "Ghee and butter", "Spinach and carrots"], "correct": 1},
+        {"q": "How can you test a food for starch?", "a": "Add a few drops of dilute iodine solution. If it turns blue-black, starch is present.", "options": ["Add iodine; blue-black means starch", "Add iodine; red means starch", "Add water; bubbles mean starch", "Add salt; white means starch"], "correct": 0},
+        {"q": "Your friend eats fried snacks every day. What can happen if this goes on?", "a": "Eating too much oily and fried food can lead to obesity and heart disease.", "options": ["Night blindness and scurvy", "Kwashiorkor and goitre", "Rickets and anaemia", "Obesity and heart disease"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "Proteins help the body grow and repair itself; they build muscles, skin, hair and blood.",
+        "Growing children need plenty of protein.",
+        "Dals and pulses, rajma, chana, soybeans, milk, paneer, eggs, fish and meat are rich in protein.",
+        "For a vegetarian family, dal with rice or dal with roti gives good-quality protein.",
+        "When young children lack protein for a long time, they can get kwashiorkor, with swollen bellies and stunted growth."
+      ],
+      "words": [
+        {"term": "proteins", "meaning": "Body-building nutrients that help the body grow and repair itself."},
+        {"term": "pulses", "meaning": "Dals and similar seeds like rajma and chana, rich in protein."},
+        {"term": "deficiency disease", "meaning": "A disease caused by a lack of a nutrient for a long time."},
+        {"term": "kwashiorkor", "meaning": "A disease in young children caused by a lack of protein for a long time."}
+      ],
+      "map": {
+        "label": "Body-building foods: proteins",
+        "children": [
+          {"label": "What proteins do", "children": [
+            {"label": "Help the body grow and repair"},
+            {"label": "Build muscles, skin, hair, blood"}
+          ]},
+          {"label": "Protein-rich foods", "children": [
+            {"label": "Dals, rajma, chana, soybeans"},
+            {"label": "Milk, paneer, eggs"},
+            {"label": "Fish and meat"}
+          ]},
+          {"label": "Vegetarian protein", "children": [
+            {"label": "Dal with rice or roti"}
+          ]},
+          {"label": "Kwashiorkor", "children": [
+            {"label": "Long lack of protein in children"},
+            {"label": "Swollen belly, stunted growth"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Name the disease caused when young children lack protein for a long time.", "a": "Kwashiorkor.", "options": ["Scurvy", "Rickets", "Kwashiorkor", "Goitre"], "correct": 2},
+        {"q": "Why do growing children need plenty of protein?", "a": "Because proteins help the body grow and repair itself, building muscles, skin, hair and blood.", "options": ["Proteins give quick energy for play", "Proteins help the body grow and repair", "Proteins keep the body warm", "Proteins protect from all diseases"], "correct": 1},
+        {"q": "A vegetarian family wants good-quality protein at dinner. What simple meal can they have?", "a": "Dal with rice, or dal with roti.", "options": ["Rice with potato curry", "Roti with ghee and sugar", "Puri with fried snacks", "Dal with rice or roti"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "Vitamins and minerals are needed in small amounts but protect us from diseases; their lack causes deficiency diseases.",
+        "Vitamin A keeps eyes healthy and its lack causes night blindness; vitamin C keeps gums healthy and its lack causes scurvy.",
+        "Vitamin D keeps bones and teeth strong; its lack causes rickets, and our skin makes vitamin D in sunlight.",
+        "Iron is needed for healthy blood and its lack causes anaemia; iron-rich food is especially important for adolescent girls.",
+        "Iodine is needed for the thyroid gland and its lack can cause goitre, which iodised salt prevents.",
+        "Calcium builds strong bones and teeth; milk, curd, ragi and sesame seeds are rich in it."
+      ],
+      "words": [
+        {"term": "night blindness", "meaning": "Difficulty seeing in dim light, caused by lack of vitamin A."},
+        {"term": "scurvy", "meaning": "A disease with bleeding gums, caused by lack of vitamin C."},
+        {"term": "rickets", "meaning": "A disease with soft, bent bones, caused by lack of vitamin D."},
+        {"term": "anaemia", "meaning": "A condition caused by lack of iron that makes a person tired and weak."},
+        {"term": "goitre", "meaning": "A swelling in the neck caused by lack of iodine."}
+      ],
+      "map": {
+        "label": "Protective foods",
+        "children": [
+          {"label": "Vitamin A and C", "children": [
+            {"label": "A: eyes; lack causes night blindness"},
+            {"label": "C: gums; lack causes scurvy"},
+            {"label": "Amla, guava, oranges for vitamin C"}
+          ]},
+          {"label": "Vitamin D", "children": [
+            {"label": "Strong bones and teeth"},
+            {"label": "Lack causes rickets"},
+            {"label": "Skin makes it in sunlight"}
+          ]},
+          {"label": "Iron", "children": [
+            {"label": "Needed for healthy blood"},
+            {"label": "Lack causes anaemia"},
+            {"label": "Greens, jaggery, dates, ragi"}
+          ]},
+          {"label": "Iodine and calcium", "children": [
+            {"label": "Iodine lack: goitre"},
+            {"label": "Use iodised salt"},
+            {"label": "Calcium: milk, curd, ragi, sesame"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Lack of which vitamin causes scurvy?", "a": "Vitamin C. Scurvy causes bleeding gums.", "options": ["Vitamin A", "Vitamin C", "Vitamin D", "Vitamin B"], "correct": 1},
+        {"q": "Why is playing in the sunlight good for our bones?", "a": "Because our skin makes vitamin D in sunlight, and vitamin D keeps bones and teeth strong.", "options": ["Sunlight gives us iodine", "Sunlight helps skin make vitamin D", "Sunlight helps skin make vitamin C", "Sunlight helps us make iron"], "correct": 1},
+        {"q": "A girl always feels tired and weak, and the doctor says she is anaemic. What should she eat more of?", "a": "Iron-rich food, like green leafy vegetables, jaggery, dates and ragi.", "options": ["Fried and oily snacks", "Rice and potatoes", "Iron-rich food like leafy greens", "Sweets and fizzy drinks"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "A balanced diet has all the nutrients, fibre and water in the right amounts, and it need not be expensive.",
+        "Seasonal vegetables, local fruits, dals and millets like ragi and jowar are cheap and very nutritious.",
+        "Fibre helps digestion, and water helps the body absorb nutrients and remove waste.",
+        "Washing vegetables after cutting them or throwing away their boiling water wastes vitamins, and over-cooking destroys vitamin C.",
+        "Too much junk food can cause obesity, and too little food causes deficiency diseases; the aim is the right food in the right amount.",
+        "The PM POSHAN scheme, earlier the mid-day meal scheme, gives a cooked meal to children in government schools."
+      ],
+      "words": [
+        {"term": "balanced diet", "meaning": "A diet with all the nutrients, fibre and water in the right amounts."},
+        {"term": "millets", "meaning": "Grains like ragi and jowar that are cheap and very nutritious."},
+        {"term": "junk food", "meaning": "Food full of sugar, salt and oil."},
+        {"term": "PM POSHAN", "meaning": "A scheme that gives a cooked meal to children in government schools."}
+      ],
+      "map": {
+        "label": "A balanced diet",
+        "children": [
+          {"label": "What it is", "children": [
+            {"label": "All nutrients, fibre and water"},
+            {"label": "In the right amounts"},
+            {"label": "Need not be expensive"}
+          ]},
+          {"label": "Fibre and water", "children": [
+            {"label": "Fibre helps digestion"},
+            {"label": "Water helps absorb and remove waste"}
+          ]},
+          {"label": "Cooking wisely", "children": [
+            {"label": "Wash vegetables before cutting"},
+            {"label": "Keep the boiling water"},
+            {"label": "Over-cooking destroys vitamin C"}
+          ]},
+          {"label": "Right amount", "children": [
+            {"label": "Too much junk food: obesity"},
+            {"label": "Too little: deficiency diseases"}
+          ]},
+          {"label": "PM POSHAN", "children": [
+            {"label": "Cooked meal in government schools"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is a balanced diet?", "a": "A diet that has all the nutrients, fibre and water in the right amounts.", "options": ["A diet with only proteins and vitamins", "A diet with lots of carbohydrates", "A diet without any fats at all", "All nutrients, fibre and water in right amounts"], "correct": 3},
+        {"q": "Why should vegetables be washed before cutting, not after?", "a": "Because washing them after cutting wastes vitamins.", "options": ["Washing after cutting wastes vitamins", "Washing after cutting adds germs", "Washing after cutting adds fat", "Washing after cutting wastes protein"], "correct": 0},
+        {"q": "Your family has little money. Name some cheap foods that are still very nutritious.", "a": "Seasonal vegetables, local fruits, dals, and millets like ragi and jowar.", "options": ["Biscuits, chips and noodles", "Seasonal vegetables, dals and millets", "Packaged juices and white bread", "Fried snacks and sweets"], "correct": 1}
+      ]
+    }
+  ]
+}

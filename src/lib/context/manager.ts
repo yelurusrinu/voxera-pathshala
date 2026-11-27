@@ -1,4 +1,5 @@
 import { nextStart, type ReadingState } from "../book/tools";
+import type { LessonNotes } from "../book/notes";
 import { allLanguages } from "../languageCatalog";
 import { findLanguage, MIXED_BASE } from "../languages";
 import { nextLanguage, requestedLanguage } from "../voice/detectLanguage";
@@ -36,6 +37,44 @@ export interface Check {
   result: CheckResult;
   chunk: number;
   at: number;
+  box?: number;
+  due?: number;
+}
+
+export interface DrillItem {
+  idea: string;
+  chapter: number;
+  q?: string;
+  a?: string;
+  options?: string[];
+  correct?: number;
+  term?: string;
+}
+
+export type DrillKind = "quiz" | "revise" | "test" | "cards";
+
+export interface Drill {
+  kind: DrillKind;
+  items: DrillItem[];
+  next: number;
+  results?: (CheckResult | null)[];
+  answers?: (string | null)[];
+  after?: "next-lesson" | "book-end";
+  title?: string;
+  saved?: boolean;
+}
+
+export interface TestResult {
+  at: number;
+  score: number;
+  total: number;
+  lessons: { chapter: number; score: number; total: number }[];
+}
+
+export interface Doubt {
+  text: string;
+  chapter: number;
+  at: number;
 }
 
 export interface ContextState extends ReadingState {
@@ -55,6 +94,9 @@ export interface ContextState extends ReadingState {
   bookmarks: Bookmark[];
   learner: string | null;
   checks: Check[];
+  drill?: Drill | null;
+  doubts?: Doubt[];
+  tests?: TestResult[];
 }
 
 export const KEEP_RECENT_TURNS = 8;
@@ -210,6 +252,9 @@ export function setLearner(state: ContextState, learner: string): ContextState {
   return trimmed ? { ...state, learner: trimmed } : state;
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+export const REVIEW_DAYS = [1, 3, 7];
+
 export function recordCheck(
   state: ContextState,
   idea: string,
@@ -219,13 +264,110 @@ export function recordCheck(
 ): ContextState {
   const name = idea.trim().slice(0, 80);
   if (!name) return state;
-  const check: Check = { idea: name, result, chunk, at };
+  const prior = (state.checks ?? []).find((c) => normalize(c.idea) === normalize(name));
+  let box: number | undefined;
+  let due: number | undefined;
+  if (result !== "understood") {
+    box = 0;
+    due = at + REVIEW_DAYS[0] * DAY;
+  } else if (prior && (prior.result !== "understood" || prior.due !== undefined)) {
+    box = (prior.box ?? 0) + 1;
+    due = box < REVIEW_DAYS.length ? at + REVIEW_DAYS[box] * DAY : undefined;
+  }
+  const check: Check = { idea: name, result, chunk, at, ...(box !== undefined ? { box } : {}), ...(due !== undefined ? { due } : {}) };
   const rest = (state.checks ?? []).filter((c) => normalize(c.idea) !== normalize(name));
   return { ...state, checks: [...rest, check].slice(-MAX_CHECKS) };
 }
 
-export function toRevise(state: ContextState): Check[] {
-  return (state.checks ?? []).filter((c) => c.result !== "understood");
+export function dueChecks(state: ContextState, now = Date.now()): Check[] {
+  return (state.checks ?? []).filter((c) => c.due !== undefined && c.due <= now);
+}
+
+export function toRevise(state: ContextState, now = Date.now()): Check[] {
+  const due = dueChecks(state, now);
+  const missed = (state.checks ?? []).filter((c) => c.result !== "understood" && !due.includes(c));
+  return [...missed, ...due];
+}
+
+export const isDrillActive = (drill: Drill | null | undefined): drill is Drill => !!drill && drill.next < drill.items.length;
+
+export function startDrill(state: ContextState, drill: Drill): ContextState {
+  return drill.items.length
+    ? { ...state, drill: { ...drill, next: 0, results: drill.items.map(() => null), answers: drill.items.map(() => null), saved: false } }
+    : state;
+}
+
+export function advanceDrill(state: ContextState, answer?: string): ContextState {
+  const drill = state.drill;
+  if (!isDrillActive(drill)) return state;
+  const answers = [...(drill.answers ?? drill.items.map(() => null))];
+  if (answer !== undefined) answers[drill.next] = answer.slice(0, 300);
+  return { ...state, drill: { ...drill, next: drill.next + 1, answers } };
+}
+
+function saveTest(state: ContextState, at: number): ContextState {
+  const drill = state.drill;
+  if (!drill || drill.kind !== "test" || drill.saved) return state;
+  const answered = drill.items.map((it, i) => ({ it, r: drill.results?.[i] ?? null })).filter((x) => x.r !== null);
+  if (!answered.length) return state;
+  const byLesson = new Map<number, { score: number; total: number }>();
+  for (const { it, r } of answered) {
+    const row = byLesson.get(it.chapter) ?? { score: 0, total: 0 };
+    row.total += 1;
+    if (r === "understood") row.score += 1;
+    byLesson.set(it.chapter, row);
+  }
+  const test: TestResult = {
+    at,
+    score: answered.filter((x) => x.r === "understood").length,
+    total: answered.length,
+    lessons: [...byLesson].map(([chapter, row]) => ({ chapter, ...row })).sort((a, b) => a.chapter - b.chapter),
+  };
+  return { ...state, tests: [...(state.tests ?? []), test].slice(-20), drill: { ...drill, saved: true } };
+}
+
+export function markDrill(state: ContextState, index: number, result: CheckResult, at = Date.now()): ContextState {
+  const drill = state.drill;
+  if (!drill || !drill.items[index]) return state;
+  const results = [...(drill.results ?? drill.items.map(() => null))];
+  results[index] = result;
+  const next = { ...state, drill: { ...drill, results } };
+  return !isDrillActive(next.drill) && results.every((r) => r !== null) ? saveTest(next, at) : next;
+}
+
+export function endDrill(state: ContextState, at = Date.now()): ContextState {
+  return state.drill ? { ...saveTest(state, at), drill: null } : state;
+}
+
+export const MAX_DOUBTS = 100;
+
+export function addDoubt(state: ContextState, text: string, chapter: number, at: number): ContextState {
+  const clean = text.trim().replace(/\s+/g, " ").slice(0, 300);
+  if (!clean) return state;
+  const rest = (state.doubts ?? []).filter((d) => normalize(d.text) !== normalize(clean));
+  return { ...state, doubts: [...rest, { text: clean, chapter, at }].slice(-MAX_DOUBTS) };
+}
+
+export function currentLesson(state: ReadingState, book: Pick<BookBrief, "chapters">): number {
+  if (state.furthestRead < 0) return 0;
+  const { chunk, offset } = nextStart(state);
+  const at = book.chapters.findIndex((c) => chunk >= c.firstChunk && chunk <= c.lastChunk);
+  if (at < 0) return Math.max(0, book.chapters.length - 1);
+  const prev = book.chapters[at - 1];
+  if (prev && offset === 0 && chunk === book.chapters[at].firstChunk && state.furthestRead >= prev.lastChunk) return at - 1;
+  return at;
+}
+
+const listItems = (items: DrillItem[]) => items.map((it, i) => `${i + 1}. ${it.q ?? it.idea}`).join(" ");
+
+export function drillNote(drill: Drill): string {
+  if (drill.kind === "revise") {
+    return `Revision in progress. Go through these ideas one at a time: ${listItems(drill.items)} Follow the app's note on each answer. Do not call any tool during revision.`;
+  }
+  const name = drill.kind === "test" ? "Chapter test" : drill.kind === "cards" ? "Key-word flashcards" : "Quiz";
+  return drill.items.some((it) => it.q)
+    ? `${name} in progress, one question at a time: ${listItems(drill.items)} Follow the app's note on each answer. Never say an answer before the listener has tried. Do not call any tool during the ${name.toLowerCase()}.`
+    : `${name} in progress on this lesson. Ask ${drill.items.length} short questions about it one at a time, in the listener's language, and wait for each answer. Follow the app's note on each answer. Do not call any tool.`;
 }
 
 export const MAX_BOOKMARKS = 200;
@@ -268,6 +410,7 @@ export function jumpTo(state: ContextState, chunkIndex: number): ContextState {
 
 export interface BookBrief {
   kind?: "story" | "textbook";
+  notes?: (LessonNotes | null)[];
   title: string;
   author: string;
   language: string;
@@ -374,13 +517,23 @@ function stateLines(state: ContextState, book: BookBrief): string[] {
       : state.spoilerGuard
         ? "Spoiler guard is ON: do not reveal anything from beyond the reading position, even from your own knowledge of the book. If asked about later events, say it is ahead of where they are and offer to turn the guard off in settings."
         : "Spoiler guard is OFF: the whole book may be discussed.",
-    study ? STUDY_GUIDED : state.guided ? GUIDED : CONTINUOUS,
+    study ? STUDY_CONTINUOUS : state.guided ? GUIDED : CONTINUOUS,
     ANSWER_LENGTH[state.answerLength ?? "brief"],
     PACE[state.pace ?? "normal"],
   ];
   if (state.level) lines.push(`Explanation level: ${(study ? STUDY_LEVEL_TEXT : LEVEL_TEXT)[state.level]}`);
   const revise = study ? toRevise(state) : [];
   if (revise.length > 0) lines.push(`Ideas the learner still needs to revise: ${revise.map((c) => c.idea).join("; ")}.`);
+  if (study && isDrillActive(state.drill)) lines.push(drillNote(state.drill));
+  else if (study) {
+    const lesson = currentLesson(state, book);
+    const quiz = book.notes?.[lesson]?.quiz ?? [];
+    if (quiz.length) {
+      lines.push(
+        `If the learner asks for a quiz or a test, quiz them on "${book.chapters[lesson]?.title}": ask question 1 right away, without asking whether to start, then the rest one at a time, waiting for each answer: ${quiz.map((x, i) => `${i + 1}. ${x.q}`).join(" ")} Never say an answer before they try.`,
+      );
+    }
+  }
   if (state.kids) lines.push(KIDS);
   if (state.language) {
     lines.push(
@@ -420,12 +573,16 @@ const STUDY_TEACHING = [
   "- If they say it is still not clear, or ask for simpler or another example, explain it again in a different way with a new example and shorter words. Never repeat the same explanation.",
   "- When the learner's answer is not right, never call it wrong: say it is almost there, then help them.",
   "- When they say they are done for today, say in one or two sentences which ideas they understood and which to revise next time.",
+  "- When they ask to revise, go through the ideas they still need to revise one at a time: explain each again in a new, simpler way with a fresh example, then ask one short question about it. If nothing is listed to revise, say so and offer a quick quiz instead.",
 ].join("\n");
 
-const STUDY_GUIDED = [
-  "Interaction style: study, like a tutor sitting beside the learner.",
-  "- Read one block, then ask \"Shall I go on, or explain this?\" and call offer_choices with short replies such as Go on, Explain, Simpler.",
-  "- When the app says a lesson has ended, ask the learner to explain its main idea in their own words, as the app's note says. Judge the meaning, not the exact words: praise what is right, add what is missing in one or two sentences, and if they were far off, explain once more simply before moving on.",
+// local-voice/server.py looks for "Interaction style: continuous" to stop retellings ending in a check-in question.
+const STUDY_CONTINUOUS = [
+  "Interaction style: continuous teaching, like a teacher explaining the whole lesson in one go.",
+  "- After each passage, explain its main idea in two or three short, simple sentences with one everyday example, then call read_passage with from=next straight away.",
+  "- Never ask the listener questions in the middle, never check in, never offer choices and never ask whether to go on. Keep teaching until the listener speaks or the app says the lesson has ended.",
+  "- If the listener asks something, answer it, then carry on with read_passage from=next unless they said stop.",
+  "- When the app says a lesson has ended, follow its note: a short quiz on that lesson starts, and after it the next lesson.",
 ].join("\n");
 
 const ANSWER_LENGTH: Record<AnswerLength, string> = {

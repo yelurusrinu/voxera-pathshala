@@ -8,7 +8,7 @@ Materials that let almost all light pass through, like clear glass and water, ar
 
 # Lesson 2 — Shadows
 
-When an opaque object blocks light, a dark area forms behind it. This is called a shadow. Shadows form because light cannot bend around the object.
+When an opaque object blocks light, a dark area forms behind it. This is called a shadow. Shadows form because light travels in straight lines and cannot go around the object.
 
 A shadow is always on the side opposite to the light source. In the morning the Sun is in the east, so your shadow falls towards the west. At noon the Sun is high overhead, so shadows are shortest. In the evening, shadows are long and point east.
 
@@ -28,7 +28,7 @@ The image in a plane mirror is upright and the same size as the object. It appea
 
 # Lesson 4 — Curved mirrors and lenses
 
-Mirrors can also be curved. A concave mirror curves inwards, like the inside of a spoon. It can make a large, upright image of a nearby object, so it is used as a shaving or make-up mirror and by dentists. Its reflected rays meet at a point, so it is also used in torches and vehicle headlights to throw a strong beam.
+Mirrors can also be curved. A concave mirror curves inwards, like the inside of a spoon. It can make a large, upright image of a nearby object, so it is used as a shaving or make-up mirror and by dentists. When a bulb is placed at the right point in front of it, the reflected rays come out parallel, so it is also used in torches and vehicle headlights to throw a strong beam.
 
 A convex mirror bulges outwards, like the back of a spoon. It always makes a smaller, upright image but shows a wide area. That is why it is used as the rear-view mirror on scooters and cars.
 

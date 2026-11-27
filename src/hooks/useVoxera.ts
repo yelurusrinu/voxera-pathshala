@@ -37,13 +37,24 @@ import {
   type ContextState,
   type Level,
   type Pace,
+  addDoubt,
+  advanceDrill,
+  currentLesson,
+  isDrillActive,
+  markDrill,
+  type DrillKind,
+  endDrill,
+  startDrill,
+  type Drill,
+  type DrillItem,
 } from "@/lib/context/manager";
 import { asksToStart, isResetRequest, isStopRequest } from "@/lib/context/commands";
 import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
 import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
-import { alreadyChecked, detectLearner, finishedChapter, ideaOf, isSkip } from "@/lib/study";
+import { alreadyChecked, armedNotes, buildDrill, lessonQuizNote, detectLearner, drillRequest, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isAgreement, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
+import { loadLearner, saveLearner } from "@/lib/learner";
 import {
   createTransport,
   type Provider,
@@ -135,10 +146,23 @@ const GUIDED_NOTE =
 const CHAPTER_END_NOTE =
   "Not read: the chapter has ended. Say in one short sentence that this chapter is finished, without asking anything, and wait silently until the listener speaks.";
 
+interface PendingAnswer {
+  item: DrillItem;
+  index: number;
+  answer: string;
+  asked: string;
+}
+
+const drillLabel = (drill: Drill) =>
+  drill.kind === "revise" ? "Help me revise my weak topics" : drill.kind === "test" ? "Give me a chapter test" : `${drill.title ?? "Quiz me"}`;
+
 const sessionKey = (language: string | null) => `${findLanguage(language)?.code ?? "en"}${isMixed(language) ? "+mixed" : ""}`;
 
 const OUTSIDE_UNIT_NOTE =
   "This is not in the textbook. Still help the learner: explain it yourself in two or three simple sentences with one everyday example, and say in a few words that it goes beyond this lesson.";
+
+const DRILL_RUNNING_NOTE =
+  "Not read: a quiz is running. Follow the app's note on the listener's answer and do not read until the quiz is finished.";
 
 const studyCheckNote = (idea: string) =>
   `Not read: the lesson "${idea}" has ended. Before going on, ask the learner in one short, friendly question to explain the main idea of this lesson in their own words. Do not answer it yourself and do not call any tool; wait for their answer. When they answer, tell them kindly what was right, add anything important they missed, then ask whether to go on.`;
@@ -158,10 +182,10 @@ function loadContext(bookId: string): ContextState {
     const raw = localStorage.getItem(storageKey(bookId));
     if (raw) {
       const saved = JSON.parse(raw) as Partial<ContextState>;
-      return { ...initialContext(), ...saved, guided: saved.guidedChosen === true && saved.guided === true };
+      return { ...initialContext(), ...saved, learner: saved.learner ?? loadLearner(), guided: saved.guidedChosen === true && saved.guided === true };
     }
   } catch {}
-  return initialContext();
+  return { ...initialContext(), learner: loadLearner() };
 }
 
 export function useVoxera(book: Book, provider: Provider, preferredLanguage: string | null = null) {
@@ -212,6 +236,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const checkAsked = useRef(new Set<number>());
   const pendingCheck = useRef<number | null>(null);
   const checkAnswer = useRef<{ chapter: number; answer: string } | null>(null);
+  const drillAnswers = useRef<PendingAnswer[]>([]);
+  const awaitingGrade = useRef(new Map<string, PendingAnswer>());
+  const sendTextRef = useRef<(raw: string, opts?: { shown?: string }) => void>(() => {});
   const readInFlight = useRef(-1);
   const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
   const sleepNow = useRef<() => void>(() => {});
@@ -231,40 +258,161 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     } catch {}
   }, []);
 
-  const hearStudy = useCallback(
-    (text: string) => {
-      if (bookRef.current.kind !== "textbook") return;
-      const learner = ctxRef.current.learner ? null : detectLearner(text);
-      if (learner) updateCtx((s) => setLearner(s, learner));
-      const chapter = pendingCheck.current;
-      if (chapter === null) return;
-      pendingCheck.current = null;
-      if (!isSkip(text)) checkAnswer.current = { chapter, answer: text };
+  const drillFor = useCallback(
+    (kind: DrillKind, chapter: number, items?: DrillItem[]): Drill | null => buildDrill(kind, ctxRef.current, bookRef.current, chapter, items),
+    [],
+  );
+
+  const settle = useCallback(
+    (pending: PendingAnswer, result: CheckResult) => {
+      const chapter = bookRef.current.chapters[pending.item.chapter];
+      if (!chapter) return;
+      updateCtx((s) => {
+        const marked = s.drill?.items[pending.index] === pending.item || gradeKey(s.drill?.items[pending.index] ?? pending.item) === gradeKey(pending.item) ? markDrill(s, pending.index, result) : s;
+        return recordCheck(marked, pending.item.idea, result, Date.now(), chapter.lastChunk);
+      });
     },
     [updateCtx],
   );
 
+  const hearStudy = useCallback(
+    (text: string): string | null => {
+      if (bookRef.current.kind !== "textbook") return null;
+      const learner = ctxRef.current.learner ? null : detectLearner(text);
+      if (learner) {
+        updateCtx((s) => setLearner(s, learner));
+        saveLearner(learner);
+      }
+      const drill = ctxRef.current.drill;
+      if (isDrillActive(drill)) {
+        if (isDrillStop(text)) {
+          updateCtx((s) => endDrill(s));
+          return null;
+        }
+        if (drill.next === 0 && isAgreement(text)) return null;
+        const item = drill.items[drill.next];
+        const asked = [...ctxRef.current.turns].reverse().find((t) => t.role === "assistant")?.text ?? "";
+        if (!isSkip(text)) awaitingGrade.current.set(gradeKey(item), { item, index: drill.next, answer: text, asked });
+        updateCtx((s) => advanceDrill(s, text));
+        return null;
+      }
+      const wants = drillRequest(text);
+      if (wants) {
+        const next = drillFor(wants, currentLesson(ctxRef.current, bookRef.current));
+        pendingCheck.current = null;
+        if (next) updateCtx((s) => startDrill(s, next));
+        return null;
+      }
+      if (isDoubt(text)) {
+        const lesson = currentLesson(ctxRef.current, bookRef.current);
+        updateCtx((s) => addDoubt(s, text, lesson, Date.now()));
+      }
+      const chapter = pendingCheck.current;
+      if (chapter === null) return null;
+      pendingCheck.current = null;
+      if (!isSkip(text)) checkAnswer.current = { chapter, answer: text };
+      return null;
+    },
+    [drillFor, updateCtx],
+  );
+
+  const judge = useCallback(
+    (body: Record<string, unknown>, onResult: (result: CheckResult, idea: string) => void) => {
+      const book = bookRef.current;
+      void fetch("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookId: book.id, learner: ctxRef.current.learner, ...body }),
+      })
+        .then((res) => (res.ok ? (res.json() as Promise<{ idea: string; result: string }>) : null))
+        .then((data) => {
+          if (bookRef.current.id !== book.id) return;
+          if (data?.result === "understood" || data?.result === "partly" || data?.result === "revise") onResult(data.result, data.idea);
+        })
+        .catch(() => {});
+    },
+    [],
+  );
+
   const judgeAnswer = useCallback(() => {
+    const book = bookRef.current;
+    for (const pending of drillAnswers.current.splice(0)) {
+      const { item, answer, asked } = pending;
+      judge({ chapter: item.chapter, answer, question: item.q ?? (asked || item.idea), expected: item.a }, (result) => settle(pending, result));
+    }
     const pending = checkAnswer.current;
     if (!pending) return;
     checkAnswer.current = null;
-    const book = bookRef.current;
     const chapter = book.chapters[pending.chapter];
     if (!chapter) return;
-    void fetch("/api/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bookId: book.id, chapter: pending.chapter, answer: pending.answer, learner: ctxRef.current.learner }),
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<{ idea: string; result: string }>) : null))
-      .then((data) => {
-        if (bookRef.current.id !== book.id) return;
-        if (data?.result === "understood" || data?.result === "partly" || data?.result === "revise") {
-          updateCtx((s) => recordCheck(s, data.idea, data.result as CheckResult, Date.now(), chapter.lastChunk));
-        }
-      })
-      .catch(() => {});
-  }, [updateCtx]);
+    judge({ chapter: pending.chapter, answer: pending.answer }, (result, idea) =>
+      updateCtx((s) => recordCheck(s, idea, result, Date.now(), chapter.lastChunk)),
+    );
+  }, [judge, settle, updateCtx]);
+
+  const beginDrill = useCallback(
+    (kind: DrillKind, chapter: number, items?: DrillItem[]) => {
+      const drill = drillFor(kind, chapter, items);
+      if (!drill) return false;
+      pendingCheck.current = null;
+      updateCtx((s) => startDrill(s, drill));
+      const label = drillLabel(drill);
+      const start = drillStartNote(drill);
+      const transport = transportRef.current;
+      if (transport) {
+        transport.armNotes([{ text: start }]);
+        sendTextRef.current(label);
+      } else sendTextRef.current(`${label}\n\n[App note: ${start}]`, { shown: label });
+      return true;
+    },
+    [drillFor, updateCtx],
+  );
+
+  const markSelf = useCallback(
+    (knew: boolean) => {
+      const drill = ctxRef.current.drill;
+      if (!isDrillActive(drill)) return;
+      const index = drill.next;
+      const item = drill.items[index];
+      const result: CheckResult = knew ? "understood" : "revise";
+      const chapter = bookRef.current.chapters[item.chapter];
+      updateCtx((s) => {
+        const marked = markDrill(advanceDrill(s, knew ? "I knew it" : "Not yet"), index, result);
+        return chapter ? recordCheck(marked, item.idea, result, Date.now(), chapter.lastChunk) : marked;
+      });
+      const transport = transportRef.current;
+      if (transport) {
+        transport.armNotes([{ text: `${verdictNote(result, item.a)} ${drillStep({ ...drill, next: index })}` }]);
+        sendTextRef.current(knew ? "I knew this one" : "I did not know this one");
+      }
+    },
+    [updateCtx],
+  );
+
+  const answerOption = useCallback(
+    (picked: number) => {
+      const drill = ctxRef.current.drill;
+      if (!isDrillActive(drill)) return;
+      const index = drill.next;
+      const item = drill.items[index];
+      const choice = item.options?.[picked];
+      if (choice === undefined) return;
+      const result = optionResult(item, picked);
+      const chapter = bookRef.current.chapters[item.chapter];
+      updateCtx((s) => {
+        const marked = markDrill(advanceDrill(s, choice), index, result);
+        return chapter ? recordCheck(marked, item.idea, result, Date.now(), chapter.lastChunk) : marked;
+      });
+      const step = drillStep({ ...drill, next: index });
+      const transport = transportRef.current;
+      const label = `My answer: ${choice}`;
+      if (transport) {
+        transport.armNotes([{ text: `${verdictNote(result, item.a)} ${step}` }]);
+        sendTextRef.current(label);
+      }
+    },
+    [updateCtx],
+  );
 
   const focusOn = useCallback((chunk: number, user = false) => {
     setFocus((f) => ({ chunk, n: (f?.n ?? 0) + 1, user }));
@@ -556,6 +704,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (role === "user") {
         setChoices([]);
         if (isStopRequest(clean)) {
+          updateCtx(endDrill);
           interrupt();
           setNarrating(false);
           setNotice("Stopped. Say “continue” or tap a reply when you want to go on.");
@@ -752,20 +901,31 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     }
     const state = ctxRef.current;
     const book = bookRef.current;
-    if (book.kind === "textbook" && (args.from ?? "next") === "next") {
-      const done = finishedChapter(state, book.chapters);
-      const index = done ? book.chapters.indexOf(done) : -1;
-      if (done && !alreadyChecked(state, done) && !checkAsked.current.has(index)) {
-        checkAsked.current.add(index);
-        pendingCheck.current = index;
-        return studyCheckNote(ideaOf(done));
+    if (book.kind === "textbook") {
+      if (isDrillActive(state.drill)) return DRILL_RUNNING_NOTE;
+      if ((args.from ?? "next") === "next") {
+        const done = finishedChapter(state, book.chapters);
+        const index = done ? book.chapters.indexOf(done) : -1;
+        if (done && !alreadyChecked(state, done) && !checkAsked.current.has(index)) {
+          checkAsked.current.add(index);
+          const quiz = buildDrill("quiz", state, book, index);
+          if (quiz) {
+            const auto = { ...quiz, after: index < book.chapters.length - 1 ? ("next-lesson" as const) : ("book-end" as const) };
+            pendingCheck.current = null;
+            updateCtx((s) => startDrill(s, auto));
+            return lessonQuizNote(ideaOf(done), auto);
+          }
+          pendingCheck.current = index;
+          return studyCheckNote(ideaOf(done));
+        }
       }
+      return null;
     }
     const reads = readsSinceListener.current;
     if (reads === 0 || (args.from ?? "next") !== "next") return null;
     if (state.guided) return GUIDED_NOTE;
     return nextStartsChapter(state, bookRef.current.chapters) ? CHAPTER_END_NOTE : null;
-  }, []);
+  }, [updateCtx]);
 
   // Gemini asks for the next passage while the current one is still buffered; answering at once moved
   // the page and the saved place to the next passage ~30% before the current one finished playing.
@@ -895,6 +1055,13 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     resumed: (cutMidTurn) => {
       if (cutMidTurn) void continueAfterResume();
     },
+    graded: (question, result) => {
+      const pending = awaitingGrade.current.get(question);
+      if (!pending) return;
+      awaitingGrade.current.delete(question);
+      if (result === "understood" || result === "partly" || result === "revise") settle(pending, result);
+      else drillAnswers.current.push(pending);
+    },
     turnCompleted: () => {
       markTurnDone();
       judgeAnswer();
@@ -925,6 +1092,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     return () => clearTimeout(id);
   }, [status]);
 
+  const lessonNow = book.kind === "textbook" ? currentLesson(ctx, book) : -1;
+  useEffect(() => {
+    transportRef.current?.armNotes(armedNotes(ctx, book));
+  }, [ctx, book, lessonNow, status]);
+
   const getLevel = useCallback(() => transportRef.current?.getLevel() ?? 0, []);
 
   const submitText = useCallback(
@@ -941,16 +1113,14 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       setChoices([]);
       updateCtx((s) => addTurn(s, { id, role: "user", text: shown }));
       const before = ctxRef.current.language;
+      let studyNote: string | null = null;
       if (detect) {
         updateCtx((s) => applyHeardLanguage(s, text));
-        hearStudy(text);
+        studyNote = hearStudy(text);
       }
       const after = ctxRef.current.language;
-      transport.sendText(
-        after && after !== before
-          ? `${text}\n\n[App note: the listener switched to ${after}. Reply only in ${after} from now on, starting with this reply.]`
-          : text,
-      );
+      const switched = after && after !== before ? `\n\n[App note: the listener switched to ${after}. Reply only in ${after} from now on, starting with this reply.]` : "";
+      transport.sendText(`${text}${switched}${studyNote ? `\n\n[App note: ${studyNote}]` : ""}`);
       if (narration) beginNarration(narration, false, narration.savable ?? true);
       setStatus("thinking");
     },
@@ -1111,6 +1281,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         return;
       }
       if (opts.detect && transportRef.current && isStopRequest(text)) {
+        updateCtx(endDrill);
         setEntries((list) => [...list, { id: `local_${crypto.randomUUID()}`, role: "user", text, final: true }]);
         setChoices([]);
         interrupt();
@@ -1121,8 +1292,12 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (transportRef.current) submitText(text, opts.shown, opts.detect, opts.narration);
       else void start({ text, shown: opts.shown, detect: opts.detect, narration: opts.narration });
     },
-    [interrupt, resetMemory, start, submitText],
+    [interrupt, resetMemory, start, submitText, updateCtx],
   );
+
+  useEffect(() => {
+    sendTextRef.current = sendText;
+  }, [sendText]);
 
   const askAboutPassage = useCallback(
     (chunkIndex: number, action: "read" | "explain" | "simplify", offset = 0) => {
@@ -1359,6 +1534,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     start,
     stop,
     sendText,
+    beginDrill,
+    answerOption,
+    markSelf,
+    endDrill: () => updateCtx((s) => endDrill(s)),
     askAboutPassage,
     toggleMute,
     interrupt,

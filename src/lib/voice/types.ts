@@ -34,6 +34,7 @@ export interface VoiceHandlers {
   turnCompleted(): void;
   resumed(cutMidTurn: boolean): void;
   summary(text: string | null): void;
+  graded?(question: string, result: string | null): void;
 }
 
 export interface AudioClock {
@@ -49,6 +50,7 @@ export interface VoiceTransport {
   sendText(text: string): void;
   sendToolResults(results: ToolResult[], continueSpeaking: boolean): boolean;
   updateInstructions(full: string, stateNote: string): void;
+  armNotes(notes: { text: string; when?: string; check?: { id: string; question: string; answer: string } }[]): void;
   interrupt(): void;
   requestSummary(prompt: string, input: string): boolean;
   forget(itemIds: string[]): void;

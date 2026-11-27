@@ -1,13 +1,13 @@
 "use client";
 
-import { NotebookText, Play, Share2, Trash2 } from "lucide-react";
+import { BookOpenCheck, ClipboardCheck, Layers, Mic, NotebookText, Play, RotateCcw, Share2, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import type { Book } from "@/lib/book/types";
-import type { Bookmark, Check, CheckResult } from "@/lib/context/manager";
+import { REVIEW_DAYS, type Bookmark, type Check, type CheckResult, type Doubt, type TestResult } from "@/lib/context/manager";
 import { sharePassage } from "@/lib/share";
 
-type Tab = "summaries" | "characters" | "progress" | "bookmarks";
+type Tab = "summaries" | "characters" | "progress" | "doubts" | "bookmarks";
 type Load<T> = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; value: T };
 
 const STORY_TABS: { value: Tab; label: string }[] = [
@@ -19,8 +19,18 @@ const STORY_TABS: { value: Tab; label: string }[] = [
 const STUDY_TABS: { value: Tab; label: string }[] = [
   { value: "summaries", label: "Lessons" },
   { value: "progress", label: "Progress" },
+  { value: "doubts", label: "Doubts" },
   { value: "bookmarks", label: "Saved" },
 ];
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function dueLabel(c: Check, now: number): string | null {
+  if (c.due === undefined) return c.box !== undefined && c.box >= REVIEW_DAYS.length ? "Mastered" : null;
+  if (c.due <= now) return "Revise today";
+  const days = Math.ceil((c.due - now) / DAY);
+  return days === 1 ? "Revise tomorrow" : `Revise in ${days} days`;
+}
 
 const RESULT_LABEL: Record<CheckResult, { text: string; tone: string }> = {
   understood: { text: "Understood", tone: "bg-violet/10 text-violet" },
@@ -51,6 +61,13 @@ export function Notebook({
   onListen,
   onOpenPassage,
   onDeleteBookmark,
+  onNotes,
+  onQuiz,
+  onCards,
+  onTest,
+  onRevise,
+  doubts,
+  tests,
 }: {
   book: Book;
   furthestRead: number;
@@ -61,7 +78,15 @@ export function Notebook({
   onListen: (title: string, text: string) => void;
   onOpenPassage: (chunk: number) => void;
   onDeleteBookmark: (id: string) => void;
+  onNotes: (chapter: number) => void;
+  onQuiz: (chapter: number) => void;
+  onCards: (chapter: number) => void;
+  onTest: () => void;
+  onRevise: () => void;
+  doubts: Doubt[];
+  tests: TestResult[];
 }) {
+  const [now] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("summaries");
   const [summaries, setSummaries] = useState<Record<number, Load<string>>>({});
@@ -125,7 +150,7 @@ export function Notebook({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Notebook"
-        title="Notebook: summaries, characters, saved lines"
+        title={book.kind === "textbook" ? "Notebook: notes, mind maps, progress" : "Notebook: summaries, characters, saved lines"}
         className={`rounded-full p-2 transition hover:bg-soft active:scale-95 ${open ? "bg-soft text-violet" : "text-ink"}`}
       >
         <NotebookText size={18} />
@@ -137,7 +162,7 @@ export function Notebook({
           aria-label="Notebook"
           className="absolute animate-[shelf-panel-in_160ms_ease-out] right-0 top-full z-50 mt-2 w-[26rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:w-auto max-sm:max-w-none rounded-2xl border border-line bg-surface p-3 shadow-pop"
         >
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-soft p-1" role="tablist">
+          <div className={`grid ${tabs.length === 4 ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-xl bg-soft p-1`} role="tablist">
             {tabs.map((t) => (
               <button
                 key={t.value}
@@ -154,7 +179,71 @@ export function Notebook({
           </div>
 
           <div className="mt-2 max-h-[56vh] overflow-y-auto" aria-live="polite">
-            {tab === "summaries" &&
+            {tab === "summaries" && book.kind === "textbook" && (
+              <>
+              <button
+                type="button"
+                onClick={() => {
+                  onTest();
+                  setOpen(false);
+                }}
+                className="mx-3 mb-1 mt-1 flex w-[calc(100%-1.5rem)] items-center justify-center gap-1.5 rounded-full bg-violet px-3 py-2 text-xs font-medium text-on-accent hover:bg-violet-strong"
+              >
+                <ClipboardCheck size={13} /> Whole-book test · up to 10 questions from every lesson
+              </button>
+              <ul className="flex flex-col gap-1">
+                {book.chapters.map((chapter, index) => {
+                  const done = furthestRead >= chapter.lastChunk;
+                  const started = furthestRead >= chapter.firstChunk;
+                  const marks = checks.filter((c) => c.chunk >= chapter.firstChunk && c.chunk <= chapter.lastChunk);
+                  const good = marks.filter((c) => c.result === "understood").length;
+                  return (
+                    <li key={index} className="rounded-xl px-3 py-2 hover:bg-soft/60">
+                      <div className="truncate text-sm text-ink">{chapter.title}</div>
+                      <div className="text-[11px] text-muted">
+                        {done ? "Finished" : started ? "In progress" : "Not started"}
+                        {marks.length > 0 ? ` · ${good} of ${marks.length} understood` : ""}
+                      </div>
+                      <div className="mt-1.5 flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onNotes(index);
+                            setOpen(false);
+                          }}
+                          className="flex items-center gap-1 rounded-full bg-violet px-3 py-1 text-xs text-on-accent transition hover:bg-violet-strong"
+                        >
+                          <BookOpenCheck size={12} /> Notes &amp; mind map
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onQuiz(index);
+                            setOpen(false);
+                          }}
+                          className="flex items-center gap-1 rounded-full border border-violet/30 px-3 py-1 text-xs text-violet hover:bg-violet hover:text-on-accent"
+                        >
+                          <Mic size={12} /> Quiz
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onCards(index);
+                            setOpen(false);
+                          }}
+                          className="flex items-center gap-1 rounded-full border border-violet/30 px-3 py-1 text-xs text-violet hover:bg-violet hover:text-on-accent"
+                        >
+                          <Layers size={12} /> Flashcards
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              </>
+            )}
+
+            {tab === "summaries" && book.kind !== "textbook" &&
               (reached.length === 0 ? (
                 <Hint>Chapter summaries appear here once you start listening.</Hint>
               ) : (
@@ -225,8 +314,35 @@ export function Notebook({
                 <p className="px-3 pt-1 text-xs text-muted">
                   {learner ? `Explaining at your level: ${learner}.` : "Voxera asks your class or exam when you start."}
                 </p>
+                {tests.length > 0 && (
+                  <div className="mx-3 my-1 rounded-xl border border-line px-3 py-2">
+                    <div className="text-[11px] uppercase tracking-wide text-muted">Whole-book tests</div>
+                    <ul className="mt-1 flex flex-col gap-0.5">
+                      {[...tests].reverse().slice(0, 3).map((t) => (
+                        <li key={t.at} className="flex justify-between text-xs text-ink">
+                          <span>{new Date(t.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                          <span className="tabular-nums font-medium">
+                            {t.score} / {t.total}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {checks.some((c) => c.result !== "understood" || (c.due !== undefined && c.due <= now)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRevise();
+                      setOpen(false);
+                    }}
+                    className="mx-3 my-1 flex items-center justify-center gap-1.5 rounded-full bg-violet px-3 py-1.5 text-xs text-on-accent hover:bg-violet-strong"
+                  >
+                    <RotateCcw size={12} /> Revise my weak topics with Voxera
+                  </button>
+                )}
                 {checks.length === 0 ? (
-                  <Hint>After each section Voxera asks you to explain the idea in your own words. The result shows here.</Hint>
+                  <Hint>After each lesson Voxera asks you to explain the idea in your own words, and you can say &ldquo;quiz me&rdquo; any time. Results show here.</Hint>
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {[...checks].reverse().map((c) => (
@@ -243,8 +359,9 @@ export function Notebook({
                             <span className="block truncate text-sm text-ink">{c.idea}</span>
                             <span className="block text-[11px] text-muted">{book.chunks[c.chunk]?.chapterTitle}</span>
                           </span>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${RESULT_LABEL[c.result].tone}`}>
-                            {RESULT_LABEL[c.result].text}
+                          <span className="flex shrink-0 flex-col items-end gap-0.5">
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] ${RESULT_LABEL[c.result].tone}`}>{RESULT_LABEL[c.result].text}</span>
+                            {dueLabel(c, now) && <span className="text-[10px] text-muted">{dueLabel(c, now)}</span>}
                           </span>
                         </button>
                       </li>
@@ -253,6 +370,21 @@ export function Notebook({
                 )}
               </div>
             )}
+
+            {tab === "doubts" &&
+              (doubts.length === 0 ? (
+                <Hint>Questions you ask Voxera are saved here under their lesson, so you, a parent or a teacher can see what was confusing.</Hint>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {[...doubts].reverse().map((d) => (
+                    <li key={`${d.at}:${d.text}`} className="rounded-xl px-3 py-2 hover:bg-soft/60">
+                      <div className="text-[11px] text-cite-ink">{book.chapters[d.chapter]?.title}</div>
+                      <p className="mt-0.5 text-[13px] leading-snug text-ink">&ldquo;{d.text}&rdquo;</p>
+                      <div className="text-[10px] text-muted">{new Date(d.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
+                    </li>
+                  ))}
+                </ul>
+              ))}
 
             {tab === "bookmarks" &&
               (bookmarks.length === 0 ? (

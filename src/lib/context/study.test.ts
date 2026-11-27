@@ -28,7 +28,7 @@ describe("study progress", () => {
       ["ohm's LAW", "understood"],
       ["Electric current", "partly"],
     ]);
-    expect(toRevise(s).map((c) => c.idea)).toEqual(["Electric current"]);
+    expect(toRevise(s, 4).map((c) => c.idea)).toEqual(["Electric current"]);
   });
 
   it("ignores an empty idea or learner", () => {

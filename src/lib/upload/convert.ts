@@ -2,13 +2,13 @@ import { findLanguage } from "@/lib/languages";
 import { normalizeText } from "@/lib/book/parse";
 import { detectScript } from "@/lib/voice/detectLanguage";
 import { parseEpub } from "./epub";
-import { decodeText, letterCount, looksBinary, parseTxt, toMarkedText, UploadError, type UploadChapter } from "./text";
+import { decodeText, letterCount, looksBinary, parseTxt, toMarkedText, UploadError, type TxtMeta, type UploadChapter } from "./text";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export const MAX_TEXT_CHARS = 12_000_000;
 const MIN_LETTERS = 100;
 
-export type UploadFormat = "txt" | "epub";
+export type UploadFormat = "txt" | "epub" | "pdf";
 
 export interface UploadInput {
   data: Buffer;
@@ -16,6 +16,7 @@ export interface UploadInput {
   title?: string;
   author?: string;
   language?: string;
+  pdf?: { chapters: UploadChapter[]; meta: TxtMeta };
 }
 
 export interface Converted {
@@ -32,6 +33,7 @@ export function detectFormat(data: Buffer, filename: string): UploadFormat | nul
   const ext = filename.toLowerCase().split(".").pop();
   const zip = data.length >= 4 && data.readUInt32LE(0) === 0x04034b50;
   if (ext === "epub") return zip ? "epub" : null;
+  if (ext === "pdf") return data.subarray(0, 5).toString("latin1") === "%PDF-" ? "pdf" : null;
   if (ext === "txt" || ext === "text") return zip ? null : "txt";
   return null;
 }
@@ -52,13 +54,16 @@ export function convertUpload(input: UploadInput): Converted {
   if (input.data.length === 0) throw new UploadError("The file is empty.");
   if (input.data.length > MAX_UPLOAD_BYTES) throw new UploadError("The file is larger than 15 MB.");
   const format = detectFormat(input.data, input.filename);
-  if (!format) throw new UploadError("Only .txt and .epub files are supported.");
+  if (!format) throw new UploadError("Only .txt, .epub and .pdf files are supported.");
   const givenLanguage = clean(input.language, 40);
   if (givenLanguage && !findLanguage(givenLanguage)) throw new UploadError(`Unknown language: ${givenLanguage}`);
 
   let chapters: UploadChapter[];
   let meta: { title?: string; author?: string; language?: string };
-  if (format === "epub") {
+  if (format === "pdf") {
+    if (!input.pdf) throw new UploadError("The PDF could not be read.");
+    ({ chapters, meta } = input.pdf);
+  } else if (format === "epub") {
     const book = parseEpub(input.data);
     chapters = book.chapters.map((c) => ({
       title: normalizeText(c.title),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { initialContext, recordCheck } from "./context/manager";
-import { alreadyChecked, detectLearner, finishedChapter, ideaOf, isSkip, parseResult } from "./study";
+import { advanceDrill, initialContext, recordCheck, startDrill, type BookBrief } from "./context/manager";
+import { alreadyChecked, answerPrompt, armedNotes, buildDrill, cardQuestion, drillRequest, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult } from "./study";
 
 const chapters = [
   { index: 0, title: "Lesson 1 — What is electric current?", firstChunk: 0, lastChunk: 1 },
@@ -62,5 +62,143 @@ describe("lesson checks", () => {
     expect(parseResult('{"result":"partly"}')).toBe("partly");
     expect(parseResult('{"result":"great"}')).toBeNull();
     expect(parseResult("not json")).toBeNull();
+  });
+});
+
+describe("quiz and revision requests", () => {
+  it("recognises asks for a quiz in English, Telugu and Hindi", () => {
+    for (const t of ["Quiz me", "quiz me on this lesson", "can you test me", "ask me some questions", "నాకు ప్రశ్నలు అడుగు", "मुझसे सवाल पूछो"]) {
+      expect(isQuizRequest(t), t).toBe(true);
+    }
+    expect(isQuizRequest("what is a question mark")).toBe(false);
+  });
+
+  it("recognises asks to revise", () => {
+    for (const t of ["Revise my weak topics", "let's do revision", "రివిజన్ చేద్దాం", "दोहराओ"]) expect(isReviseRequest(t), t).toBe(true);
+    expect(isReviseRequest("explain photosynthesis")).toBe(false);
+  });
+
+  it("stops a drill only on clear stop words, not on answers starting with no", () => {
+    expect(isDrillStop("stop the quiz")).toBe(true);
+    expect(isDrillStop("enough")).toBe(true);
+    expect(isDrillStop("No, it is a base")).toBe(false);
+    expect(isDrillStop("the stomach")).toBe(false);
+  });
+
+  it("treats a short yes as agreeing to start, not as an answer", () => {
+    for (const t of ["Yes", "ok let's start", "సరే", "हाँ"]) expect(isAgreement(t), t).toBe(true);
+    expect(isAgreement("Yes, because light bends in water")).toBe(false);
+    expect(isAgreement("red orange yellow")).toBe(false);
+  });
+
+  it("grades against the question asked and the model answer", () => {
+    const p = answerPrompt("Why do we see lightning first?", "Light is faster than sound.", "lesson", "light goes fast", "Class 8");
+    expect(p).toContain("Why do we see lightning first?");
+    expect(p).toContain("A correct answer is: Light is faster than sound.");
+    expect(answerPrompt("Q", undefined, "l", "a", null)).not.toContain("A correct answer");
+  });
+});
+
+describe("armed notes", () => {
+  const book: BookBrief = {
+    kind: "textbook",
+    title: "Acids",
+    author: "Voxera Pathshala",
+    language: "English",
+    chapters: [{ title: "Lesson 4 — The pH scale", firstChunk: 0, lastChunk: 1 }],
+    notes: [{ points: ["p"], words: [], map: { label: "m" }, quiz: [{ q: "What is the pH of pure water?", a: "7" }, { q: "Which is stronger, pH 2 or 5?", a: "pH 2" }] }],
+  };
+
+  it("arms quiz and revision starts that fire only on matching words, for textbooks only", () => {
+    const notes = armedNotes(initialContext(), book);
+    const fires = (text: string) => notes.find((n) => new RegExp(n.when!, "i").test(text));
+    expect(fires("please quiz me")!.text).toContain('Question 1: What is the pH of pure water?"');
+    expect(fires("test me on the whole book")!.text).toContain("Let's start the whole-book test: 2 questions");
+    expect(fires("let us revise")!.text).toContain("Nothing is marked to revise");
+    expect(fires("what is pH?")).toBeUndefined();
+    expect(armedNotes(initialContext(), { ...book, kind: "story" })).toEqual([]);
+  });
+
+  it("walks a running quiz one answer at a time and ends it", () => {
+    const items = book.notes![0]!.quiz.map((x) => ({ idea: x.q, chapter: 0, q: x.q, a: x.a }));
+    const s = startDrill(initialContext(), { kind: "quiz", items, next: 0 });
+    const [first] = armedNotes(s, book);
+    expect(first.when).toBeUndefined();
+    expect(first.text).toContain('answer to question 1: "What is the pH of pure water?"');
+    expect(first.check).toEqual({ id: "What is the pH of pure water?", question: "What is the pH of pure water?", answer: "7" });
+    expect(first.text).not.toContain("(7)");
+    expect(first.text).toContain('say only this next question, in the listener\'s language, and stop: "Question 2: Which is stronger, pH 2 or 5?"');
+    const [last] = armedNotes(advanceDrill(s), book);
+    expect(last.text).toContain("say the quiz is finished: their score and every answer with its reason are on the screen");
+  });
+
+  it("starts revision with the first weak idea and grades it against the tutor's own question", () => {
+    const s = recordCheck(recordCheck(initialContext(), "Neutral pH", "revise", 1), "Acid rain", "partly", 2);
+    expect(armedNotes(s, book).find((n) => n.when?.includes("revis"))!.text).toContain('explain "Neutral pH" again simply');
+    const running = startDrill(s, { kind: "revise", next: 0, items: [{ idea: "Neutral pH", chapter: 0 }, { idea: "Acid rain", chapter: 0 }] });
+    const [step] = armedNotes(running, book);
+    expect(step.check).toEqual({ id: "Neutral pH", question: "", answer: "" });
+    expect(step.text).toContain('explain "Acid rain" again simply');
+    expect(step.text).toContain("Never end with \"Shall I go on?\"");
+  });
+});
+
+describe("tests, flashcards and doubts", () => {
+  const book: BookBrief = {
+    kind: "textbook",
+    title: "Light",
+    author: "Voxera Pathshala",
+    language: "English",
+    chapters: [
+      { title: "Lesson 1 — Sources", firstChunk: 0, lastChunk: 0 },
+      { title: "Lesson 2 — Shadows", firstChunk: 1, lastChunk: 1 },
+    ],
+    notes: [
+      { points: ["p"], words: [{ term: "luminous", meaning: "gives out its own light" }], map: { label: "m" }, quiz: [{ q: "A?", a: "a", options: ["x", "a"], correct: 1 }, { q: "B?", a: "b" }, { q: "C?", a: "c" }] },
+      { points: ["p"], words: [], map: { label: "m" }, quiz: [{ q: "D?", a: "d" }, { q: "E?", a: "e" }, { q: "F?", a: "f" }] },
+    ],
+  };
+
+  it("routes spoken requests to the right drill", () => {
+    expect(drillRequest("test me on the whole book")).toBe("test");
+    expect(drillRequest("chapter test please")).toBe("test");
+    expect(drillRequest("flashcards")).toBe("cards");
+    expect(drillRequest("key words practice")).toBe("cards");
+    expect(drillRequest("quiz me")).toBe("quiz");
+    expect(drillRequest("revise my weak topics")).toBe("revise");
+    expect(drillRequest("what is a shadow")).toBeNull();
+  });
+
+  it("builds a whole-book test from every lesson and flashcards from key words", () => {
+    const test = buildDrill("test", initialContext(), book, 0)!;
+    expect(test.items.map((i) => i.q)).toEqual(["A?", "B?", "D?", "E?"]);
+    expect(test.items[0]).toMatchObject({ options: ["x", "a"], correct: 1 });
+    const cards = buildDrill("cards", initialContext(), book, 0)!;
+    expect(cards.items).toEqual([{ idea: "luminous", chapter: 0, term: "luminous", q: 'What does "luminous" mean?', a: "gives out its own light" }]);
+    expect(buildDrill("cards", initialContext(), book, 1)).toBeNull();
+    expect(cardQuestion("పత్రహరితం", "Telugu")).toBe('"పత్రహరితం" అంటే ఏమిటి?');
+  });
+
+  it("marks a tapped option and gives the reason in the spoken feedback", () => {
+    const item = buildDrill("quiz", initialContext(), book, 0)!.items[0];
+    expect(optionResult(item, 1)).toBe("understood");
+    expect(optionResult(item, 0)).toBe("revise");
+    expect(verdictNote("understood", "a")).toContain("then give the reason in one sentence: a");
+    expect(verdictNote("revise", "a")).toContain("say the correct answer and the reason: a");
+  });
+
+  it("ends an automatic lesson quiz by moving on to the next lesson, or offering the whole-book test", () => {
+    const quiz = buildDrill("quiz", initialContext(), book, 0)!;
+    expect(lessonQuizNote("Sources", quiz)).toContain('Quick quiz: 3 questions, also on your screen. Question 1: A?"');
+    const last = { ...quiz, next: 2 };
+    expect(drillStep({ ...last, after: "next-lesson" })).toContain("call read_passage with from=next.");
+    expect(drillStep({ ...last, after: "next-lesson" })).not.toContain("Do not call any tool");
+    expect(drillStep({ ...last, after: "book-end" })).toContain('"test me on the whole book"');
+    expect(drillStep(last)).toContain("Do not call any tool");
+  });
+
+  it("logs questions as doubts but not commands, answers or class", () => {
+    for (const t of ["What is chlorophyll?", "why do plants need sunlight", "photosynthesis ante enti", "ఇది ఎందుకు జరుగుతుంది", "yeh kaise hota hai"]) expect(isDoubt(t), t).toBe(true);
+    for (const t of ["continue reading", "quiz me", "Class 7", "yes", "stop", "photosynthesis"]) expect(isDoubt(t), t).toBe(false);
   });
 });

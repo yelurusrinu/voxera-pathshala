@@ -11,6 +11,7 @@ export interface UploadEntry {
   lang?: string;
   addedAt: string;
   source: "upload";
+  kind?: "story" | "textbook";
 }
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

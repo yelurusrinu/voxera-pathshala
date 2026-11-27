@@ -1,0 +1,459 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "The Preamble is the introduction to the Constitution, and it begins with \"We, the people of India\", showing that the Constitution comes from the people.",
+        "It describes India as a sovereign, socialist, secular, democratic republic.",
+        "It promises all citizens justice (social, economic and political), liberty of thought, expression, belief, faith and worship, and equality of status and opportunity.",
+        "It aims to promote fraternity, a feeling of brotherhood that protects the dignity of each person and the unity and integrity of the Nation.",
+        "The Constituent Assembly adopted the Constitution on 26 November 1949."
+      ],
+      "words": [
+        {"term": "Preamble", "meaning": "The opening statement of the Constitution that tells us its main aims."},
+        {"term": "sovereign", "meaning": "Free to make its own decisions, without control by any other country."},
+        {"term": "secular", "meaning": "The State does not favour any one religion and treats all religions equally."},
+        {"term": "republic", "meaning": "A country whose head of state is chosen, not a king or queen who inherits the post."},
+        {"term": "fraternity", "meaning": "A feeling of brotherhood and sisterhood among all the people."},
+        {"term": "liberty", "meaning": "Freedom to think, speak, believe and worship as one chooses."}
+      ],
+      "map": {
+        "label": "The Preamble",
+        "children": [
+          {"label": "Source of power", "children": [
+            {"label": "We, the people of India"}
+          ]},
+          {"label": "What India is", "children": [
+            {"label": "Sovereign and socialist"},
+            {"label": "Secular and democratic"},
+            {"label": "A republic"}
+          ]},
+          {"label": "Promises to citizens", "children": [
+            {"label": "Justice: social, economic, political"},
+            {"label": "Liberty of thought, belief, worship"},
+            {"label": "Equality of status and opportunity"}
+          ]},
+          {"label": "Fraternity", "children": [
+            {"label": "Dignity of the individual"},
+            {"label": "Unity and integrity of the Nation"}
+          ]},
+          {"label": "Adopted", "children": [
+            {"label": "26 November 1949"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "With which words does the Preamble begin?", "a": "It begins with \"We, the people of India\".", "options": ["We, the citizens of Bharat", "We, the people of India", "We, the leaders of India", "We, the Parliament of India"], "correct": 1},
+        {"q": "Why is it important that the Preamble starts with \"We, the people of India\"?", "a": "It shows that the Constitution was given by the people to themselves, so the power of the government comes from the people.", "options": ["The British gave India its Constitution", "Power comes from Parliament alone", "Power comes from the people themselves", "Leaders wrote it only for the people"], "correct": 2},
+        {"q": "Your classmates follow different religions. Which value of the Preamble asks you to treat each other like brothers and sisters?", "a": "Fraternity, which means a feeling of brotherhood that respects the dignity of every person and keeps the nation united.", "options": ["Fraternity", "Liberty", "Sovereignty", "Justice"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Article 14 says the State shall not deny any person equality before the law or the equal protection of the laws.",
+        "Equality before the law means everyone, rich or poor, powerful or ordinary, must obey the same law.",
+        "Equal protection of the laws means people in similar situations must be treated in the same way by the law.",
+        "This right is for any person within the territory of India, not only for citizens."
+      ],
+      "words": [
+        {"term": "the State", "meaning": "The government and other public authorities that make and carry out laws."},
+        {"term": "equality before the law", "meaning": "No one is above the law; the same law applies to everyone."},
+        {"term": "equal protection of the laws", "meaning": "The law must protect and treat people in similar situations equally."},
+        {"term": "territory of India", "meaning": "All the land that is part of India."}
+      ],
+      "map": {
+        "label": "Article 14: Equality before law",
+        "children": [
+          {"label": "Equality before law", "children": [
+            {"label": "No one is above the law"},
+            {"label": "Same law for rich and poor"}
+          ]},
+          {"label": "Equal protection", "children": [
+            {"label": "Similar cases treated alike"}
+          ]},
+          {"label": "Who is covered", "children": [
+            {"label": "Any person, not only citizens"},
+            {"label": "Anywhere in the territory of India"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Which two things does Article 14 promise every person?", "a": "Equality before the law and the equal protection of the laws.", "options": ["Free education and equality before the law", "Free speech and equal protection of laws", "Right to vote and equality before the law", "Equality before law and equal protection of laws"], "correct": 3},
+        {"q": "Does Article 14 protect only citizens of India?", "a": "No. It protects any person within the territory of India.", "options": ["Yes, only citizens of India", "No, any person within India's territory", "Only citizens and government officials", "Only people who were born in India"], "correct": 1},
+        {"q": "If a rich person and a poor person break the same traffic rule, should they be treated differently?", "a": "No. Under Article 14 everyone is equal before the law, so the same rule and penalty should apply to both.", "options": ["Yes, the rich person should pay more", "Yes, the poor person should be let off", "No, the same rule and penalty apply to both", "Yes, powerful people need not follow it"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Article 15 says the State shall not discriminate against any citizen only because of religion, race, caste, sex or place of birth.",
+        "No citizen can be kept out of shops, public restaurants, hotels or places of public entertainment for these reasons.",
+        "No citizen can be stopped from using wells, tanks, bathing ghats, roads and public places paid for by the State or open to the public for these reasons.",
+        "The State may still make special provisions for women and children.",
+        "The State may make special provisions to help socially and educationally backward classes, Scheduled Castes and Scheduled Tribes, including for admission to educational institutions.",
+        "The State may also help economically weaker sections, with up to ten per cent of seats in educational institutions, in addition to existing reservations."
+      ],
+      "words": [
+        {"term": "discriminate", "meaning": "To treat someone unfairly because of who they are."},
+        {"term": "place of public resort", "meaning": "A public place where people go, like a park or a road."},
+        {"term": "special provision", "meaning": "An extra rule or benefit made to help a group that needs support."},
+        {"term": "Scheduled Castes and Scheduled Tribes", "meaning": "Communities named in official lists for special help because they faced hardship and unfair treatment."},
+        {"term": "economically weaker sections", "meaning": "Citizens identified by the State on the basis of family income and other signs of economic disadvantage."},
+        {"term": "reservation", "meaning": "Keeping a share of seats or posts for certain groups who need support."}
+      ],
+      "map": {
+        "label": "Article 15: No discrimination",
+        "children": [
+          {"label": "Forbidden grounds", "children": [
+            {"label": "Religion, race, caste"},
+            {"label": "Sex, place of birth"}
+          ]},
+          {"label": "Equal access", "children": [
+            {"label": "Shops, restaurants, hotels"},
+            {"label": "Wells, tanks, ghats, roads"},
+            {"label": "Places of public entertainment"}
+          ]},
+          {"label": "Special help allowed", "children": [
+            {"label": "Women and children"},
+            {"label": "Backward classes, SCs and STs"},
+            {"label": "Economically weaker sections"}
+          ]},
+          {"label": "Education", "children": [
+            {"label": "Admission provisions allowed"},
+            {"label": "EWS: up to 10% of seats"},
+            {"label": "Minority institutions excluded"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "On which grounds does Article 15 forbid discrimination?", "a": "Religion, race, caste, sex or place of birth, or any of them.", "options": ["Religion, race, caste, sex or place of birth", "Religion, race, caste, sex or income", "Language, caste, age or place of birth", "Religion, caste, sex, descent or residence"], "correct": 0},
+        {"q": "How can the State make special provisions for women and children without breaking Article 15?", "a": "Article 15 itself says nothing in it prevents the State from making special provisions for women and children.", "options": ["By amending Article 15 each time", "They cannot; it would break Article 15", "Only if the President gives consent", "Article 15 itself allows such provisions"], "correct": 3},
+        {"q": "A hotel refuses to serve someone because of their caste. What does Article 15 say about this?", "a": "That is not allowed. No citizen can be denied access to shops, public restaurants or hotels only because of caste.", "options": ["Allowed, as hotels are private businesses", "Not allowed; caste cannot bar hotel access", "Allowed, if the hotel puts up a notice", "Allowed outside the person's home State"], "correct": 1}
+      ]
+    },
+    {
+      "points": [
+        "Article 16 gives all citizens equality of opportunity in government jobs and offices under the State.",
+        "No citizen can be barred or treated unfairly for a government job only because of religion, race, caste, sex, descent, place of birth or residence.",
+        "Parliament may make laws requiring people to live in a State or Union territory before getting certain jobs there.",
+        "The State may reserve posts for backward classes that are not adequately represented, and allow reservation in promotion for Scheduled Castes and Scheduled Tribes.",
+        "Reserved vacancies left unfilled in a year can be carried forward to later years and are not counted in that later year's fifty per cent ceiling on reservation.",
+        "Posts can also be reserved for economically weaker sections, up to ten per cent in each category, and religious institutions may require office holders of their own religion."
+      ],
+      "words": [
+        {"term": "public employment", "meaning": "Jobs and posts under the government."},
+        {"term": "equality of opportunity", "meaning": "Everyone gets a fair and equal chance to apply and be selected."},
+        {"term": "descent", "meaning": "The family or ancestors a person comes from."},
+        {"term": "adequately represented", "meaning": "Having a fair share of posts in government services."},
+        {"term": "vacancy", "meaning": "A post or job that is empty and needs to be filled."}
+      ],
+      "map": {
+        "label": "Article 16: Equal chance in public jobs",
+        "children": [
+          {"label": "Main rule", "children": [
+            {"label": "Equal opportunity in government jobs"}
+          ]},
+          {"label": "No discrimination by", "children": [
+            {"label": "Religion, race, caste, sex"},
+            {"label": "Descent, place of birth, residence"}
+          ]},
+          {"label": "Exceptions", "children": [
+            {"label": "Residence rules made by Parliament"},
+            {"label": "Religious institutions' own posts"}
+          ]},
+          {"label": "Reservation allowed", "children": [
+            {"label": "Under-represented backward classes"},
+            {"label": "Promotion for SCs and STs"},
+            {"label": "EWS: up to 10% per category"}
+          ]},
+          {"label": "Carried-forward posts", "children": [
+            {"label": "Unfilled reserved posts move ahead"},
+            {"label": "Not counted in 50% ceiling"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What does Article 16 promise citizens about government jobs?", "a": "Equality of opportunity for all citizens in employment or appointment to any office under the State.", "options": ["A government job for every citizen", "Equal pay in all private companies", "Equal opportunity in government jobs", "Free education up to age fourteen"], "correct": 2},
+        {"q": "Why does Article 16 allow reservation of posts for some backward classes?", "a": "So that backward classes which, in the State's opinion, are not adequately represented in government services can get a fair share.", "options": ["To give every post to people of one State", "To make government jobs hereditary", "To reward people with foreign titles", "So under-represented classes get a fair share"], "correct": 3},
+        {"q": "Your friend is told she cannot apply for a government job because she is a woman. Is that allowed?", "a": "No. Under Article 16 no citizen can be made ineligible for a government job only because of sex.", "options": ["No, sex cannot make anyone ineligible", "Yes, some government jobs are only for men", "Yes, if the office decides so", "Yes, Article 16 covers only men"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Article 17 abolishes untouchability, the unjust practice of treating some people as impure and keeping them away.",
+        "The practice of untouchability in any form is forbidden.",
+        "Enforcing any disability because of untouchability, like stopping someone from entering a place, is an offence punishable by law."
+      ],
+      "words": [
+        {"term": "untouchability", "meaning": "The unjust practice of treating some people as impure and refusing to touch or mix with them."},
+        {"term": "abolish", "meaning": "To end something completely by law."},
+        {"term": "offence", "meaning": "An act that breaks the law and can be punished."},
+        {"term": "disability", "meaning": "Here, an unfair restriction placed on a person, such as being kept out of a place."}
+      ],
+      "map": {
+        "label": "Article 17: End of untouchability",
+        "children": [
+          {"label": "Abolished", "children": [
+            {"label": "Untouchability ended by law"}
+          ]},
+          {"label": "Forbidden", "children": [
+            {"label": "Practice in any form not allowed"}
+          ]},
+          {"label": "Punishable", "children": [
+            {"label": "Enforcing it is an offence"},
+            {"label": "Punished according to law"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What does Article 17 do?", "a": "It abolishes untouchability and forbids its practice in any form.", "options": ["Abolishes all titles except military ones", "Abolishes untouchability in any form", "Gives free education to all children", "Gives everyone equality before the law"], "correct": 1},
+        {"q": "What happens if someone enforces a disability because of untouchability?", "a": "It is an offence, punishable in accordance with law.", "options": ["It is allowed inside private homes", "Only a warning can be given", "It is an offence punishable by law", "It is for the village elders to decide"], "correct": 2},
+        {"q": "If a classmate is not allowed to drink from a shared water pot because of untouchability, what should you do?", "a": "Speak up and tell a teacher, because untouchability in any form is forbidden and enforcing it is a punishable offence.", "options": ["Ignore it; it is not your business", "Join in so you fit in with others", "Bring a separate pot for that classmate", "Speak up and tell a teacher"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "Article 18 says the State shall not give any titles, except military or academic distinctions.",
+        "No citizen of India may accept a title from a foreign State.",
+        "A foreigner holding an office of profit or trust under the State needs the President's consent to accept a title from a foreign State.",
+        "No one holding an office of profit or trust under the State may accept any present, payment or office from a foreign State without the President's consent.",
+        "This keeps all citizens equal, without special ranks created by titles."
+      ],
+      "words": [
+        {"term": "title", "meaning": "A special name of honour or rank, like those once given by kings and rulers."},
+        {"term": "academic distinction", "meaning": "An honour earned through study, such as a degree like Doctor."},
+        {"term": "military distinction", "meaning": "An honour given for bravery or service in the armed forces."},
+        {"term": "foreign State", "meaning": "The government of another country."},
+        {"term": "emolument", "meaning": "A salary, fee or payment for work."},
+        {"term": "office of profit or trust", "meaning": "A government post that carries pay or important responsibility."}
+      ],
+      "map": {
+        "label": "Article 18: Abolition of titles",
+        "children": [
+          {"label": "The State", "children": [
+            {"label": "Cannot give titles"},
+            {"label": "Except military or academic honours"}
+          ]},
+          {"label": "Citizens", "children": [
+            {"label": "Cannot accept foreign titles"}
+          ]},
+          {"label": "Holders of State office", "children": [
+            {"label": "Need President's consent"},
+            {"label": "For foreign titles, gifts, payments"}
+          ]},
+          {"label": "Purpose", "children": [
+            {"label": "Equal status for all citizens"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Which two kinds of distinctions can the State still give under Article 18?", "a": "Military and academic distinctions.", "options": ["Military and royal titles", "Military and academic distinctions", "Academic and noble titles", "Royal and foreign titles"], "correct": 1},
+        {"q": "Why do you think the Constitution stopped the State from giving titles?", "a": "Titles create special ranks among people, and abolishing them keeps all citizens equal in status.", "options": ["Titles cost the government too much", "Only foreign States could give titles", "Titles create ranks; ending them keeps equality", "Titles were given only to British officials"], "correct": 2},
+        {"q": "A foreign government offers an Indian citizen a title. What does Article 18 say?", "a": "No citizen of India shall accept any title from any foreign State, so the citizen should not accept it.", "options": ["The citizen must not accept the title", "The citizen may accept it freely", "The citizen may accept it after a year", "The citizen may accept it as a gift"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Article 19 gives all citizens six freedoms: speech and expression, peaceful assembly without arms, forming associations or unions, moving freely, living and settling anywhere in India, and practising any profession, trade or business.",
+        "The right to property, once sub-clause (f), was removed by the Forty-fourth Amendment in 1978.",
+        "These freedoms are not unlimited: the State can place reasonable restrictions on them.",
+        "Free speech can be limited for reasons such as India's sovereignty and integrity, security of the State, public order, decency or morality, contempt of court, defamation or incitement to an offence.",
+        "The State can require professional or technical qualifications for some jobs, and can run some businesses or services itself."
+      ],
+      "words": [
+        {"term": "freedom of expression", "meaning": "The right to share your ideas and opinions through speech, writing or art."},
+        {"term": "assemble peaceably", "meaning": "To gather in a group calmly and without weapons."},
+        {"term": "association", "meaning": "A group, club or union formed by people with a shared purpose."},
+        {"term": "reasonable restrictions", "meaning": "Fair limits on a freedom, made by law to protect others and the country."},
+        {"term": "defamation", "meaning": "Saying or writing false things that harm someone's good name."},
+        {"term": "public order", "meaning": "Peace and safety in society."}
+      ],
+      "map": {
+        "label": "Article 19: Six freedoms",
+        "children": [
+          {"label": "Speak and gather", "children": [
+            {"label": "Speech and expression"},
+            {"label": "Assemble peacefully, without arms"},
+            {"label": "Form associations or unions"}
+          ]},
+          {"label": "Move and live", "children": [
+            {"label": "Move freely across India"},
+            {"label": "Reside and settle anywhere in India"}
+          ]},
+          {"label": "Work", "children": [
+            {"label": "Any profession, trade or business"},
+            {"label": "Qualifications may be required"}
+          ]},
+          {"label": "Limits", "children": [
+            {"label": "Reasonable restrictions by law"},
+            {"label": "Public order, security, decency"},
+            {"label": "Defamation, contempt of court"}
+          ]},
+          {"label": "Removed", "children": [
+            {"label": "Right to property, 44th Amendment 1978"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Name any three freedoms given by Article 19.", "a": "Any three of: freedom of speech and expression, to assemble peacefully, to form associations, to move freely, to live anywhere in India, and to practise any profession or business.", "options": ["Speech, property and the right to vote", "Speech, free education and equality", "Assembly with arms, speech and voting", "Speech, peaceful assembly and moving freely"], "correct": 3},
+        {"q": "Why can the State put limits on freedom of speech?", "a": "To protect things like the security of the State, public order, decency and people's reputation, the State can make reasonable restrictions by law.", "options": ["Speech is never a right in India", "To protect security, public order and reputation", "So only the government may speak in public", "To stop people from criticising anything"], "correct": 1},
+        {"q": "Your friends want to hold a protest. What does Article 19 say about how they should gather?", "a": "They have the right to assemble, but peaceably and without arms.", "options": ["With arms, for self-defence", "Anywhere, as roughly as they like", "Peaceably and without arms", "Only on government holidays"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Article 20 protects people who are accused of crimes.",
+        "A person can be punished only for breaking a law that existed when the act was done, and not with a greater penalty than that law allowed then.",
+        "No person can be prosecuted and punished for the same offence more than once.",
+        "No accused person can be forced to be a witness against himself or herself.",
+        "These protections apply to every person, not only citizens."
+      ],
+      "words": [
+        {"term": "convicted", "meaning": "Found guilty of a crime by a court."},
+        {"term": "offence", "meaning": "An act that breaks the law."},
+        {"term": "prosecuted", "meaning": "Taken to court and tried for a crime."},
+        {"term": "penalty", "meaning": "The punishment given for breaking a law."},
+        {"term": "compelled", "meaning": "Forced to do something."},
+        {"term": "accused", "meaning": "A person who is charged with a crime."}
+      ],
+      "map": {
+        "label": "Article 20: Protection for the accused",
+        "children": [
+          {"label": "Law at the time", "children": [
+            {"label": "Only for a law already in force"},
+            {"label": "No greater penalty than then"}
+          ]},
+          {"label": "Only once", "children": [
+            {"label": "Not punished twice for same offence"}
+          ]},
+          {"label": "No forced confession", "children": [
+            {"label": "Not a witness against oneself"}
+          ]},
+          {"label": "Who is covered", "children": [
+            {"label": "Any person"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Can a person be prosecuted and punished twice for the same offence?", "a": "No. Article 20 says no person shall be prosecuted and punished for the same offence more than once.", "options": ["Yes, if the first penalty was too small", "Yes, but only twice at most", "No, not for the same offence more than once", "Yes, whenever the police want"], "correct": 2},
+        {"q": "Why is it unfair to punish someone under a law made after they did the act?", "a": "Because they could not have known it was an offence; Article 20 allows conviction only for breaking a law in force at the time.", "options": ["They could not have known it was an offence", "New laws always have lighter penalties", "Old acts are always forgiven after a year", "Only citizens are covered by new laws"], "correct": 0},
+        {"q": "If police try to force an accused person to give evidence against himself, which right protects him?", "a": "Article 20 says no person accused of an offence can be compelled to be a witness against himself.", "options": ["Article 19", "Article 21", "Article 14", "Article 20"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "Article 21 says no person shall be deprived of life or personal liberty except according to procedure established by law.",
+        "Personal liberty means a person's freedom, such as not being locked up or held without a lawful reason.",
+        "The government can take away liberty only by following the proper procedure set out in law, not at its own wish.",
+        "This right is for every person, not only citizens."
+      ],
+      "words": [
+        {"term": "deprived", "meaning": "Having something taken away."},
+        {"term": "personal liberty", "meaning": "A person's freedom, including freedom from being locked up without lawful reason."},
+        {"term": "procedure established by law", "meaning": "The proper steps and rules laid down in a law that must be followed."}
+      ],
+      "map": {
+        "label": "Article 21: Life and liberty",
+        "children": [
+          {"label": "Protects", "children": [
+            {"label": "Life"},
+            {"label": "Personal liberty"}
+          ]},
+          {"label": "Only taken away", "children": [
+            {"label": "By procedure established by law"},
+            {"label": "Not at anyone's wish"}
+          ]},
+          {"label": "Who is covered", "children": [
+            {"label": "Every person, not only citizens"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Which two things does Article 21 protect?", "a": "A person's life and personal liberty.", "options": ["Life and property", "Life and personal liberty", "Speech and personal liberty", "Education and life"], "correct": 1},
+        {"q": "When can a person's personal liberty be taken away under Article 21?", "a": "Only according to procedure established by law.", "options": ["Whenever the police wish", "Whenever a minister orders it", "Only by procedure established by law", "Never, under any circumstances"], "correct": 2},
+        {"q": "If someone is locked up without any legal process, which article is being broken?", "a": "Article 21, because no person can be deprived of personal liberty except according to procedure established by law.", "options": ["Article 21", "Article 17", "Article 19", "Article 21A"], "correct": 0}
+      ]
+    },
+    {
+      "points": [
+        "Article 21A says the State shall provide free and compulsory education to all children aged six to fourteen years.",
+        "Free means children of this age should not have to pay to get this education.",
+        "Compulsory means every child of this age should be in school learning.",
+        "The State decides by law how this education will be provided."
+      ],
+      "words": [
+        {"term": "free education", "meaning": "Schooling that children do not have to pay for."},
+        {"term": "compulsory education", "meaning": "Education that every child of the given age must receive."},
+        {"term": "right to education", "meaning": "The right of every child aged six to fourteen to go to school."}
+      ],
+      "map": {
+        "label": "Article 21A: Right to education",
+        "children": [
+          {"label": "Who", "children": [
+            {"label": "All children aged 6 to 14"}
+          ]},
+          {"label": "What", "children": [
+            {"label": "Free education"},
+            {"label": "Compulsory education"}
+          ]},
+          {"label": "How", "children": [
+            {"label": "State decides by law"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Children of which age group get free and compulsory education under Article 21A?", "a": "All children from six to fourteen years of age.", "options": ["Three to ten years", "Five to sixteen years", "Six to eighteen years", "Six to fourteen years"], "correct": 3},
+        {"q": "What do the words free and compulsory mean in Article 21A?", "a": "Free means children should not have to pay for the education, and compulsory means every child of that age should get it.", "options": ["Low fees, and school is optional", "No fees, and every child must be in school", "No fees, but school is optional", "Low fees, and only some must attend"], "correct": 1},
+        {"q": "A ten-year-old in your neighbourhood is working instead of going to school. What right does Article 21A give this child?", "a": "The child has the right to free and compulsory education, because Article 21A covers all children from six to fourteen.", "options": ["The right to choose any job", "The right to work for wages", "Free and compulsory education", "The right to leave school at ten"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Article 51A lists the fundamental duties of every citizen of India.",
+        "Citizens should respect the Constitution, the National Flag and the National Anthem, follow the ideals of the freedom struggle, and protect India's sovereignty, unity and integrity.",
+        "Citizens should defend the country when called, promote harmony and brotherhood across religions, languages and regions, and give up practices that insult the dignity of women.",
+        "Citizens should value our composite culture and protect the natural environment, including forests, lakes, rivers and wildlife, with compassion for living creatures.",
+        "Citizens should develop a scientific temper and spirit of inquiry, safeguard public property, reject violence and strive for excellence.",
+        "Parents or guardians must give their child or ward between six and fourteen years opportunities for education."
+      ],
+      "words": [
+        {"term": "fundamental duties", "meaning": "Basic responsibilities that every citizen of India should follow."},
+        {"term": "harmony", "meaning": "Living together peacefully and in friendship."},
+        {"term": "composite culture", "meaning": "A culture made up of many traditions mixed together."},
+        {"term": "scientific temper", "meaning": "A habit of thinking with reason and evidence and asking questions."},
+        {"term": "abjure", "meaning": "To give up or reject something, such as violence."},
+        {"term": "ward", "meaning": "A child who is looked after by a guardian."}
+      ],
+      "map": {
+        "label": "Article 51A: Fundamental duties",
+        "children": [
+          {"label": "Respect the nation", "children": [
+            {"label": "Constitution, Flag, Anthem"},
+            {"label": "Ideals of the freedom struggle"},
+            {"label": "Unity and integrity of India"}
+          ]},
+          {"label": "Live together", "children": [
+            {"label": "Harmony across religions and languages"},
+            {"label": "Respect the dignity of women"},
+            {"label": "Value our composite culture"}
+          ]},
+          {"label": "Protect", "children": [
+            {"label": "Forests, lakes, rivers, wildlife"},
+            {"label": "Public property"},
+            {"label": "Reject violence"}
+          ]},
+          {"label": "Grow", "children": [
+            {"label": "Scientific temper and inquiry"},
+            {"label": "Strive for excellence"}
+          ]},
+          {"label": "Parents' duty", "children": [
+            {"label": "Education for children aged 6 to 14"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Name any two fundamental duties of a citizen.", "a": "Any two, such as respecting the Constitution, the National Flag and the National Anthem, protecting the environment, or safeguarding public property.", "options": ["Accept foreign titles; ignore public property", "Respect the Flag; protect the environment", "Follow one religion; speak one language", "Live in one's birth State; avoid strangers"], "correct": 1},
+        {"q": "Why should citizens develop a scientific temper?", "a": "Article 51A asks citizens to develop a scientific temper and a spirit of inquiry and reform, so they think with reason and keep improving society.", "options": ["To become a scientist when grown up", "To follow old customs without question", "To score well in science exams only", "To think with reason and keep improving society"], "correct": 3},
+        {"q": "You see someone scribbling on a bus seat. Which duty are they ignoring?", "a": "The duty to safeguard public property.", "options": ["Safeguarding public property", "Respecting the National Anthem", "Defending the country when called", "Valuing our composite culture"], "correct": 0}
+      ]
+    }
+  ]
+}

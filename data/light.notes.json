@@ -1,0 +1,215 @@
+{
+  "lessons": [
+    {
+      "points": [
+        "We see an object when light from it enters our eyes.",
+        "Luminous objects, like the Sun, a candle flame and a bulb, give out their own light.",
+        "Most objects, like a book or a tree, do not give out light; we see them because light falling on them bounces back into our eyes.",
+        "Light travels in straight lines: a candle flame seen through a straight pipe disappears when the pipe is bent.",
+        "Transparent materials like clear glass and water let almost all light pass, translucent ones like butter paper let some through, and opaque ones like wood let none through."
+      ],
+      "words": [
+        {"term": "luminous object", "meaning": "An object that gives out its own light, like the Sun or a candle flame."},
+        {"term": "transparent", "meaning": "Lets almost all light pass through, like clear glass or water."},
+        {"term": "translucent", "meaning": "Lets only some light pass through, like butter paper or frosted glass."},
+        {"term": "opaque", "meaning": "Does not let light pass through, like wood or a steel plate."}
+      ],
+      "map": {
+        "label": "Light travels in straight lines",
+        "children": [
+          {"label": "How we see", "children": [
+            {"label": "Light enters our eyes"},
+            {"label": "Luminous: Sun, candle, bulb"},
+            {"label": "Others bounce light back to us"}
+          ]},
+          {"label": "Straight-line travel", "children": [
+            {"label": "Straight pipe: flame is seen"},
+            {"label": "Bent pipe: flame is hidden"}
+          ]},
+          {"label": "Kinds of materials", "children": [
+            {"label": "Transparent: clear glass, water"},
+            {"label": "Translucent: butter paper, frosted glass"},
+            {"label": "Opaque: wood, steel plate"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What do we call objects that give out their own light?", "a": "Luminous objects, such as the Sun, a candle flame and a bulb.", "options": ["Opaque objects", "Luminous objects", "Transparent objects", "Translucent objects"], "correct": 1},
+        {"q": "Why can't you see a candle flame through a bent pipe?", "a": "Because light travels in straight lines, so it cannot follow the bend in the pipe to reach your eye.", "options": ["Light travels in straight lines", "The pipe absorbs all the light", "Light bends around corners", "The flame is an opaque object"], "correct": 0},
+        {"q": "Frosted glass is used in bathroom windows. Is it transparent, translucent or opaque?", "a": "Translucent. It lets only some light pass through.", "options": ["Transparent", "Opaque", "Luminous", "Translucent"], "correct": 3}
+      ]
+    },
+    {
+      "points": [
+        "A shadow is the dark area formed behind an opaque object when it blocks light.",
+        "A shadow always falls on the side opposite to the light source.",
+        "In the morning the Sun is in the east, so shadows point west; at noon shadows are shortest; in the evening they are long and point east.",
+        "A shadow does not show the colour of the object: a red ball and a green ball both make dark shadows.",
+        "A solar eclipse happens when the Moon comes between the Sun and the Earth and its shadow falls on the Earth."
+      ],
+      "words": [
+        {"term": "shadow", "meaning": "A dark area formed behind an opaque object that blocks light."},
+        {"term": "light source", "meaning": "The thing that gives the light, such as the Sun or a lamp."},
+        {"term": "solar eclipse", "meaning": "When the Moon comes between the Sun and the Earth and its shadow falls on the Earth."}
+      ],
+      "map": {
+        "label": "Shadows",
+        "children": [
+          {"label": "How shadows form", "children": [
+            {"label": "Opaque object blocks light"},
+            {"label": "Light travels in straight lines"}
+          ]},
+          {"label": "Direction and length", "children": [
+            {"label": "Opposite side to the light"},
+            {"label": "Morning: points west"},
+            {"label": "Noon shortest, evening long"}
+          ]},
+          {"label": "No colour", "children": [
+            {"label": "Red or green ball: dark shadow"}
+          ]},
+          {"label": "Solar eclipse", "children": [
+            {"label": "Moon between Sun and Earth"},
+            {"label": "Moon's shadow falls on Earth"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is a shadow?", "a": "A shadow is the dark area formed behind an opaque object when it blocks light.", "options": ["The dark area behind an opaque object", "The image formed in a mirror", "A patch of light on the ground", "The colour of an opaque object"], "correct": 0},
+        {"q": "Why are shadows shortest at noon?", "a": "Because at noon the Sun is high overhead.", "options": ["The Sun is high overhead", "The Sun is low in the sky", "The Sun is in the west", "Light is weakest at noon"], "correct": 0},
+        {"q": "You stand outside in the morning sun. In which direction will your shadow fall?", "a": "Towards the west, because the Sun is in the east and the shadow falls on the opposite side.", "options": ["Towards the east", "Towards the north", "Towards the west", "Directly under your feet"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Reflection is the bouncing back of light in a definite direction from a smooth, shiny surface like a mirror.",
+        "The ray falling on the mirror is the incident ray, the ray bouncing back is the reflected ray, and the line at right angles to the mirror is the normal.",
+        "First law of reflection: the angle of incidence is equal to the angle of reflection.",
+        "Second law: the incident ray, the reflected ray and the normal all lie in the same plane.",
+        "A plane mirror image is upright, the same size as the object, as far behind the mirror as the object is in front, and laterally inverted.",
+        "AMBULANCE is written in reverse on ambulances so that drivers ahead can read it correctly in their mirrors."
+      ],
+      "words": [
+        {"term": "reflection", "meaning": "The bouncing back of light from a smooth, shiny surface."},
+        {"term": "incident ray", "meaning": "The ray of light that falls on the mirror."},
+        {"term": "reflected ray", "meaning": "The ray of light that bounces back from the mirror."},
+        {"term": "normal", "meaning": "The line at right angles to the mirror at the point where light falls."},
+        {"term": "lateral inversion", "meaning": "Left and right appear swapped in a mirror image."}
+      ],
+      "map": {
+        "label": "Reflection and mirrors",
+        "children": [
+          {"label": "Rays and the normal", "children": [
+            {"label": "Incident ray falls on mirror"},
+            {"label": "Reflected ray bounces back"},
+            {"label": "Normal: at right angles to mirror"}
+          ]},
+          {"label": "Laws of reflection", "children": [
+            {"label": "Angle of incidence = reflection"},
+            {"label": "All three lie in one plane"}
+          ]},
+          {"label": "Plane mirror image", "children": [
+            {"label": "Upright and same size"},
+            {"label": "As far behind as object in front"},
+            {"label": "Laterally inverted"}
+          ]},
+          {"label": "Everyday use", "children": [
+            {"label": "AMBULANCE written in reverse"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "What is the line at right angles to the mirror called?", "a": "It is called the normal.", "options": ["The incident ray", "The normal", "The reflected ray", "The mirror line"], "correct": 1},
+        {"q": "If light hits a mirror at an angle of incidence of 30 degrees, what is the angle of reflection, and why?", "a": "30 degrees, because the angle of incidence is always equal to the angle of reflection.", "options": ["60 degrees, as the two angles add up to 90", "15 degrees, as the angle gets halved", "30 degrees, as the two angles are equal", "90 degrees, as the normal is at right angles"], "correct": 2},
+        {"q": "Why is the word ambulance written in reverse on the front of an ambulance?", "a": "Because a mirror image is laterally inverted, so drivers ahead read it correctly in their mirrors.", "options": ["The word is written in another language", "A mirror image is laterally inverted", "Light bends when it hits a mirror", "Mirrors make images upside down"], "correct": 1}
+      ]
+    },
+    {
+      "points": [
+        "A concave mirror curves inwards like the inside of a spoon; it can make a large, upright image of a nearby object.",
+        "Concave mirrors are used as shaving and make-up mirrors, by dentists, and in torches and vehicle headlights to throw a strong beam.",
+        "A convex mirror bulges outwards like the back of a spoon; it always makes a smaller, upright image but shows a wide area, so it is used as a rear-view mirror.",
+        "A lens is a piece of transparent glass with curved surfaces.",
+        "A convex lens is thicker in the middle and makes things look bigger; it is used in magnifying glasses, cameras and spectacles for long sight.",
+        "A concave lens is thinner in the middle and is used in spectacles for short sight."
+      ],
+      "words": [
+        {"term": "concave mirror", "meaning": "A mirror that curves inwards, like the inside of a spoon."},
+        {"term": "convex mirror", "meaning": "A mirror that bulges outwards, like the back of a spoon."},
+        {"term": "lens", "meaning": "A piece of transparent glass with curved surfaces."},
+        {"term": "convex lens", "meaning": "A lens thicker in the middle that can make things look bigger."},
+        {"term": "concave lens", "meaning": "A lens thinner in the middle, used in spectacles for short sight."}
+      ],
+      "map": {
+        "label": "Curved mirrors and lenses",
+        "children": [
+          {"label": "Concave mirror", "children": [
+            {"label": "Curves in, like inside of spoon"},
+            {"label": "Large upright image of near object"},
+            {"label": "Shaving mirror, dentist, headlights"}
+          ]},
+          {"label": "Convex mirror", "children": [
+            {"label": "Bulges out, like back of spoon"},
+            {"label": "Smaller upright image, wide view"},
+            {"label": "Rear-view mirror on vehicles"}
+          ]},
+          {"label": "Convex lens", "children": [
+            {"label": "Thicker in the middle"},
+            {"label": "Magnifying glass, camera"},
+            {"label": "Spectacles for long sight"}
+          ]},
+          {"label": "Concave lens", "children": [
+            {"label": "Thinner in the middle"},
+            {"label": "Spectacles for short sight"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Which kind of lens is thicker in the middle?", "a": "A convex lens is thicker in the middle.", "options": ["Concave lens", "Concave mirror", "Convex mirror", "Convex lens"], "correct": 3},
+        {"q": "Why is a convex mirror used as the rear-view mirror on scooters and cars?", "a": "Because it always gives a smaller, upright image and shows a wide area behind the vehicle.", "options": ["It gives a larger image of the road", "It gives a smaller, upright image of a wide area", "It gives an inverted image of the road", "It bends light like a prism"], "correct": 1},
+        {"q": "Your grandfather uses a glass to read tiny print. Which lens is it?", "a": "A convex lens, because it makes things look bigger, like a magnifying glass.", "options": ["Concave lens", "Convex mirror", "Convex lens", "Concave mirror"], "correct": 2}
+      ]
+    },
+    {
+      "points": [
+        "Refraction is the bending of light when it passes from one transparent material into another, like from air into water, because it changes speed.",
+        "Because of refraction, a pencil dipped at an angle in water looks bent, and a pond looks shallower than it really is.",
+        "Sunlight looks white but is a mixture of seven colours: violet, indigo, blue, green, yellow, orange and red.",
+        "A glass prism splits white light into a band of colours called a spectrum; this splitting is called dispersion.",
+        "A rainbow is a natural spectrum: tiny water drops act like prisms, and you see it when the Sun is behind you and the rain is in front."
+      ],
+      "words": [
+        {"term": "refraction", "meaning": "The bending of light as it passes from one transparent material into another."},
+        {"term": "prism", "meaning": "A piece of glass that can split white light into its colours."},
+        {"term": "spectrum", "meaning": "The band of seven colours formed when white light is split."},
+        {"term": "dispersion", "meaning": "The splitting of white light into its colours."}
+      ],
+      "map": {
+        "label": "Refraction and colours of light",
+        "children": [
+          {"label": "Refraction", "children": [
+            {"label": "Light bends between materials"},
+            {"label": "Caused by change in speed"}
+          ]},
+          {"label": "Effects of refraction", "children": [
+            {"label": "Pencil in water looks bent"},
+            {"label": "Pond looks shallower"}
+          ]},
+          {"label": "White light and prism", "children": [
+            {"label": "Mixture of seven colours"},
+            {"label": "Splitting is called dispersion"},
+            {"label": "Band of colours is a spectrum"}
+          ]},
+          {"label": "Rainbow", "children": [
+            {"label": "Water drops act like prisms"},
+            {"label": "Sun behind you, rain in front"}
+          ]}
+        ]
+      },
+      "quiz": [
+        {"q": "Name the seven colours of the spectrum.", "a": "Violet, indigo, blue, green, yellow, orange and red.", "options": ["Violet, indigo, blue, green, yellow, orange, red", "Violet, pink, blue, green, yellow, orange, red", "Violet, indigo, blue, green, white, orange, red", "Black, indigo, blue, green, yellow, orange, red"], "correct": 0},
+        {"q": "Why does a pencil dipped in a glass of water look bent?", "a": "Because of refraction: light bends as it passes from water into air, so the pencil looks bent at the water surface.", "options": ["Reflection of light from the water", "Dispersion of light in the water", "Light is absorbed by the water", "Refraction as light passes from water into air"], "correct": 3},
+        {"q": "After rain in the evening, the Sun is in the west. Which way should you look to see a rainbow?", "a": "Towards the east, because you see a rainbow when the Sun is behind you and the rain is in front of you.", "options": ["Towards the west", "Towards the east", "Straight up overhead", "Towards the north"], "correct": 1}
+      ]
+    }
+  ]
+}

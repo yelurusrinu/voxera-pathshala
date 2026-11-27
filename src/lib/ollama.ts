@@ -1,6 +1,6 @@
-import { LOCAL_LLM, OLLAMA_URL } from "@/lib/realtime/config";
+import { LOCAL_LLM, LOCAL_LLM_CTX, OLLAMA_URL } from "@/lib/realtime/config";
 
-export async function complete(prompt: string, numCtx = 16384): Promise<string> {
+export async function complete(prompt: string): Promise<string> {
   const res = await fetch(`${OLLAMA_URL}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -10,7 +10,7 @@ export async function complete(prompt: string, numCtx = 16384): Promise<string> 
       stream: false,
       think: false,
       keep_alive: "30m",
-      options: { num_ctx: numCtx },
+      options: { num_ctx: LOCAL_LLM_CTX },
     }),
   });
   const data = (await res.json().catch(() => null)) as { response?: string; error?: string } | null;
