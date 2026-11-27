@@ -1,0 +1,162 @@
+export interface ToolDefinition {
+  type: "function";
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export const SERVER_TOOLS = ["search_book", "read_passage"] as const;
+export const LOCAL_TOOLS = [
+  "set_reading_position",
+  "mark_topic",
+  "recall_topic",
+  "set_explanation_style",
+  "offer_choices",
+  "reset_reading",
+  "save_bookmark",
+] as const;
+
+export const SILENT_TOOLS: readonly string[] = ["offer_choices", "mark_topic", "set_explanation_style"];
+
+export type ServerToolName = (typeof SERVER_TOOLS)[number];
+export type LocalToolName = (typeof LOCAL_TOOLS)[number];
+
+export function isServerTool(name: string): name is ServerToolName {
+  return (SERVER_TOOLS as readonly string[]).includes(name);
+}
+
+export function isLocalTool(name: string): name is LocalToolName {
+  return (LOCAL_TOOLS as readonly string[]).includes(name);
+}
+
+export const TOOL_DEFINITIONS: ToolDefinition[] = [
+  {
+    type: "function",
+    name: "search_book",
+    description:
+      "Find passages in the book relevant to a question. Call this before answering anything about the book's content, characters, events or wording. Returns passages with chapter and passage numbers.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "English keywords from the book's own vocabulary: names, objects, distinctive phrases. Translate if the listener spoke another language.",
+        },
+        scope: {
+          type: "string",
+          enum: ["read_so_far", "whole_book"],
+          description:
+            "read_so_far limits results to what the listener has already read. Use it unless they ask about later parts.",
+        },
+        chapter: { type: "integer", description: "Optional 1-based chapter number to restrict to." },
+      },
+      required: ["query", "scope"],
+    },
+  },
+  {
+    type: "function",
+    name: "read_passage",
+    description:
+      "Get the book's text to read or retell. The app keeps the listener's place: from=next always continues from it and never restarts the book.",
+    parameters: {
+      type: "object",
+      properties: {
+        from: {
+          type: "string",
+          enum: ["next", "repeat", "chapter_start", "passage"],
+          description:
+            "next: use this to start, continue, go on or resume; it picks up exactly at the listener's place, including mid-passage after an interruption. repeat: read the last passage again from its beginning, only when asked to hear it again. chapter_start: only when the listener names a chapter. passage: only when the listener names a passage number.",
+        },
+        passage: { type: "integer", description: "1-based passage number, required for from=passage." },
+        chapter: { type: "integer", description: "1-based chapter number, required for chapter_start." },
+      },
+      required: ["from"],
+    },
+  },
+  {
+    type: "function",
+    name: "set_reading_position",
+    description: "Record that the listener has already read through the end of a chapter on their own.",
+    parameters: {
+      type: "object",
+      properties: {
+        finished_chapter: { type: "integer", description: "1-based number of the last chapter finished." },
+      },
+      required: ["finished_chapter"],
+    },
+  },
+  {
+    type: "function",
+    name: "mark_topic",
+    description:
+      "Record the thread of discussion when the conversation moves to a new subject, so it can be returned to later.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Short name of the topic being discussed." },
+        note: { type: "string", description: "One or two sentences on where the discussion stood." },
+      },
+      required: ["title", "note"],
+    },
+  },
+  {
+    type: "function",
+    name: "recall_topic",
+    description:
+      "Retrieve an earlier thread of discussion when the listener asks to go back to it. Pass 'previous' for the one before the current topic.",
+    parameters: {
+      type: "object",
+      properties: { query: { type: "string" } },
+      required: ["query"],
+    },
+  },
+  {
+    type: "function",
+    name: "offer_choices",
+    description:
+      "Show two to four short replies the listener can tap instead of speaking. Call it every time you ask the listener a question, in the same turn as the question.",
+    parameters: {
+      type: "object",
+      properties: {
+        options: {
+          type: "array",
+          items: { type: "string" },
+          description: "Very short replies, at most five words each, in the language you are speaking.",
+        },
+      },
+      required: ["options"],
+    },
+  },
+  {
+    type: "function",
+    name: "reset_reading",
+    description:
+      "Erase the saved place, progress and conversation for this book so it starts again from the very beginning. Call it when the listener asks to reset the memory, start the book over, or forget where they were. Afterwards read_passage with from=next starts at passage 1.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    type: "function",
+    name: "set_explanation_style",
+    description:
+      "Record a lasting preference when the listener explicitly asks for simpler or more advanced explanations, or asks you to use a particular language from now on.",
+    parameters: {
+      type: "object",
+      properties: {
+        level: { type: "string", enum: ["simple", "intermediate", "expert"] },
+        language: { type: "string", description: "Language name in English, for example Telugu." },
+      },
+    },
+  },
+  {
+    type: "function",
+    name: "save_bookmark",
+    description:
+      "Save the line being read or discussed as a bookmark, when the listener asks to remember, save, mark or bookmark it. The app knows which line is current.",
+    parameters: {
+      type: "object",
+      properties: {
+        note: { type: "string", description: "Optional short note in the listener's words about why they saved it." },
+      },
+    },
+  },
+];

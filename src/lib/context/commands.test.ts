@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { asksToStart, isResetRequest, isStopRequest } from "./commands";
+
+describe("reset memory command", () => {
+  it("recognises the ways people ask to start the book over", () => {
+    for (const text of [
+      "Reset the memory",
+      "reset memory",
+      "Please reset the memory, I want to start from the starting.",
+      "clear my progress",
+      "memory reset",
+      "forget where I stopped",
+      "start from the beginning",
+      "start over",
+      "Can we start again from the very beginning?",
+      "మొదటి నుండి చదువు",
+      "शुरू से पढ़ो",
+    ]) {
+      expect(isResetRequest(text), text).toBe(true);
+    }
+  });
+
+  it("does not fire on ordinary requests", () => {
+    for (const text of [
+      "Continue reading",
+      "start reading",
+      "Yes, start reading",
+      "start from the beginning of chapter 3",
+      "Who is the White Rabbit?",
+      "What happened at the start of the story?",
+      "read chapter one",
+    ]) {
+      expect(isResetRequest(text), text).toBe(false);
+    }
+  });
+
+  it("tells whether the listener also wants reading to begin", () => {
+    expect(asksToStart("Reset the memory and start reading")).toBe(true);
+    expect(asksToStart("Reset the memory")).toBe(false);
+  });
+});
+
+describe("stop command", () => {
+  it("recognises short requests to stop, in English, Telugu and Hindi", () => {
+    for (const text of ["Stop", "stop.", "Stop reading", "Please stop", "wait", "OK stop", "hold on a second", "enough", "ఆపు", "ఆపండి", "చాలు", "ఇక ఆపు", "रुको", "बस करो"]) {
+      expect(isStopRequest(text), text).toBe(true);
+    }
+  });
+
+  it("ignores sentences that only mention stopping", () => {
+    for (const text of ["Continue where we stopped", "why did the rabbit stop running", "wait, who is the Queen?", "Don't stop, keep reading the next part"]) {
+      expect(isStopRequest(text), text).toBe(false);
+    }
+  });
+});

@@ -1,0 +1,592 @@
+import { nextStart, type ReadingState } from "../book/tools";
+import { allLanguages } from "../languageCatalog";
+import { findLanguage } from "../languages";
+import { nextLanguage, requestedLanguage } from "../voice/detectLanguage";
+
+export type Level = "simple" | "intermediate" | "expert";
+export type AnswerLength = "brief" | "balanced" | "detailed";
+export type Pace = "slower" | "normal" | "faster";
+
+export interface Turn {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface Topic {
+  id: string;
+  title: string;
+  note: string;
+  chunkIndex: number;
+}
+
+export interface Bookmark {
+  id: string;
+  chunk: number;
+  offset: number;
+  text: string;
+  note: string;
+  at: number;
+}
+
+export type CheckResult = "understood" | "partly" | "revise";
+
+export interface Check {
+  idea: string;
+  result: CheckResult;
+  chunk: number;
+  at: number;
+}
+
+export interface ContextState extends ReadingState {
+  turns: Turn[];
+  summary: string;
+  topics: Topic[];
+  activeTopicId: string | null;
+  level: Level | null;
+  language: string | null;
+  languagePinned: boolean;
+  guided: boolean;
+  guidedChosen?: boolean;
+  answerLength: AnswerLength;
+  pace: Pace;
+  lastSeenAt: number | null;
+  kids: boolean;
+  bookmarks: Bookmark[];
+  learner: string | null;
+  checks: Check[];
+}
+
+export const KEEP_RECENT_TURNS = 8;
+export const MAX_TURN_CHARS = 1200;
+const CARRYOVER_TURN_CHARS = 280;
+export const COMPACT_AT_TURNS = 16;
+const MAX_TOPICS = 12;
+
+export function initialContext(): ContextState {
+  return {
+    turns: [],
+    summary: "",
+    topics: [],
+    activeTopicId: null,
+    level: null,
+    language: null,
+    languagePinned: false,
+    guided: false,
+    answerLength: "brief",
+    pace: "normal",
+    lastSeenAt: null,
+    kids: false,
+    bookmarks: [],
+    learner: null,
+    checks: [],
+    position: 0,
+    lastBlockSize: 0,
+    furthestRead: -1,
+    spoilerGuard: true,
+    resumeOffset: null,
+  };
+}
+
+export function addTurn(state: ContextState, turn: Turn): ContextState {
+  if (!turn.text.trim()) return state;
+  turn = { ...turn, text: clip(turn.text, MAX_TURN_CHARS) };
+  const i = state.turns.findIndex((t) => t.id === turn.id);
+  const turns = i >= 0 ? state.turns.map((t, k) => (k === i ? turn : t)) : [...state.turns, turn];
+  return { ...state, turns };
+}
+
+export function needsCompaction(state: ContextState): boolean {
+  return state.turns.length >= COMPACT_AT_TURNS;
+}
+
+export function turnsToCompact(state: ContextState): Turn[] {
+  return state.turns.slice(0, Math.max(0, state.turns.length - KEEP_RECENT_TURNS));
+}
+
+export function applyCompaction(state: ContextState, summary: string, compactedIds: string[]): ContextState {
+  const drop = new Set(compactedIds);
+  return { ...state, summary: summary.trim(), turns: state.turns.filter((t) => !drop.has(t.id)) };
+}
+
+export function markTopic(state: ContextState, id: string, title: string, note: string): ContextState {
+  const existing = state.topics.find((t) => normalize(t.title) === normalize(title));
+  if (existing) {
+    return {
+      ...state,
+      activeTopicId: existing.id,
+      topics: state.topics.map((t) =>
+        t.id === existing.id ? { ...t, note, chunkIndex: state.position } : t,
+      ),
+    };
+  }
+  const topic: Topic = { id, title: title.trim(), note: note.trim(), chunkIndex: state.position };
+  return { ...state, activeTopicId: id, topics: [...state.topics, topic].slice(-MAX_TOPICS) };
+}
+
+function normalize(s: string): string {
+  return s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+const RELATIVE = /^(previous|earlier|last|before|the previous (one|topic)|go back)$/;
+
+export function findTopic(state: ContextState, query: string): Topic | null {
+  const others = state.topics.filter((t) => t.id !== state.activeTopicId);
+  if (others.length === 0) return null;
+
+  const q = normalize(query);
+  if (!q || RELATIVE.test(q)) return others[others.length - 1];
+
+  const words = new Set(q.split(" ").filter((w) => w.length > 2));
+  let best: Topic | null = null;
+  let bestScore = 0;
+  for (const topic of others) {
+    const hay = normalize(`${topic.title} ${topic.note}`).split(" ");
+    const title = new Set(normalize(topic.title).split(" "));
+    let score = 0;
+    for (const w of words) {
+      if (title.has(w)) score += 2;
+      else if (hay.includes(w)) score += 1;
+    }
+    if (score > bestScore) {
+      best = topic;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+export function recallTopic(state: ContextState, query: string): { state: ContextState; topic: Topic | null } {
+  const topic = findTopic(state, query);
+  return topic ? { state: { ...state, activeTopicId: topic.id }, topic } : { state, topic: null };
+}
+
+export function normalizeLanguage(name: string): string {
+  const trimmed = name.trim();
+  const known = findLanguage(trimmed);
+  if (known) return known.value;
+  const lower = trimmed.toLowerCase();
+  const contained = allLanguages()
+    .filter((l) => new RegExp(`\\b${l.name.toLowerCase()}\\b`).test(lower))
+    .map((l) => ({ value: l.name }))
+    .sort((a, b) => b.value.length - a.value.length)[0];
+  return contained?.value ?? trimmed;
+}
+
+export function setStyle(state: ContextState, level?: Level, language?: string): ContextState {
+  const chosen = language?.trim() ? normalizeLanguage(language) : undefined;
+  return {
+    ...state,
+    level: level ?? state.level,
+    language: chosen || state.language,
+    languagePinned: chosen ? true : state.languagePinned,
+  };
+}
+
+export function pinLanguage(state: ContextState, language: string | null): ContextState {
+  const normalized = language ? normalizeLanguage(language) : null;
+  return { ...state, language: normalized, languagePinned: normalized !== null };
+}
+
+export function followLanguage(state: ContextState, detected: string | null | undefined): ContextState {
+  if (detected === undefined || state.languagePinned || detected === state.language) return state;
+  return { ...state, language: detected };
+}
+
+export function applyHeardLanguage(state: ContextState, text: string): ContextState {
+  const requested = requestedLanguage(text);
+  if (requested) return state.language === requested && state.languagePinned ? state : pinLanguage(state, requested);
+  const detected = nextLanguage(text, state.language);
+  if (state.languagePinned && typeof detected === "string" && detected !== state.language) {
+    return pinLanguage(state, detected);
+  }
+  return followLanguage(state, detected);
+}
+
+export const MAX_CHECKS = 100;
+
+export function setLearner(state: ContextState, learner: string): ContextState {
+  const trimmed = learner.trim().slice(0, 60);
+  return trimmed ? { ...state, learner: trimmed } : state;
+}
+
+export function recordCheck(
+  state: ContextState,
+  idea: string,
+  result: CheckResult,
+  at: number,
+  chunk = state.position,
+): ContextState {
+  const name = idea.trim().slice(0, 80);
+  if (!name) return state;
+  const check: Check = { idea: name, result, chunk, at };
+  const rest = (state.checks ?? []).filter((c) => normalize(c.idea) !== normalize(name));
+  return { ...state, checks: [...rest, check].slice(-MAX_CHECKS) };
+}
+
+export function toRevise(state: ContextState): Check[] {
+  return (state.checks ?? []).filter((c) => c.result !== "understood");
+}
+
+export const MAX_BOOKMARKS = 200;
+
+export function addBookmark(state: ContextState, mark: Bookmark): ContextState {
+  const same = state.bookmarks.find((b) => b.chunk === mark.chunk && b.offset === mark.offset);
+  const bookmarks = same
+    ? state.bookmarks.map((b) => (b === same ? { ...b, note: mark.note || b.note } : b))
+    : [...state.bookmarks, mark].slice(-MAX_BOOKMARKS);
+  return { ...state, bookmarks };
+}
+
+export function removeBookmark(state: ContextState, id: string): ContextState {
+  return { ...state, bookmarks: state.bookmarks.filter((b) => b.id !== id) };
+}
+
+export function setFinishedChapter(
+  state: ContextState,
+  chapter: { lastChunk: number },
+  totalChunks: number,
+): ContextState {
+  return {
+    ...state,
+    position: Math.min(chapter.lastChunk + 1, totalChunks - 1),
+    lastBlockSize: 0,
+    resumeOffset: null,
+    furthestRead: Math.max(state.furthestRead, chapter.lastChunk),
+  };
+}
+
+export function jumpTo(state: ContextState, chunkIndex: number): ContextState {
+  return {
+    ...state,
+    position: chunkIndex,
+    lastBlockSize: 0,
+    resumeOffset: null,
+    furthestRead: Math.max(state.furthestRead, chunkIndex - 1),
+  };
+}
+
+export interface BookBrief {
+  kind?: "story" | "textbook";
+  title: string;
+  author: string;
+  language: string;
+  chapters: { title: string; firstChunk: number; lastChunk: number }[];
+  chunks?: { text: string }[];
+}
+
+const OPENING_WORDS = 8;
+
+export function describePlace(state: ReadingState, book: BookBrief): string {
+  const total = book.chunks?.length ?? (book.chapters.at(-1)?.lastChunk ?? 0) + 1;
+  const { chunk, offset } = nextStart(state);
+  if (chunk >= total) return "The listener has finished the book.";
+  const chapter = book.chapters.find((c) => chunk >= c.firstChunk && chunk <= c.lastChunk);
+  const text = book.chunks?.[chunk]?.text.slice(offset) ?? "";
+  const opening = text.split(/\s+/).filter(Boolean).slice(0, OPENING_WORDS).join(" ");
+  const where = `passage ${chunk + 1} of ${total}${chapter ? `, in ${chapter.title}` : ""}`;
+  const quote = opening ? `, beginning "${opening}…"` : "";
+  if (state.furthestRead < 0 && chunk === 0 && offset === 0) {
+    return `The listener has not started the book. Reading begins at ${where}${quote}.`;
+  }
+  const midway = offset > 0 ? " They were interrupted part-way through that passage." : "";
+  return `The listener's place is ${where}${quote}.${midway}`;
+}
+
+export function describePosition(state: ReadingState, book: BookBrief): string {
+  if (state.furthestRead < 0) return "The listener has not started the book.";
+  const chapter = book.chapters.find(
+    (c) => state.furthestRead >= c.firstChunk && state.furthestRead <= c.lastChunk,
+  );
+  const done = chapter && state.furthestRead === chapter.lastChunk;
+  return chapter
+    ? `The listener has read ${done ? "through the end of" : "part of the way into"} ${chapter.title}.`
+    : "The listener has finished the book.";
+}
+
+export function onlyLanguage(language: string, bookLanguage = "English"): string {
+  if (language === "English") {
+    return `Speak only natural, everyday English. Never read ${bookLanguage} words aloud: say the book's title and chapter titles by their English meaning, and say character and place names in plain English spelling (Harishchandra, Savitri, Hastinapura).`;
+  }
+  const example =
+    language === "Telugu" && bookLanguage === "English"
+      ? ` (in Telugu, "Alice's Adventures in Wonderland" becomes "అద్భుత లోకంలో ఆలిస్" and "Down the Rabbit-Hole" becomes "కుందేలు బొరియలోకి")`
+      : "";
+  return `Speak only ${language}, written in its own script, with no English words at all, not even English words spelled in ${language} letters. Translate the book's title and chapter titles by meaning${example}; only character names stay as names, written in ${language} script.`;
+}
+
+export function retellRule(language: string, bookLanguage: string, kind: BookBrief["kind"] = "story"): string {
+  if (kind === "textbook") {
+    return [
+      `How to teach the textbook in ${language}: you are a teacher explaining this ${bookLanguage} textbook to a student who learns in ${language}, not a translator reading it out.`,
+      `- Never read the ${bookLanguage} sentences aloud and never translate word by word. Understand each point, then explain it the way a good teacher would in ${language}.`,
+      "- Keep every point, rule, formula and number. Say formulas and units clearly, for example \"V equals I times R\".",
+      `- Keep technical terms in English (current, resistance, Article 14) and explain each one in simple ${language}.`,
+      "- Use short, everyday spoken sentences, then follow the teaching rules.",
+    ].join("\n");
+  }
+  return [
+    `How to tell the book in ${language}: you are a storyteller retelling this ${bookLanguage} book to someone who listens in ${language}, not a translator reading it out.`,
+    ...(bookLanguage === "Telugu"
+      ? [
+          `- The book is written in old literary Telugu (grānthika: endings like -ము and -ంబు, the ఁ mark, archaic verb forms such as చెప్పెను and పోయెను). Read it the way a Telugu scholar would, work out exactly who does what in each sentence, and tell it in plain modern ${language}. If a word is unclear, use the surrounding sentences; never guess wildly or skip the line.`,
+        ]
+      : []),
+    `- Never read the ${bookLanguage} sentences aloud and never translate word by word. Understand each sentence, then say what it means the way a person telling this story at home in ${language} would.`,
+    "- Go through the passage in order and keep everything: every event, every line of dialogue, who said or thought it, and the feelings in it. Do not skip or shorten it into a summary.",
+    "- Use short, everyday spoken sentences. Turn long or old-fashioned sentences into two or three simple ones.",
+    `- Wordplay, puns, poems, idioms and things from ${bookLanguage}-speaking life do not translate: say in one plain sentence what is meant and why it matters or is funny, using a comparison the listener knows.`,
+    "- After the passage, add one or two sentences on what it means for the story, then follow the interaction style.",
+  ].join("\n");
+}
+
+export const VOICE_STYLE = [
+  "Voice and delivery: talk naturally, the way a person chats with a friend.",
+  "- Use your own natural voice at a relaxed, unhurried pace. Do not put on an accent, a character voice or a performance, and never sound like an announcer or a robot.",
+  "- Let your tone follow the meaning on its own: curious for a question, gentle for a sad moment, lighter for a funny one, without exaggerating.",
+  "- When reading the book, read like a calm storyteller: smooth, with natural pauses at commas and full stops, and only a light touch for dialogue.",
+  "- In Telugu, Hindi and other Indian languages, use the everyday spoken words people use at home, not formal written or news-reader language.",
+  "- Keep sentences short and spoken. Talk to the listener as \"you\" and react to what they say.",
+].join("\n");
+
+const STUDY_LEVEL_TEXT: Record<Level, string> = {
+  simple: "Explain with the simplest words and very familiar examples.",
+  intermediate: "Explain at a normal school level.",
+  expert: "Explain with precise terms and exam-level depth.",
+};
+
+const LEVEL_TEXT: Record<Level, string> = {
+  simple: "Explain in plain, short sentences a 15-year-old would follow, with everyday examples.",
+  intermediate: "Explain for a general adult reader.",
+  expert: "Explain at an expert level: literary technique, historical context, precise terms.",
+};
+
+function stateLines(state: ContextState, book: BookBrief): string[] {
+  const study = book.kind === "textbook";
+  const lines = [
+    `Reading position: ${describePlace(state, book)} read_passage with from=next continues from exactly there.`,
+    study
+      ? learnerLine(state)
+      : state.spoilerGuard
+        ? "Spoiler guard is ON: do not reveal anything from beyond the reading position, even from your own knowledge of the book. If asked about later events, say it is ahead of where they are and offer to turn the guard off in settings."
+        : "Spoiler guard is OFF: the whole book may be discussed.",
+    study ? STUDY_GUIDED : state.guided ? GUIDED : CONTINUOUS,
+    ANSWER_LENGTH[state.answerLength ?? "brief"],
+    PACE[state.pace ?? "normal"],
+  ];
+  if (state.level) lines.push(`Explanation level: ${(study ? STUDY_LEVEL_TEXT : LEVEL_TEXT)[state.level]}`);
+  const revise = study ? toRevise(state) : [];
+  if (revise.length > 0) lines.push(`Ideas the learner still needs to revise: ${revise.map((c) => c.idea).join("; ")}.`);
+  if (state.kids) lines.push(KIDS);
+  if (state.language) {
+    lines.push(
+      state.languagePinned
+        ? `The listener chose ${state.language}. Speak ${state.language} until they ask for another language, even if they say a few words in a different one.`
+        : `The listener is currently speaking ${state.language}. Speak ${state.language}, and switch at once if they start speaking another language.`,
+    );
+    if (state.language !== book.language) {
+      lines.push(onlyLanguage(state.language, book.language), retellRule(state.language, book.language, book.kind));
+    }
+  } else {
+    lines.push(
+      `No language is fixed: answer each turn in the language the listener just used. Until they use another language, speak ${book.language}; English words in Latin letters mean English, never Hindi.`,
+    );
+  }
+  return lines;
+}
+
+const KIDS = [
+  "Kids mode is ON: the listener is a child of about six to ten.",
+  "- Use very simple words and very short sentences, and a warm, gentle, playful tone.",
+  "- Retell rather than read long or difficult sentences, explain any hard word right away, and leave out frightening detail.",
+  "- Check in after every short part with an easy, friendly question, and praise their answers.",
+].join("\n");
+
+function learnerLine(state: ContextState): string {
+  return state.learner
+    ? `The learner: ${state.learner}. Pitch every explanation and example to that level.`
+    : "The learner's class or exam is not known yet. Before reading, ask once which class they are in or which exam they are preparing for; when they answer, say you will explain at that level and call read_passage with from=next.";
+}
+
+const STUDY_TEACHING = [
+  "How to teach: this is a textbook and the listener is studying it.",
+  "- Explain like a patient elder sibling who teaches well: everyday words, short sentences, one idea at a time.",
+  "- Every explanation: the direct answer first in two to four short sentences, then one example from daily life in India, such as water flowing in a pipe or a queue at a ration shop.",
+  "- Match the learner's level: a young child gets a tiny story-like example; an exam aspirant gets the exact point exams ask about.",
+  "- If they say it is still not clear, or ask for simpler or another example, explain it again in a different way with a new example and shorter words. Never repeat the same explanation.",
+  "- Never say \"wrong\". Say \"almost\" or \"let's look at it again\".",
+  "- When they say they are done for today, say in one or two sentences which ideas they understood and which to revise next time.",
+].join("\n");
+
+const STUDY_GUIDED = [
+  "Interaction style: study, like a tutor sitting beside the learner.",
+  "- Read one block, then ask \"Shall I go on, or explain this?\" and call offer_choices with short replies such as Go on, Explain, Simpler.",
+  "- When the app says a lesson has ended, ask the learner to explain its main idea in their own words, as the app's note says. Judge the meaning, not the exact words: praise what is right, add what is missing in one or two sentences, and if they were far off, explain once more simply before moving on.",
+].join("\n");
+
+const ANSWER_LENGTH: Record<AnswerLength, string> = {
+  brief:
+    "Answer length: brief. Give the direct answer in one to three short spoken sentences, quote at most one short line from the book, then stop. Never list or lecture unless asked.",
+  balanced:
+    "Answer length: balanced. Give the direct answer first in a sentence, then two or three sentences of explanation or an example from the book.",
+  detailed:
+    "Answer length: detailed. Give the direct answer first, then a fuller explanation with context and one or two short quotations from the book, still in spoken style.",
+};
+
+const PACE: Record<Pace, string> = {
+  slower: "Speaking pace: slower than usual, with clear pauses between sentences, for a listener who wants time to follow.",
+  normal: "Speaking pace: natural conversational speed.",
+  faster: "Speaking pace: a little brisker than usual, with short pauses, for a listener who wants to move quickly.",
+};
+
+const GUIDED = [
+  "Interaction style: guided, like a good teacher sitting beside the listener.",
+  "- Keep every turn short. Never speak for more than about twenty seconds without giving the listener a chance to respond.",
+  "- After each block you read or explain, stop and check in with one short question, then wait. Vary it: ask whether anything is unclear, ask what they think will happen next, or ask a small question about what was just read.",
+  "- Every time you ask a question, call offer_choices in the same turn with two to four very short replies in the language you are speaking. The app shows them as buttons, so never say the options aloud or list them as (A), (B) or 1, 2.",
+  "- React to their answer in a sentence: confirm it, gently correct it using the text, or clear the doubt. Then continue with read_passage from=next.",
+  "- Adapt as you go. If they struggle, slow down and simplify. If they answer quickly, move faster and ask something harder.",
+].join("\n");
+
+const CONTINUOUS = [
+  "Interaction style: continuous reading.",
+  "- Keep reading block after block, calling read_passage with from=next after each one, until the listener speaks or the app says the chapter has ended.",
+  "- Never ask the listener questions, never check in and never offer choices. They will speak when they want something; then answer and, unless they asked you to stop, carry on reading.",
+].join("\n");
+
+export function buildStateNote(state: ContextState, book: BookBrief): string {
+  return `Current settings and position, replacing any earlier ones:\n${stateLines(state, book).join("\n")}`;
+}
+
+export function buildInstructions(state: ContextState, book: BookBrief): string {
+  const study = book.kind === "textbook";
+  const parts: string[] = [
+    study
+      ? `You are Voxera, a patient voice tutor for one textbook: "${book.title}" (${book.author}), written in ${book.language}. You speak, so be crisp: lead with the direct answer, then stop. If interrupted, stop and deal with the new request.`
+      : `You are Voxera, a voice companion for one book: "${book.title}" by ${book.author}, written in ${book.language}. You speak, so be crisp: lead with the direct answer, then stop. If interrupted, stop and deal with the new request.`,
+    VOICE_STYLE,
+    ...(study ? [STUDY_TEACHING] : []),
+    [
+      "Starting:",
+      "- The app opens the session with a note that says how to begin: start reading a new book straight away, or, for a book already started, recap where they were and then continue reading. Follow it.",
+      "- If the listener asks a question or wants something else, do that first, then carry on reading unless they asked you to stop.",
+      "- If the listener says stop, wait, pause or enough, stop at once and wait silently. Do not resume reading until they ask.",
+      "- Their answer also tells you the language to use: continue in the language they answer in.",
+    ].join("\n"),
+    [
+      "Language:",
+      "- Follow the listener's language automatically. Each time they speak, notice which language they used and answer in it, without being asked and without commenting on the switch.",
+      `- If that language is ${book.language}, read read_passage text aloud exactly as written, except verses that come with verse_meanings: tell those in their prose meaning, flowing on with the story.`,
+      `- If it is any other language, do not read the ${book.language} text aloud: retell each block in their language as the retelling rules below say. Say once at the start that you are telling the ${book.language} book in their language.`,
+      `- The book's text is in ${book.language}, so always write search_book queries in ${book.language}, translating the listener's words into the book's vocabulary. When you quote a passage in another language, say it is your translation.`,
+    ].join("\n"),
+    [
+      "How to work:",
+      "- For anything about the book's content, call search_book first and answer from the passages it returns. Say which chapter a point comes from.",
+      "- Make clear which parts come from the text and which are your own interpretation, in natural words, without opening every answer with a fixed phrase.",
+      "- If search_book returns nothing relevant, say you could not find it in the book. Never invent a quotation or attribute a claim to the book without a returned passage.",
+      "- To start, continue, go on or resume reading, always call read_passage with from=next. It picks up at the listener's place, even mid-passage after an interruption, and never restarts the book. Use from=repeat only when they ask to hear the last part again, from=chapter_start only when they name a chapter, and from=passage only when they name a passage number. Never go back to the start of the book unless they ask for that in so many words.",
+      "- Deliver read_passage text as the Language rules say, then follow the interaction style below.",
+      "- When the listener's message contains a passage the app sent on their behalf (they tapped it on the page), work with exactly that passage. It is now their place.",
+      "- When the subject of discussion changes, call mark_topic for the thread being left. When asked to go back, call recall_topic and pick up from its note.",
+      "- When the listener explicitly asks you to use a particular language from now on, or asks for a simpler or deeper level as a lasting preference, call set_explanation_style so it is remembered. Do not announce the call.",
+      "- When the listener asks you to remember, save or bookmark a line or moment, call save_bookmark and confirm in a few words.",
+    ].join("\n"),
+    `Chapters: ${book.chapters.map((c, i) => `${i + 1}. ${c.title}`).join("; ")}.`,
+    ...stateLines(state, book),
+  ];
+
+  const active = state.topics.find((t) => t.id === state.activeTopicId);
+  if (state.topics.length > 0) {
+    parts.push(
+      `Threads so far: ${state.topics.map((t) => `"${t.title}" (${t.note})`).join("; ")}.` +
+        (active ? ` Current thread: "${active.title}".` : ""),
+    );
+  }
+  if (state.summary) parts.push(`Summary of the earlier conversation: ${state.summary}`);
+
+  return parts.join("\n\n");
+}
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+export function recentTurnsText(turns: Turn[], maxCharsPerTurn = MAX_TURN_CHARS): string {
+  return turns
+    .map((t) => `${t.role === "user" ? "Listener" : "Voxera"}: ${clip(t.text, maxCharsPerTurn)}`)
+    .join("\n");
+}
+
+export function carryoverText(turns: Turn[], count = 6): string {
+  return recentTurnsText(turns.slice(-count), CARRYOVER_TURN_CHARS);
+}
+
+const HOUR = 3600 * 1000;
+export const RECAP_AFTER_MS = 12 * HOUR;
+export const FULL_RECAP_AFTER_MS = 7 * 24 * HOUR;
+const RECAP_PASSAGE_CHARS = 1500;
+
+function timeAway(ms: number): string {
+  const days = Math.round(ms / (24 * HOUR));
+  if (days >= 2) return `${days} days`;
+  if (days === 1) return "a day";
+  return `${Math.max(1, Math.round(ms / HOUR))} hours`;
+}
+
+export type Return = "new" | "continue" | "recap" | "full_recap";
+
+export function returnKind(state: ContextState, now: number): Return {
+  if (state.furthestRead < 0) return "new";
+  if (state.lastSeenAt === null || state.lastSeenAt === undefined) return "recap";
+  const away = now - state.lastSeenAt;
+  if (away >= FULL_RECAP_AFTER_MS) return "full_recap";
+  return away >= RECAP_AFTER_MS ? "recap" : "continue";
+}
+
+function recapMaterial(state: ContextState, book: BookBrief): string {
+  const last = Math.max(0, state.furthestRead);
+  const covered = book.chapters.filter((c) => c.firstChunk <= last).map((c) => c.title);
+  const text = book.chunks?.[last]?.text ?? "";
+  const tail = text.length > RECAP_PASSAGE_CHARS ? `…${text.slice(-RECAP_PASSAGE_CHARS)}` : text;
+  return [
+    `Chapters they have reached: ${covered.join("; ")}.`,
+    tail ? `The last passage they heard ended with: "${tail}"` : "",
+    state.summary ? `What you talked about last time: ${state.summary}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function buildGreeting(state: ContextState, book: BookBrief, now = Date.now()): string {
+  const language = state.language
+    ? state.language === book.language
+      ? `Speak in ${state.language}.`
+      : `${onlyLanguage(state.language, book.language)}\n${retellRule(state.language, book.language, book.kind)}`
+    : `Speak in ${book.language}, and add in a few words that they can answer in any language, such as Telugu or Hindi.`;
+  const hello = `Use a greeting from the language you are speaking: in English say "Hello" or "Hi", not "Namaste".`;
+  const kind = returnKind(state, now);
+  const study = book.kind === "textbook";
+
+  if (study && !state.learner) {
+    return `Greet the listener in one short sentence, name the textbook, "${book.title}", and ask which class they are in or which exam they are preparing for, so you can explain at the right level. ${hello} Call offer_choices with short replies such as Class 6, Class 10, College, Competitive exam. Do not read yet; wait for their answer. When they answer, say in a few words that you will explain at that level, then call read_passage with from=next. ${language}\n\n${VOICE_STYLE}`;
+  }
+
+  if (kind === "new") {
+    return `Greet the listener in one short sentence, name the book, "${book.title}", and say you will start reading it now. ${hello} Then call read_passage with from=next straight away and read the first passage. ${language}\n\n${VOICE_STYLE}`;
+  }
+
+  const ask = `Then say in a few words that you are continuing from there, naming the chapter, and call read_passage with from=next straight away. Do not ask the listener anything.`;
+  if (kind === "continue") {
+    return `Greet the listener in one short sentence and name the book, "${book.title}". ${hello} ${describePlace(state, book)} ${ask} ${language}\n\n${VOICE_STYLE}`;
+  }
+
+  const away = state.lastSeenAt ? now - state.lastSeenAt : null;
+  const gap = away ? `They last listened ${timeAway(away)} ago, so they may have forgotten ${study ? "what they studied" : "the story"}.` : "They are coming back after a break.";
+  const size = study
+    ? `Give a quick recap in two or three short spoken sentences of the ideas covered so far${toRevise(state).length ? `, and say you will revise ${toRevise(state).map((c) => c.idea).join(", ")} together` : ""}.`
+    : kind === "full_recap"
+      ? "Give a fuller recap in about six short spoken sentences: who the main characters are, the key events so far in order, and exactly where the story stopped."
+      : "Give a quick recap in two or three short spoken sentences of what happened most recently and where the story stopped.";
+  return `Greet the listener warmly in one short sentence, name the book, "${book.title}", and say you will remind them where they were. ${hello} ${gap} ${size} Recap only what they have already heard, up to their place, never anything later. Use this:\n${recapMaterial(state, book)}\n${describePlace(state, book)} ${ask} ${language}\n\n${VOICE_STYLE}`;
+}

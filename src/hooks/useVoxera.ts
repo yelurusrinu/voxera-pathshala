@@ -1,0 +1,1380 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { alignWords, bookWords, spokenWords, wordAt, type BookWord, type TimedPiece } from "@/lib/book/align";
+import { sentenceSpans, sentenceStartAtOrBefore, spanAt, type Span } from "@/lib/book/sentences";
+import { getPlaybackSpeed } from "@/lib/voice/pcm";
+import { joinAudio, loadRecording, recordingKey, saveRecording, type Recording } from "@/lib/voice/recordings";
+import { VERSE_NOTE, type ToolOutcome } from "@/lib/book/tools";
+import type { Book, Passage } from "@/lib/book/types";
+import {
+  addBookmark,
+  addTurn,
+  applyCompaction,
+  applyHeardLanguage,
+  buildGreeting,
+  buildInstructions,
+  buildStateNote,
+  carryoverText,
+  describePosition,
+  initialContext,
+  jumpTo,
+  markTopic,
+  needsCompaction,
+  pinLanguage,
+  recallTopic,
+  recentTurnsText,
+  recordCheck,
+  removeBookmark,
+  retellRule,
+  setFinishedChapter,
+  setLearner,
+  setStyle,
+  turnsToCompact,
+  type AnswerLength,
+  type Bookmark,
+  type CheckResult,
+  type ContextState,
+  type Level,
+  type Pace,
+} from "@/lib/context/manager";
+import { asksToStart, isResetRequest, isStopRequest } from "@/lib/context/commands";
+import { nextStartsChapter } from "@/lib/context/reading";
+import { findLanguage } from "@/lib/languages";
+import { scoped } from "@/lib/profile";
+import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
+import { alreadyChecked, detectLearner, finishedChapter, ideaOf, isSkip } from "@/lib/study";
+import {
+  createTransport,
+  type Provider,
+  type SessionGrant,
+  type ToolCall,
+  type VoiceHandlers,
+  type VoiceTransport,
+} from "@/lib/voice";
+
+export type Status = "idle" | "connecting" | "listening" | "thinking" | "speaking";
+
+export interface Entry {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  final: boolean;
+  passages?: Passage[];
+  searched?: boolean;
+}
+
+interface Evidence {
+  passages: Passage[];
+  searched: boolean;
+}
+
+interface NarrationTarget {
+  chunk: number;
+  start: number;
+  savable?: boolean;
+}
+
+interface StartOptions {
+  startMuted?: boolean;
+  text?: string;
+  shown?: string;
+  detect?: boolean;
+  greet?: boolean;
+  note?: string;
+  narration?: NarrationTarget;
+}
+
+interface Narration {
+  id: number;
+  fromRecording: boolean;
+  chunk: number;
+  start: number;
+  end: number;
+  base: number;
+  turnDone: boolean;
+  savable: boolean;
+  shown: number;
+  spans: Span[];
+  words: BookWord[];
+}
+
+export interface SpokenSentence {
+  chunk: number;
+  start: number;
+  end: number;
+  word: { start: number; end: number } | null;
+}
+
+// Estimated speaking rate, not a measurement: used only until real audio duration is known.
+const CHARS_PER_SECOND = 15;
+const TICK_MS = 80;
+const MAX_PIECES = 600;
+const MIN_ALIGNED_SHARE = 0.35;
+const GRANT_FRESH_MS = 60000;
+const COMPLETE_SHARE = 0.9;
+const LAST_WORD_TAIL = 1.2;
+const MIN_RECORDING_SECONDS = 2;
+// Gemini requests the next passage at the start of its turn, before any audio of the current one
+// arrives; without a minimum share the highlight jumped to the queued passage immediately.
+const MIN_SHARE = 0.7;
+const SLOW_REPLY_MS = 15000;
+const PLAYBACK_WAIT_MS = 180000;
+const SLEEP_SETTLE_MS = 2500;
+
+const estimatedSeconds = (chars: number) => chars / (CHARS_PER_SECOND * getPlaybackSpeed());
+
+const OVERTAKEN_NOTE = "Not used: the listener interrupted before this arrived. Deal with what they say next.";
+const SLEEP_NOTE =
+  "Not read: the listener's sleep timer has ended. Say good night in one short, gentle sentence in their language and stop. Do not ask a question and do not call any tool.";
+const HALTED_NOTE = "The listener asked you to stop. Say nothing more and wait silently until they speak.";
+const CHECK_IN_NOTE =
+  "Not read yet: you already have a passage for this turn. Finish telling it first, then call read_passage with from=next again.";
+const GUIDED_NOTE =
+  "Not read: guided mode is on. Finish telling the passage you have, then check in with one short question in the listener's language, call offer_choices, and wait for their answer.";
+const CHAPTER_END_NOTE =
+  "Not read: the chapter has ended. Say in one short sentence that this chapter is finished, without asking anything, and wait silently until the listener speaks.";
+
+const studyCheckNote = (idea: string) =>
+  `Not read: the lesson "${idea}" has ended. Before going on, ask the learner in one short, friendly question to explain in their own words what ${idea} means. Do not answer it yourself and do not call any tool; wait for their answer. When they answer, tell them kindly what was right, add anything important they missed, then ask whether to go on.`;
+
+const RESUMED_NOTE =
+  "[App note: the connection was renewed while you were reading, and the listener heard up to their saved place. Carry on reading now with read_passage from=next. Do not apologise or mention the connection.]";
+const replayNote = (passage: number, chapter: string) =>
+  `[App note: the listener tapped passage ${passage} (${chapter}) on the page, and the app is now playing your earlier recording of it; it is their place. Say nothing, and do not read, retell or summarise it. Call read_passage with from=next right away: the app holds the next passage until the recording ends.]`;
+
+const SUMMARY_PROMPT =
+  "Write a compact summary, under 150 words, of the conversation below about a book: what was asked, what was explained, and any open question. Fold in the existing summary. Output only the summary.";
+
+const storageKey = (bookId: string) => scoped(`voxera:context:${bookId}`);
+
+function loadContext(bookId: string): ContextState {
+  try {
+    const raw = localStorage.getItem(storageKey(bookId));
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<ContextState>;
+      return { ...initialContext(), ...saved, guided: saved.guidedChosen === true && saved.guided === true };
+    }
+  } catch {}
+  return initialContext();
+}
+
+export function useVoxera(book: Book, provider: Provider, preferredLanguage: string | null = null) {
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [ctx, setCtx] = useState<ContextState>(() => {
+    const saved = loadContext(book.id);
+    return preferredLanguage ? pinLanguage(saved, preferredLanguage) : saved;
+  });
+  const [entries, setEntries] = useState<Entry[]>(() => ctx.turns.map((t) => ({ ...t, final: true })));
+  const [cited, setCited] = useState<number[]>([]);
+  const [focus, setFocus] = useState<{ chunk: number; n: number; user: boolean } | null>(null);
+  const [narrating, setNarrating] = useState(false);
+  const [choices, setChoices] = useState<string[]>([]);
+  const [speaking, setSpeaking] = useState<SpokenSentence | null>(null);
+  const [narrationRun, setNarrationRun] = useState(0);
+
+  const ctxRef = useRef(ctx);
+  const bookRef = useRef(book);
+  const providerRef = useRef(provider);
+  const transportRef = useRef<VoiceTransport | null>(null);
+  const micRef = useRef<MediaStream | null>(null);
+  const buffers = useRef(new Map<string, string>());
+  const pendingEvidence = useRef<Evidence | null>(null);
+  const evidenceByItem = useRef(new Map<string, Evidence>());
+  const starting = useRef(false);
+  const generation = useRef(0);
+  const carryover = useRef("");
+  const compacting = useRef<string[] | null>(null);
+  const lastInstructions = useRef("");
+  const narrationsRef = useRef<Narration[]>([]);
+  const speakingRef = useRef<SpokenSentence | null>(null);
+  const sessionLanguage = useRef("en");
+  const piecesRef = useRef<TimedPiece[]>([]);
+  const grantRef = useRef<{ grant: SessionGrant; at: number } | null>(null);
+  const recordedRef = useRef(new Map<number, { pcm: Int16Array; rate: number; at: number }[]>());
+  const narrationIds = useRef(0);
+  const sessionVoice = useRef("");
+  const readsSinceListener = useRef(0);
+  const sleepingRef = useRef(false);
+  const [sleepFired, setSleepFired] = useState(false);
+  const sleepRef = useRef<{ until: number | null; chapter: boolean }>({ until: null, chapter: false });
+  const [sleep, setSleepState] = useState<{ until: number | null; chapter: boolean }>({ until: null, chapter: false });
+  const interrupts = useRef(0);
+  const halted = useRef(false);
+  const checkAsked = useRef(new Set<number>());
+  const pendingCheck = useRef<number | null>(null);
+  const checkAnswer = useRef<{ chapter: number; answer: string } | null>(null);
+  const readInFlight = useRef(-1);
+  const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
+  const sleepNow = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    bookRef.current = book;
+    providerRef.current = provider;
+  }, [book, provider]);
+
+  const updateCtx = useCallback((fn: (s: ContextState) => ContextState) => {
+    const next = fn(ctxRef.current);
+    if (next === ctxRef.current) return;
+    ctxRef.current = next;
+    setCtx(next);
+    try {
+      localStorage.setItem(storageKey(bookRef.current.id), JSON.stringify(next));
+    } catch {}
+  }, []);
+
+  const hearStudy = useCallback(
+    (text: string) => {
+      if (bookRef.current.kind !== "textbook") return;
+      const learner = ctxRef.current.learner ? null : detectLearner(text);
+      if (learner) updateCtx((s) => setLearner(s, learner));
+      const chapter = pendingCheck.current;
+      if (chapter === null) return;
+      pendingCheck.current = null;
+      if (!isSkip(text)) checkAnswer.current = { chapter, answer: text };
+    },
+    [updateCtx],
+  );
+
+  const judgeAnswer = useCallback(() => {
+    const pending = checkAnswer.current;
+    if (!pending) return;
+    checkAnswer.current = null;
+    const book = bookRef.current;
+    const chapter = book.chapters[pending.chapter];
+    if (!chapter) return;
+    void fetch("/api/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bookId: book.id, chapter: pending.chapter, answer: pending.answer, learner: ctxRef.current.learner }),
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<{ idea: string; result: string }>) : null))
+      .then((data) => {
+        if (bookRef.current.id !== book.id) return;
+        if (data?.result === "understood" || data?.result === "partly" || data?.result === "revise") {
+          updateCtx((s) => recordCheck(s, data.idea, data.result as CheckResult, Date.now(), chapter.lastChunk));
+        }
+      })
+      .catch(() => {});
+  }, [updateCtx]);
+
+  const focusOn = useCallback((chunk: number, user = false) => {
+    setFocus((f) => ({ chunk, n: (f?.n ?? 0) + 1, user }));
+  }, []);
+
+  const withCarryover = useCallback(
+    (base: string) =>
+      carryover.current
+        ? `${base}\n\nThe most recent exchanges from the previous session:\n${carryover.current}`
+        : base,
+    [],
+  );
+
+  const endNarration = useCallback(() => {
+    narrationsRef.current = [];
+    recordedRef.current.clear();
+    speakingRef.current = null;
+    setSpeaking(null);
+  }, []);
+
+  const markTurnDone = useCallback(() => {
+    narrationsRef.current = narrationsRef.current.map((n) => ({ ...n, turnDone: true }));
+  }, []);
+
+  const recordingKeyFor = useCallback(
+    (chunk: number, language: string) =>
+      recordingKey({
+        bookId: bookRef.current.id,
+        engine: providerRef.current,
+        voice: sessionVoice.current,
+        language,
+        chunk,
+      }),
+    [],
+  );
+
+  const saveNarration = useCallback(
+    (n: Narration, end: number) => {
+      const chunks = recordedRef.current.get(n.id) ?? [];
+      recordedRef.current.delete(n.id);
+      if (!n.savable || n.start !== 0 || chunks.length === 0) return;
+      const pieces = piecesRef.current.filter((p) => p.at >= n.base - 0.15 && p.at < end);
+      const said = spokenWords(pieces, CHARS_PER_SECOND);
+      const mapped = alignWords(said, n.words);
+      const aligned = said.length >= 6 && mapped.length / said.length >= MIN_ALIGNED_SHARE;
+      let cut = end;
+      // Unaligned retellings also captured the commentary and check-in question, so every replay repeated them.
+      if (!aligned) return;
+      const last = mapped[mapped.length - 1];
+      if (last.word < n.words.length * COMPLETE_SHARE) return;
+      cut = Math.min(end, last.time + LAST_WORD_TAIL);
+      const language = bookRef.current.language;
+      const startAt = chunks[0].at;
+      const joined = joinAudio(chunks.filter((c) => c.at < cut));
+      if (!joined) return;
+      const samples = Math.min(joined.pcm.length, Math.round((cut - startAt) * joined.rate));
+      if (samples < joined.rate * MIN_RECORDING_SECONDS) return;
+      void saveRecording({
+        key: recordingKeyFor(n.chunk, language),
+        pcm: joined.pcm.slice(0, samples),
+        rate: joined.rate,
+        pieces: pieces.filter((p) => p.at < cut).map((p) => ({ offset: Math.max(0, p.at - startAt), text: p.text })),
+        duration: samples / joined.rate,
+        savedAt: Date.now(),
+      });
+    },
+    [recordingKeyFor],
+  );
+
+  const beginNarration = useCallback(
+    (target: NarrationTarget, fromRecording = false, savable = true) => {
+      const text = bookRef.current.chunks[target.chunk]?.text;
+      if (!text) return;
+      const id = ++narrationIds.current;
+      recordedRef.current.set(id, []);
+      const clock = transportRef.current?.audioClock() ?? { scheduled: 0, played: 0 };
+      const list = narrationsRef.current;
+      // Once the earlier passage has played out, its estimated share only delays this highlight
+      // (27 s late in a sim whose voice ran faster than CHARS_PER_SECOND).
+      if (list.length > 0 && clock.scheduled > list[list.length - 1].base + 0.5 && clock.played >= clock.scheduled - 0.2) {
+        list.forEach((n, i) => saveNarration(n, list[i + 1]?.base ?? clock.scheduled));
+        list.length = 0;
+      }
+      const prev = list.at(-1);
+      const prevShare = prev ? MIN_SHARE * estimatedSeconds(prev.end - prev.start) : 0;
+      list.push({
+        id,
+        fromRecording,
+        chunk: target.chunk,
+        start: target.start,
+        end: text.length,
+        base: prev ? Math.max(clock.scheduled, prev.base + prevShare) : clock.scheduled,
+        turnDone: fromRecording,
+        savable: savable && !fromRecording,
+        shown: target.start,
+        spans: sentenceSpans(text).filter((s) => s.end > target.start),
+        words: bookWords(text, target.start),
+      });
+      setNarrationRun((n) => n + 1);
+    },
+    [saveNarration],
+  );
+
+  const activeNarration = useCallback(
+    (played: number) => {
+      const list = narrationsRef.current;
+      let index = -1;
+      for (let i = 0; i < list.length; i++) if (list[i].base <= played + 0.05) index = i;
+      for (let i = 0; i < index; i++) saveNarration(list[i], list[i + 1].base);
+      if (index > 0) list.splice(0, index);
+      return index >= 0 ? list[0] : null;
+    },
+    [saveNarration],
+  );
+
+  const replayRecording = useCallback(
+    (chunk: number, recording: Recording) => {
+      const transport = transportRef.current;
+      if (!transport) return false;
+      beginNarration({ chunk, start: 0 }, true);
+      const at = transport.playRecording(recording.pcm, recording.rate);
+      if (at === null) return false;
+      for (const p of recording.pieces) piecesRef.current.push({ at: at + p.offset, text: p.text });
+      return true;
+    },
+    [beginNarration],
+  );
+
+  const recordingLanguage = () => ctxRef.current.language ?? bookRef.current.language;
+
+  const noteInterruption = useCallback(
+    (force: boolean) => {
+      if (force) interrupts.current += 1;
+      const transport = transportRef.current;
+      if (narrationsRef.current.length === 0) return;
+      const clock = transport?.audioClock() ?? { scheduled: 0, played: 0 };
+      const n = activeNarration(clock.played) ?? narrationsRef.current[0];
+      const last = narrationsRef.current[narrationsRef.current.length - 1];
+      if (!force && clock.played < n.base + 0.05) return;
+      if (!force && n === last && n.turnDone && clock.played >= clock.scheduled - 0.1) return;
+      const at = speakingRef.current?.chunk === n.chunk ? speakingRef.current.start : n.start;
+      updateCtx((s) => (s.lastBlockSize > 0 ? { ...s, position: n.chunk, resumeOffset: at } : s));
+      endNarration();
+    },
+    [activeNarration, endNarration, updateCtx],
+  );
+
+  const interrupt = useCallback(() => {
+    halted.current = true;
+    noteInterruption(true);
+    transportRef.current?.interrupt();
+    setStatus("listening");
+  }, [noteInterruption]);
+
+  useEffect(() => {
+    if (!narrationRun) return;
+    const id = setInterval(() => {
+      const transport = transportRef.current;
+      if (!transport || narrationsRef.current.length === 0) return;
+      const { scheduled, played } = transport.audioClock();
+      const n = activeNarration(played);
+      if (!n) return;
+      const next = narrationsRef.current[1];
+      const total = (next ? next.base : scheduled) - n.base;
+      if (total < 0.05) return;
+      const done = Math.max(0, played - n.base);
+      const expected = estimatedSeconds(n.end - n.start);
+      let word: BookWord | null = null;
+      let sentence: Span | null = null;
+      let readThrough = false;
+      const followsText = (ctxRef.current.language ?? bookRef.current.language) === bookRef.current.language;
+      if (followsText) {
+        const pieces = piecesRef.current.filter((p) => p.at >= n.base - 0.15 && (!next || p.at < next.base));
+        const said = spokenWords(pieces, CHARS_PER_SECOND * getPlaybackSpeed());
+        const mapped = alignWords(said, n.words);
+        if (said.length < 6 || mapped.length / said.length >= MIN_ALIGNED_SHARE) {
+          const index = wordAt(mapped, played);
+          if (index !== null) word = n.words[index];
+          if (word) sentence = spanAt(n.spans, word.start);
+          const last = mapped[mapped.length - 1];
+          readThrough =
+            said.length >= 6 &&
+            !!last &&
+            last.word >= n.words.length * COMPLETE_SHARE &&
+            played >= Math.min(last.time + LAST_WORD_TAIL, scheduled - 0.05);
+        }
+      }
+      if (!sentence) {
+        const fraction = Math.min(1, done / Math.max(total, next ? 0 : n.turnDone ? expected * 0.35 : expected));
+        sentence = spanAt(n.spans, Math.max(n.shown, n.start + fraction * (n.end - n.start)));
+      }
+
+      if (sentence) n.shown = Math.max(n.shown, sentence.start);
+      const current = speakingRef.current;
+      if (
+        sentence &&
+        (current?.chunk !== n.chunk || current.start !== sentence.start || current.word?.start !== word?.start)
+      ) {
+        speakingRef.current = {
+          chunk: n.chunk,
+          start: sentence.start,
+          end: sentence.end,
+          word: word ? { start: word.start, end: word.end } : null,
+        };
+        setSpeaking(speakingRef.current);
+      }
+      const line = sleepLine.current;
+      const now = speakingRef.current;
+      if (line && sleepingRef.current && now && (now.chunk !== line.chunk || now.start !== line.start)) {
+        sleepNow.current();
+        return;
+      }
+      if (!next && (readThrough || (n.turnDone && played >= scheduled - 0.05 && done >= expected * 0.2))) {
+        saveNarration(n, scheduled);
+        endNarration();
+      }
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [narrationRun, activeNarration, endNarration, saveNarration]);
+
+  const instructions = useMemo(() => buildInstructions({ ...ctx, turns: [] }, book), [ctx, book]);
+
+  useEffect(() => {
+    const transport = transportRef.current;
+    if (!transport || !lastInstructions.current) return;
+    const next = withCarryover(instructions);
+    if (next === lastInstructions.current) return;
+    lastInstructions.current = next;
+    transport.updateInstructions(next, buildStateNote(ctxRef.current, bookRef.current));
+  }, [instructions, withCarryover]);
+
+  const resetMemory = useCallback(() => {
+    endNarration();
+    checkAsked.current.clear();
+    pendingCheck.current = null;
+    checkAnswer.current = null;
+    carryover.current = "";
+    setEntries([]);
+    setCited([]);
+    setChoices([]);
+    setNarrating(false);
+    updateCtx((s) => ({
+      ...initialContext(),
+      spoilerGuard: s.spoilerGuard,
+      guided: s.guided,
+      level: s.level,
+      language: s.language,
+      languagePinned: s.languagePinned,
+    }));
+    focusOn(0);
+    setNotice("Memory reset. Voxera will start this book from the beginning of Chapter I.");
+  }, [endNarration, focusOn, updateCtx]);
+
+  const resetNote = (said: string) =>
+    `[The listener reset the app's memory for this book. Forget their earlier place and progress: nothing has been read, and reading starts at passage 1, the beginning of the first chapter. They said: "${said.slice(0, 300)}". ${
+      asksToStart(said)
+        ? "They want to begin now, so call read_passage with from=next straight away."
+        : "Confirm in one short sentence and wait."
+    }]`;
+
+  const applyTranscript = useCallback(
+    (id: string, role: Entry["role"], chunk: string, opts: { append: boolean; final: boolean }) => {
+      const text = opts.append ? (buffers.current.get(id) ?? "") + chunk : chunk;
+      buffers.current.set(id, text);
+
+      if (role === "assistant" && pendingEvidence.current && !evidenceByItem.current.has(id)) {
+        evidenceByItem.current.set(id, pendingEvidence.current);
+        pendingEvidence.current = null;
+      }
+
+      const clean = text.trim();
+      if (opts.final && !clean) {
+        buffers.current.delete(id);
+        setEntries((list) => list.filter((e) => e.id !== id));
+        return;
+      }
+      const shown = opts.final ? clean : text;
+      setEntries((list) => {
+        const i = list.findIndex((e) => e.id === id);
+        if (i >= 0) {
+          return list.map((e, k) => (k === i ? { ...e, text: shown, final: opts.final, ...evidenceByItem.current.get(id) } : e));
+        }
+        return [...list, { id, role, text: shown, final: opts.final, ...evidenceByItem.current.get(id) }];
+      });
+
+      if (!opts.final) return;
+      buffers.current.delete(id);
+      updateCtx((s) => ({ ...addTurn(s, { id, role, text: clean }), lastSeenAt: Date.now() }));
+      if (role === "user") {
+        setChoices([]);
+        if (isStopRequest(clean)) {
+          interrupt();
+          setNarrating(false);
+          setNotice("Stopped. Say “continue” or tap a reply when you want to go on.");
+          return;
+        }
+        readsSinceListener.current = 0;
+        halted.current = false;
+        setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
+        if (isResetRequest(clean)) {
+          resetMemory();
+          transportRef.current?.sendText(resetNote(clean));
+          return;
+        }
+        updateCtx((s) => applyHeardLanguage(s, clean));
+        hearStudy(clean);
+      }
+    },
+    [hearStudy, interrupt, resetMemory, updateCtx],
+  );
+
+  const bookmarkHere = useCallback((note: string, at?: { chunk: number; offset: number }): Bookmark | null => {
+    const book = bookRef.current;
+    const spoken = speakingRef.current;
+    const place = at ?? (spoken ? { chunk: spoken.chunk, offset: spoken.start } : null) ?? (() => {
+      const state = ctxRef.current;
+      if (state.furthestRead < 0) return null;
+      return { chunk: state.position, offset: state.resumeOffset ?? 0 };
+    })();
+    const text = place ? book.chunks[place.chunk]?.text : undefined;
+    if (!place || !text) return null;
+    const span = spanAt(sentenceSpans(text), place.offset);
+    const start = span?.start ?? sentenceStartAtOrBefore(text, place.offset);
+    return {
+      id: crypto.randomUUID(),
+      chunk: place.chunk,
+      offset: start,
+      text: text.slice(start, span?.end ?? start + 200).trim(),
+      note,
+      at: Date.now(),
+    };
+  }, []);
+
+  const runTool = useCallback(
+    async (
+      name: string,
+      args: Record<string, unknown>,
+      mine = { gen: generation.current, cut: interrupts.current },
+    ): Promise<Record<string, unknown>> => {
+      const state = ctxRef.current;
+      const currentBook = bookRef.current;
+      const overtaken = () => generation.current !== mine.gen || interrupts.current !== mine.cut || halted.current;
+
+      if (isServerTool(name)) {
+        try {
+          const res = await fetch("/api/tools", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bookId: currentBook.id,
+              name,
+              args,
+              state: {
+                position: state.position,
+                lastBlockSize: state.lastBlockSize,
+                furthestRead: state.furthestRead,
+                spoilerGuard: state.spoilerGuard,
+                resumeOffset: state.resumeOffset,
+              },
+            }),
+          });
+          const data = (await res.json()) as ToolOutcome & { error?: string };
+          if (!res.ok) return { error: data.error || "The book lookup failed." };
+          if (overtaken()) return { skipped: OVERTAKEN_NOTE };
+          if (data.patch) updateCtx((s) => ({ ...s, ...data.patch, lastSeenAt: Date.now() }));
+          const language = ctxRef.current.language;
+          if (name === "read_passage" && language && language !== currentBook.language && data.passages.length > 0) {
+            const verse = data.result.is_verse === true ? `\n${VERSE_NOTE}` : "";
+            data.result = { ...data.result, note: `${retellRule(language, currentBook.language, currentBook.kind)}${verse}\nSpeak only ${language}. To go on afterwards, follow the interaction style.` };
+          }
+          const passage = data.passages[0];
+          if (name === "read_passage" && passage && (data.start ?? 0) === 0) {
+            const saved = await loadRecording(recordingKeyFor(passage.chunkIndex, recordingLanguage()));
+            if (saved && narrationsRef.current.length === 0 && !overtaken() && replayRecording(passage.chunkIndex, saved)) {
+              setNarrating(true);
+              setCited([]);
+              focusOn(passage.chunkIndex);
+              return {
+                passage: passage.chunkIndex + 1,
+                chapter: passage.chapterTitle,
+                replayed_from_recording: true,
+                note: "The app is playing your earlier recording of this passage to the listener right now. Do not read, retell or summarise it. When it ends, call read_passage with from=next to go on, without saying anything in between.",
+              };
+            }
+          }
+          setNarrating(name === "read_passage" && data.passages.length > 0);
+          if (name === "search_book") {
+            pendingEvidence.current = { passages: data.passages, searched: true };
+            setCited(data.passages.map((p) => p.chunkIndex));
+            if (data.passages[0]) focusOn(data.passages[0].chunkIndex);
+          } else if (data.passages[0]) {
+            setCited([]);
+            focusOn(data.passages[0].chunkIndex);
+            beginNarration({ chunk: data.passages[0].chunkIndex, start: data.start ?? 0 });
+          }
+          return data.result;
+        } catch {
+          return { error: "The book lookup could not be reached. Tell the listener there was a connection problem." };
+        }
+      }
+
+      if (!isLocalTool(name)) return { error: `Unknown tool ${name}.` };
+
+      if (name === "save_bookmark") {
+        const mark = bookmarkHere(String(args.note ?? "").slice(0, 200));
+        if (!mark) return { error: "Nothing has been read yet, so there is no line to save." };
+        updateCtx((s) => addBookmark(s, mark));
+        return { ok: true, saved: mark.text.slice(0, 120) };
+      }
+      if (name === "offer_choices") {
+        const options = Array.isArray(args.options)
+          ? args.options
+              .filter((o): o is string => typeof o === "string" && o.trim().length > 0)
+              .map((o) => o.trim().slice(0, 60))
+              .slice(0, 4)
+          : [];
+        setChoices(options);
+        return { shown: options.length };
+      }
+      if (name === "reset_reading") {
+        resetMemory();
+        return { ok: true, place: "passage 1, the beginning of the book. Nothing has been read." };
+      }
+      if (name === "set_reading_position") {
+        const chapter = currentBook.chapters[Number(args.finished_chapter) - 1];
+        if (!chapter) return { error: `The book has ${currentBook.chapters.length} chapters.` };
+        updateCtx((s) => setFinishedChapter(s, chapter, currentBook.chunks.length));
+        return { ok: true, position: describePosition(ctxRef.current, currentBook) };
+      }
+      if (name === "mark_topic") {
+        const title = String(args.title ?? "").slice(0, 120);
+        if (!title.trim()) return { error: "mark_topic needs a title." };
+        updateCtx((s) => markTopic(s, crypto.randomUUID(), title, String(args.note ?? "").slice(0, 400)));
+        return { ok: true };
+      }
+      if (name === "recall_topic") {
+        const { state: next, topic } = recallTopic(state, String(args.query ?? ""));
+        if (!topic) return { found: false, known_topics: state.topics.map((t) => t.title) };
+        updateCtx(() => next);
+        focusOn(topic.chunkIndex, true);
+        return {
+          found: true,
+          title: topic.title,
+          where_it_stood: topic.note,
+          chapter: currentBook.chunks[topic.chunkIndex]?.chapterTitle,
+        };
+      }
+      const level = ["simple", "intermediate", "expert"].includes(String(args.level))
+        ? (args.level as Level)
+        : undefined;
+      const language = typeof args.language === "string" ? args.language.slice(0, 40) : undefined;
+      updateCtx((s) => setStyle(s, level, language));
+      return { ok: true, level: ctxRef.current.level, language: ctxRef.current.language };
+    },
+    [beginNarration, bookmarkHere, focusOn, recordingKeyFor, replayRecording, resetMemory, updateCtx],
+  );
+
+  const maybeCompact = useCallback(() => {
+    const state = ctxRef.current;
+    const transport = transportRef.current;
+    if (!transport || compacting.current || !needsCompaction(state)) return;
+    const old = turnsToCompact(state);
+    const ids = old.map((t) => t.id);
+    const asked = transport.requestSummary(
+      SUMMARY_PROMPT,
+      `Existing summary: ${state.summary || "none"}\n\nConversation:\n${recentTurnsText(old)}`,
+    );
+    if (asked) compacting.current = ids;
+    else updateCtx((s) => applyCompaction(s, s.summary, ids));
+  }, [updateCtx]);
+
+  // Without a limit Gemini chained read_passage calls and kept reading for minutes, even in guided mode.
+  const readLimit = useCallback((args: Record<string, unknown>): string | null => {
+    if (halted.current) return HALTED_NOTE;
+    if (sleepingRef.current) return SLEEP_NOTE;
+    if (sleepRef.current.chapter && readsSinceListener.current > 0) {
+      if (nextStartsChapter(ctxRef.current, bookRef.current.chapters)) {
+        sleepingRef.current = true;
+        sleepRef.current = { until: null, chapter: false };
+        setSleepState({ until: null, chapter: false });
+        setSleepFired(true);
+        return SLEEP_NOTE;
+      }
+    }
+    const state = ctxRef.current;
+    const book = bookRef.current;
+    if (book.kind === "textbook" && (args.from ?? "next") === "next") {
+      const done = finishedChapter(state, book.chapters);
+      const index = done ? book.chapters.indexOf(done) : -1;
+      if (done && !alreadyChecked(state, done) && !checkAsked.current.has(index)) {
+        checkAsked.current.add(index);
+        pendingCheck.current = index;
+        return studyCheckNote(ideaOf(done));
+      }
+    }
+    const reads = readsSinceListener.current;
+    if (reads === 0 || (args.from ?? "next") !== "next") return null;
+    if (state.guided) return GUIDED_NOTE;
+    return nextStartsChapter(state, bookRef.current.chapters) ? CHAPTER_END_NOTE : null;
+  }, []);
+
+  // Gemini asks for the next passage while the current one is still buffered; answering at once moved
+  // the page and the saved place to the next passage ~30% before the current one finished playing.
+  const afterPlayback = useCallback(async () => {
+    const mine = { gen: generation.current, cut: interrupts.current };
+    const end = Date.now() + PLAYBACK_WAIT_MS;
+    while (Date.now() < end && generation.current === mine.gen && interrupts.current === mine.cut) {
+      const clock = transportRef.current?.audioClock();
+      if (!clock || narrationsRef.current.length === 0 || clock.played >= clock.scheduled - 0.15) return;
+      await new Promise((r) => setTimeout(r, TICK_MS));
+    }
+  }, []);
+
+  const continueAfterResume = useCallback(async () => {
+    const transport = transportRef.current;
+    if (!transport || halted.current || narrationsRef.current.length === 0) return;
+    const mine = { gen: generation.current, cut: interrupts.current };
+    await afterPlayback();
+    if (transportRef.current !== transport || interrupts.current !== mine.cut || halted.current) return;
+    noteInterruption(true);
+    transport.sendText(RESUMED_NOTE);
+  }, [afterPlayback, noteInterruption]);
+
+  const handleToolCalls = useCallback(
+    async (transport: VoiceTransport, calls: ToolCall[], spoke: boolean) => {
+      const silentOnly = calls.every((c) => SILENT_TOOLS.includes(c.name));
+      if (!silentOnly) setStatus((current) => (current === "speaking" ? current : "thinking"));
+      const mine = { gen: generation.current, cut: interrupts.current };
+      const results = [];
+      let reading = false;
+      try {
+        for (const call of calls) {
+          if (call.name === "read_passage") {
+            const skipped = reading || readInFlight.current === mine.gen ? CHECK_IN_NOTE : readLimit(call.args);
+            if (skipped) {
+              results.push({ id: call.id, name: call.name, output: { skipped } });
+              continue;
+            }
+            reading = true;
+            readInFlight.current = mine.gen;
+            readsSinceListener.current += 1;
+            await afterPlayback();
+          }
+          results.push({ id: call.id, name: call.name, output: await runTool(call.name, call.args, mine) });
+        }
+      } finally {
+        if (reading && readInFlight.current === mine.gen) readInFlight.current = -1;
+      }
+      if (transportRef.current !== transport) return;
+      const delivered = transport.sendToolResults(results, !(spoke && silentOnly));
+      if (!delivered) setStatus((s) => (s === "thinking" ? "listening" : s));
+    },
+    [afterPlayback, readLimit, runTool],
+  );
+
+  const teardown = useCallback(() => {
+    generation.current += 1;
+    starting.current = false;
+    transportRef.current?.close();
+    transportRef.current = null;
+    micRef.current?.getTracks().forEach((t) => t.stop());
+    micRef.current = null;
+    compacting.current = null;
+    pendingEvidence.current = null;
+    evidenceByItem.current.clear();
+    buffers.current.clear();
+    piecesRef.current = [];
+    lastInstructions.current = "";
+  }, []);
+
+  const stop = useCallback(() => {
+    noteInterruption(true);
+    teardown();
+    endNarration();
+    setNarrating(false);
+    setChoices([]);
+    setStatus("idle");
+    setMuted(false);
+  }, [endNarration, noteInterruption, teardown]);
+
+  useEffect(() => teardown, [teardown]);
+
+  useEffect(() => {
+    const save = () => noteInterruption(true);
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, [noteInterruption]);
+
+  const handlers: VoiceHandlers = {
+    closed: (message) => {
+      stop();
+      setNotice(message);
+    },
+    error: (message) => setError(message),
+    userSpeechStarted: () => {
+      setError(null);
+      setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
+      interrupts.current += 1;
+      noteInterruption(false);
+      setStatus("listening");
+    },
+    userSpeechStopped: () => setStatus((s) => (halted.current ? s : "thinking")),
+    userTranscript: (id, text, opts) => applyTranscript(`${generation.current}:${id}`, "user", text, opts),
+    assistantTranscript: (id, text, opts) => applyTranscript(`${generation.current}:${id}`, "assistant", text, opts),
+    assistantAudio: (pcm, rate, at) => {
+      const list = narrationsRef.current;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].base <= at + 0.01) {
+          if (list[i].savable && getPlaybackSpeed() === 1) recordedRef.current.get(list[i].id)?.push({ pcm, rate, at });
+          break;
+        }
+      }
+    },
+    spokenText: (text, at) => {
+      piecesRef.current.push({ at, text });
+      if (piecesRef.current.length > MAX_PIECES) piecesRef.current.splice(0, piecesRef.current.length - MAX_PIECES);
+    },
+    speakingStarted: () => {
+      setNotice((n) => (n?.startsWith("Voxera is taking longer") ? null : n));
+      setStatus("speaking");
+    },
+    speakingStopped: () => setStatus((s) => (s === "speaking" ? "listening" : s)),
+    toolCalls: (calls, spoke) => {
+      const transport = transportRef.current;
+      if (transport) void handleToolCalls(transport, calls, spoke);
+    },
+    resumed: (cutMidTurn) => {
+      if (cutMidTurn) void continueAfterResume();
+    },
+    turnCompleted: () => {
+      markTurnDone();
+      judgeAnswer();
+      setStatus((s) => (s === "thinking" ? "listening" : s));
+      maybeCompact();
+    },
+    summary: (text) => {
+      const ids = compacting.current;
+      compacting.current = null;
+      if (!ids || !text) return;
+      updateCtx((s) => applyCompaction(s, text, ids));
+      transportRef.current?.forget(ids);
+    },
+  };
+
+  const handlersRef = useRef(handlers);
+  useEffect(() => {
+    handlersRef.current = handlers;
+  });
+
+  useEffect(() => {
+    if (status !== "thinking") return;
+    const id = setTimeout(() => {
+      setNotice(
+        "Voxera is taking longer than usual. The voice service may be busy; try again, or switch the voice engine in Reading settings.",
+      );
+    }, SLOW_REPLY_MS);
+    return () => clearTimeout(id);
+  }, [status]);
+
+  const getLevel = useCallback(() => transportRef.current?.getLevel() ?? 0, []);
+
+  const submitText = useCallback(
+    (text: string, shown: string = text, detect = false, narration?: NarrationTarget) => {
+      const transport = transportRef.current;
+      if (!transport) return;
+      readsSinceListener.current = narration ? 1 : 0;
+      halted.current = false;
+      setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
+      if (narration) endNarration();
+      else noteInterruption(true);
+      const id = `local_${crypto.randomUUID()}`;
+      setEntries((list) => [...list, { id, role: "user", text: shown, final: true }]);
+      setChoices([]);
+      updateCtx((s) => addTurn(s, { id, role: "user", text: shown }));
+      const before = ctxRef.current.language;
+      if (detect) {
+        updateCtx((s) => applyHeardLanguage(s, text));
+        hearStudy(text);
+      }
+      const after = ctxRef.current.language;
+      transport.sendText(
+        after && after !== before
+          ? `${text}\n\n[App note: the listener switched to ${after}. Reply only in ${after} from now on, starting with this reply.]`
+          : text,
+      );
+      if (narration) beginNarration(narration, false, narration.savable ?? true);
+      setStatus("thinking");
+    },
+    [beginNarration, endNarration, hearStudy, noteInterruption, updateCtx],
+  );
+
+  const start = useCallback(
+    async (opts: StartOptions = {}) => {
+      if (transportRef.current || starting.current) return;
+      starting.current = true;
+      const mine = generation.current;
+      const stale = () => generation.current !== mine;
+      setError(null);
+      setNotice(null);
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        starting.current = false;
+        setError("This browser does not support realtime voice. Try a current Chrome, Edge, Safari or Firefox.");
+        return;
+      }
+
+      setStatus("connecting");
+      let mic: MediaStream;
+      try {
+        mic = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+            voiceIsolation: true,
+          } as MediaTrackConstraints,
+        });
+      } catch {
+        if (stale()) return;
+        starting.current = false;
+        setStatus("idle");
+        setError("Microphone access was blocked. Allow it for this page and try again.");
+        return;
+      }
+      if (stale()) {
+        mic.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      micRef.current = mic;
+
+      carryover.current = carryoverText(ctxRef.current.turns);
+      const sessionInstructions = withCarryover(
+        buildInstructions({ ...ctxRef.current, turns: [] }, bookRef.current),
+      );
+
+      const mint = async (): Promise<SessionGrant> => {
+        const res = await fetch("/api/realtime/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: providerRef.current,
+            instructions: lastInstructions.current || sessionInstructions,
+          }),
+        });
+        const data = (await res.json()) as Partial<SessionGrant> & { error?: string };
+        if (!res.ok || !data.token) throw new Error(data.error || "Could not start a voice session.");
+        return data as SessionGrant;
+      };
+
+      const guarded = new Proxy({} as VoiceHandlers, {
+        get:
+          (_target, key: string) =>
+          (...args: unknown[]) => {
+            if (stale()) return;
+            const handler = handlersRef.current[key as keyof VoiceHandlers] as (...a: unknown[]) => void;
+            handler(...args);
+          },
+      });
+
+      let transport: VoiceTransport | null = null;
+      try {
+        const cached = grantRef.current;
+        grantRef.current = null;
+        const grant =
+          cached && cached.grant.provider === providerRef.current && Date.now() - cached.at < GRANT_FRESH_MS
+            ? cached.grant
+            : await mint();
+        if (stale()) return;
+        transport = createTransport(grant, guarded, {
+          instructions: sessionInstructions,
+          languageCode: findLanguage(ctxRef.current.language)?.code ?? null,
+          tools: TOOL_DEFINITIONS,
+          mint,
+        });
+        await transport.connect(mic);
+        if (stale()) {
+          transport.close();
+          return;
+        }
+        transportRef.current = transport;
+        endNarration();
+        sessionVoice.current = grant.voice;
+        readsSinceListener.current = 0;
+        halted.current = false;
+        sessionLanguage.current = findLanguage(ctxRef.current.language)?.code ?? "en";
+        lastInstructions.current = sessionInstructions;
+        starting.current = false;
+        transport.setMuted(Boolean(opts.startMuted));
+        setMuted(Boolean(opts.startMuted));
+        setStatus("listening");
+        if (opts.text) submitText(opts.text, opts.shown, opts.detect, opts.narration);
+        else if (opts.note) transport.greet(opts.note);
+        else if (opts.greet) transport.greet(buildGreeting(ctxRef.current, bookRef.current));
+      } catch (err) {
+        transport?.close();
+        if (stale()) return;
+        teardown();
+        setStatus("idle");
+        setError(err instanceof Error ? err.message : "Could not start a voice session.");
+      }
+    },
+    [endNarration, submitText, teardown, withCarryover],
+  );
+
+  const prefetchGrant = useCallback(() => {
+    if (transportRef.current) return;
+    const provider = providerRef.current;
+    fetch("/api/realtime/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider, instructions: "prefetch" }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as Partial<SessionGrant>;
+        if (res.ok && data.token && data.provider === providerRef.current && !transportRef.current) {
+          grantRef.current = { grant: data as SessionGrant, at: Date.now() };
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    prefetchGrant();
+    const id = setInterval(prefetchGrant, GRANT_FRESH_MS - 5000);
+    return () => clearInterval(id);
+  }, [prefetchGrant, provider]);
+
+  const sendText = useCallback(
+    (raw: string, opts: { shown?: string; detect?: boolean; narration?: NarrationTarget } = {}) => {
+      const text = raw.trim().slice(0, 6000);
+      if (!text) return;
+      if (opts.detect && isResetRequest(text)) {
+        resetMemory();
+        const transport = transportRef.current;
+        if (transport) {
+          const id = `local_${crypto.randomUUID()}`;
+          setEntries([{ id, role: "user", text, final: true }]);
+          transport.sendText(resetNote(text));
+          setStatus("thinking");
+        }
+        return;
+      }
+      if (opts.detect && transportRef.current && isStopRequest(text)) {
+        setEntries((list) => [...list, { id: `local_${crypto.randomUUID()}`, role: "user", text, final: true }]);
+        setChoices([]);
+        interrupt();
+        setNarrating(false);
+        setNotice("Stopped. Say “continue” or tap a reply when you want to go on.");
+        return;
+      }
+      if (transportRef.current) submitText(text, opts.shown, opts.detect, opts.narration);
+      else void start({ text, shown: opts.shown, detect: opts.detect, narration: opts.narration });
+    },
+    [interrupt, resetMemory, start, submitText],
+  );
+
+  const askAboutPassage = useCallback(
+    (chunkIndex: number, action: "read" | "explain" | "simplify", offset = 0) => {
+      const chunk = bookRef.current.chunks[chunkIndex];
+      if (!chunk) return;
+      const from = sentenceStartAtOrBefore(chunk.text, Math.max(0, Math.min(offset, chunk.text.length)));
+      const passage = chunk.text.slice(from);
+      const label = { read: "Read from here", explain: "Explain this", simplify: "Make this simpler" }[action];
+      const shown = `${label} (passage ${chunkIndex + 1}, ${chunk.chapterTitle})`;
+      updateCtx((s) => ({
+        ...s,
+        position: chunkIndex,
+        lastBlockSize: 1,
+        resumeOffset: null,
+        furthestRead: Math.max(s.furthestRead, chunkIndex),
+      }));
+      setNarrating(true);
+      setCited(action === "read" ? [] : [chunkIndex]);
+      focusOn(chunkIndex);
+
+      const intro = `[The listener tapped passage ${chunkIndex + 1} (${chunk.chapterTitle}) on the page${from > 0 ? ", part-way through" : ""}. It is now their place. The text from that point:]`;
+      const task = {
+        read: "Read it now following the Language rules: word for word if you are speaking English, otherwise a faithful retelling in the listener's language. Then follow the interaction style; to go on, call read_passage with from=next.",
+        explain:
+          "Explain what is happening in this passage and what it means, in the listener's language, going through it in order from its first sentence. Then stop and wait; do not ask anything.",
+        simplify:
+          "Explain this passage in very simple words, as you would to a child, in the listener's language, going through it in order from its first sentence. Then stop and wait; do not ask anything.",
+      }[action];
+      const ask = () =>
+        sendText(`${intro}\n"${passage}"\n\n${task}`, { shown, narration: { chunk: chunkIndex, start: from, savable: action === "read" } });
+      const transport = transportRef.current;
+      if (action !== "read" || from !== 0 || !transport) {
+        ask();
+        return;
+      }
+      void loadRecording(recordingKeyFor(chunkIndex, recordingLanguage())).then((saved) => {
+        if (!saved || transportRef.current !== transport) {
+          ask();
+          return;
+        }
+        transport.interrupt();
+        endNarration();
+        halted.current = false;
+        readsSinceListener.current = 1;
+        setEntries((list) => [...list, { id: `local_${crypto.randomUUID()}`, role: "user", text: `${shown} · saved narration`, final: true }]);
+        transport.sendText(replayNote(chunkIndex + 1, chunk.chapterTitle));
+        if (!replayRecording(chunkIndex, saved)) ask();
+      });
+    },
+    [endNarration, focusOn, recordingKeyFor, replayRecording, sendText, updateCtx],
+  );
+
+  const toggleMute = useCallback(() => {
+    const transport = transportRef.current;
+    if (!transport) return;
+    setMuted((m) => {
+      transport.setMuted(!m);
+      return !m;
+    });
+  }, []);
+
+
+
+  const restartRef = useRef<(language: string | null) => void>(() => {});
+  useEffect(() => {
+    restartRef.current = (language) => {
+      if (!transportRef.current) return;
+      stop();
+      const name = language ?? "English";
+      void start({
+        note: `[The app reconnected so it can hear the listener in ${name}. Continue the conversation in ${name} from where it left off, answering their last message if it is still open. Do not greet them again and do not repeat what was already said.]`,
+      });
+    };
+  });
+
+  useEffect(() => {
+    const transport = transportRef.current;
+    if (!transport?.fixedLanguage) return;
+    const code = findLanguage(ctx.language)?.code ?? "en";
+    if (code === sessionLanguage.current) return;
+    sessionLanguage.current = code;
+    const id = setTimeout(() => restartRef.current(ctx.language), 0);
+    return () => clearTimeout(id);
+  }, [ctx.language]);
+
+  const setSpoilerGuard = useCallback(
+    (on: boolean) => updateCtx((s) => ({ ...s, spoilerGuard: on })),
+    [updateCtx],
+  );
+
+  const setGuided = useCallback((on: boolean) => updateCtx((s) => ({ ...s, guided: on, guidedChosen: true })), [updateCtx]);
+
+  const setAnswerLength = useCallback(
+    (answerLength: AnswerLength) => updateCtx((s) => ({ ...s, answerLength })),
+    [updateCtx],
+  );
+
+  const setPace = useCallback((pace: Pace) => updateCtx((s) => ({ ...s, pace })), [updateCtx]);
+
+  const notePlace = useCallback(
+    (chunk: number, offset: number | null) =>
+      updateCtx((s) => ({
+        ...s,
+        position: chunk,
+        lastBlockSize: 1,
+        resumeOffset: offset && offset > 0 ? offset : null,
+        furthestRead: Math.max(s.furthestRead, chunk),
+        lastSeenAt: Date.now(),
+      })),
+    [updateCtx],
+  );
+
+  const setKids = useCallback((kids: boolean) => updateCtx((s) => ({ ...s, kids })), [updateCtx]);
+
+  const saveBookmark = useCallback(
+    (chunk: number, offset: number) => {
+      const mark = bookmarkHere("", { chunk, offset });
+      if (mark) updateCtx((s) => addBookmark(s, mark));
+    },
+    [bookmarkHere, updateCtx],
+  );
+
+  const deleteBookmark = useCallback((id: string) => updateCtx((s) => removeBookmark(s, id)), [updateCtx]);
+
+  const askAboutWord = useCallback(
+    (chunkIndex: number, word: string) => {
+      const chunk = bookRef.current.chunks[chunkIndex];
+      if (!chunk || !word.trim()) return;
+      sendText(
+        `[The listener tapped the word "${word}" in passage ${chunkIndex + 1} (${chunk.chapterTitle}). Explain what it means here in one or two short sentences in the listener's language, with a simple everyday example, then stop. Do not read the passage and do not call read_passage.]`,
+        { shown: `Meaning of “${word}”` },
+      );
+    },
+    [sendText],
+  );
+
+  const setSleep = useCallback((minutes: number | null, chapter = false) => {
+    const next = { until: minutes ? Date.now() + minutes * 60000 : null, chapter };
+    sleepRef.current = next;
+    setSleepState(next);
+  }, []);
+
+  useEffect(() => {
+    if (!sleep.until) return;
+    const id = setTimeout(() => {
+      sleepRef.current = { until: null, chapter: false };
+      setSleepState({ until: null, chapter: false });
+      const line = speakingRef.current;
+      sleepLine.current = line ? { chunk: line.chunk, start: line.start } : null;
+      sleepingRef.current = true;
+      setSleepFired(true);
+    }, Math.max(0, sleep.until - Date.now()));
+    return () => clearTimeout(id);
+  }, [sleep.until]);
+
+  useEffect(() => {
+    sleepNow.current = () => {
+      sleepLine.current = null;
+      sleepingRef.current = false;
+      setSleepFired(false);
+      stop();
+      setNotice("Sleep timer ended. Your place is saved. Good night.");
+    };
+  });
+
+  useEffect(() => {
+    if (!sleepFired || status !== "listening") return;
+    const id = setTimeout(() => sleepNow.current(), SLEEP_SETTLE_MS);
+    return () => clearTimeout(id);
+  }, [sleepFired, status]);
+
+  const setLanguage = useCallback(
+    (language: string | null) => {
+      updateCtx((s) => pinLanguage(s, language));
+      const transport = transportRef.current;
+      if (!transport || transport.fixedLanguage) return;
+      const name = language ?? "the language the listener speaks";
+      transport.sendText(
+        `[The listener just chose ${name} in the app's language menu. From now on speak only ${name}. Say one short sentence in ${name} to confirm, then carry on from where you were; if you were reading, continue with read_passage from=next.]`,
+      );
+    },
+    [updateCtx],
+  );
+
+  const setLevel = useCallback(
+    (level: Level | null) => updateCtx((s) => ({ ...s, level })),
+    [updateCtx],
+  );
+
+  const markReadHere = useCallback(
+    (chunkIndex: number) => {
+      updateCtx((s) => jumpTo(s, chunkIndex));
+      setNarrating(false);
+      focusOn(chunkIndex, true);
+    },
+    [focusOn, updateCtx],
+  );
+
+  const showPassage = useCallback(
+    (chunkIndex: number) => {
+      setCited([chunkIndex]);
+      focusOn(chunkIndex, true);
+    },
+    [focusOn],
+  );
+
+  const resetConversation = useCallback(() => {
+    stop();
+    carryover.current = "";
+    setEntries([]);
+    setCited([]);
+    updateCtx((s) => ({
+      ...initialContext(),
+      spoilerGuard: s.spoilerGuard,
+      guided: s.guided,
+      language: s.languagePinned ? s.language : null,
+      languagePinned: s.languagePinned,
+    }));
+  }, [stop, updateCtx]);
+
+  return {
+    status,
+    error,
+    notice,
+    muted,
+    entries,
+    ctx,
+    narrating,
+    speaking,
+    choices,
+    cited,
+    focus,
+    focusOn,
+    start,
+    stop,
+    sendText,
+    askAboutPassage,
+    toggleMute,
+    interrupt,
+    getLevel,
+    setSpoilerGuard,
+    setGuided,
+    setAnswerLength,
+    setPace,
+    setKids,
+    notePlace,
+    saveBookmark,
+    deleteBookmark,
+    askAboutWord,
+    sleep,
+    setSleep,
+    setLanguage,
+    setLevel,
+    markReadHere,
+    showPassage,
+    resetConversation,
+    dismissMessage: () => {
+      setError(null);
+      setNotice(null);
+    },
+  };
+}

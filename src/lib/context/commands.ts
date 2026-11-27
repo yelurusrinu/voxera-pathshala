@@ -1,0 +1,30 @@
+const RESET_PATTERNS = [
+  /\b(reset|clear|erase|wipe|delete)\b.{0,30}\b(memory|memories|progress|history|everything)\b/i,
+  /\b(memory|progress)\b.{0,12}\b(reset|clear)\b/i,
+  /\bforget\b.{0,20}\b(everything|where i (was|stopped)|my (place|progress))\b/i,
+  /\bstart\b.{0,25}\b(over|again from the (very )?(beginning|start(ing)?)|from the (very )?(beginning|start(ing)?))\b/i,
+  /మొదటి\s*(నుండి|నుంచి)|మెమరీ\s*రీసెట్/,
+  /(शुरू|शुरुआत)\s*से|मेमोरी\s*रीसेट/,
+];
+
+export function isResetRequest(text: string): boolean {
+  if (/\bchapter\b|అధ్యాయ|अध्याय/i.test(text)) return false;
+  return RESET_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+export function asksToStart(text: string): boolean {
+  return /\b(start|begin|read|go)\b|మొదలు|ప్రారంభ|చదువ|शुरू|पढ़/i.test(text);
+}
+
+const STOP_WORDS = [
+  /^(please\s+)?(stop|pause|wait|enough|quiet|hold on|be quiet|shut up|that'?s enough)(\s+(it|now|please|reading|talking|there|a (second|minute|moment)))*$/i,
+  /^(ok(ay)?|no|hey)\s+(stop|wait|pause|enough)(\s+(it|now|please|reading|talking))*$/i,
+  /^(ఆపు|ఆపండి|ఆపేయ్|ఆపేయండి|ఆగు|ఆగండి|ఆగుము|చాలు|చాలండి)(\s+(ఇక|ఇప్పుడు|చదవడం))*$/,
+  /^(ఇక\s+)?(ఆపు|ఆపండి|చాలు)$/,
+  /^(रुको|रुकिए|रुक जाओ|बस|बस करो|बंद करो|ठहरो|चुप)(\s+(अभी|प्लीज़|करो))*$/,
+];
+
+export function isStopRequest(text: string): boolean {
+  const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
+  return said.split(" ").length <= 5 && STOP_WORDS.some((pattern) => pattern.test(said));
+}

@@ -1,0 +1,11 @@
+torch
+numpy
+websockets
+httpx
+soundfile
+uroman
+parler-tts @ git+https://github.com/huggingface/parler-tts.git
+scipy
+pyworld
+setuptools<80
+silero-vad

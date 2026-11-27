@@ -1,0 +1,400 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --soft: #f4f5f9;
+  --line: #e4e7ef;
+  --ink: #1b2233;
+  --muted: #687089;
+  --paper: #fffdf8;
+  --paper-line: #ebe6d8;
+  --page-ink: #262b38;
+  --violet: #6d5ae6;
+  --violet-strong: #5d4bd6;
+  --electric: #2f7df6;
+  --on-accent: #ffffff;
+  --cite: #fff1b8;
+  --cite-ink: #8a6100;
+  --speak: rgba(109, 90, 230, 0.14);
+  --speak-ink: #1b2233;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --danger-line: #fecaca;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --warn-line: #fbbf24;
+  --shade: 27 34 51;
+  --shelf-a: #fbfaf7;
+  --shelf-b: #f3f0e8;
+  --ledge-a: #ebe5d8;
+  --ledge-b: #f3eee4;
+  --lip-a: #fbf8f2;
+  --lip-b: #ece6d9;
+  --lip-hi: rgba(255, 255, 255, 0.9);
+  --leaf-a: #fffdf8;
+  --leaf-b: #ece6d8;
+  --skeleton: #eceef4;
+  --skeleton-hi: #f7f8fb;
+  --hero: linear-gradient(120deg, #ffffff 0%, #ffffff 45%, #f4f1ff 100%);
+}
+
+[data-theme="dark"] {
+  --bg: #131217;
+  --surface: #1c1b21;
+  --soft: #26252d;
+  --line: #34323b;
+  --ink: #ece6da;
+  --muted: #a29d93;
+  --paper: #211e19;
+  --paper-line: #383127;
+  --page-ink: #e6dccb;
+  --violet: #8d7ef6;
+  --violet-strong: #7a6aec;
+  --electric: #5d9cff;
+  --on-accent: #ffffff;
+  --cite: #4a3d16;
+  --cite-ink: #e9c469;
+  --speak: rgba(141, 126, 246, 0.26);
+  --speak-ink: #fbf6ec;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-line: rgba(248, 113, 113, 0.35);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.12);
+  --warn-line: #b7791f;
+  --shade: 0 0 0;
+  --shelf-a: #1d1c22;
+  --shelf-b: #18171c;
+  --ledge-a: #2c2925;
+  --ledge-b: #24221f;
+  --lip-a: #2f2c28;
+  --lip-b: #1f1d1a;
+  --lip-hi: rgba(255, 255, 255, 0.06);
+  --leaf-a: #d8cfbc;
+  --leaf-b: #a89e89;
+  --skeleton: #24232a;
+  --skeleton-hi: #2e2d35;
+  --hero: linear-gradient(120deg, #1c1b21 0%, #1c1b21 45%, #252136 100%);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-paper: var(--paper);
+  --color-paper-line: var(--paper-line);
+  --color-page-ink: var(--page-ink);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-violet: var(--violet);
+  --color-violet-strong: var(--violet-strong);
+  --color-electric: var(--electric);
+  --color-on-accent: var(--on-accent);
+  --color-cite: var(--cite);
+  --color-cite-ink: var(--cite-ink);
+  --color-speak: var(--speak);
+  --color-speak-ink: var(--speak-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --font-sans: var(--font-geist-sans), var(--font-telugu);
+  --font-serif: Georgia, "Iowan Old Style", "Times New Roman", var(--font-telugu), serif;
+}
+
+@utility shadow-pop {
+  box-shadow: 0 24px 56px -22px rgb(var(--shade) / 0.5), 0 2px 6px rgb(var(--shade) / 0.06);
+}
+
+@utility shadow-card {
+  box-shadow: 0 24px 60px -40px rgb(var(--shade) / 0.4);
+}
+
+@utility shadow-raise {
+  box-shadow: 0 1px 2px rgb(var(--shade) / 0.06), 0 4px 12px -6px rgb(var(--shade) / 0.18);
+}
+
+@utility shadow-spread {
+  box-shadow: 0 28px 56px -30px rgb(var(--shade) / 0.5), 0 2px 6px rgb(var(--shade) / 0.06);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), var(--font-telugu), system-ui, sans-serif;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+@layer base {
+  :where(button, a, [role="button"], input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--violet);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--violet) 28%, transparent);
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 8px;
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.shelf-book {
+  --s: 1;
+  --w: calc(var(--bw) * var(--s) * 1px);
+  --h: calc(var(--bh) * var(--s) * 1px);
+  --d: calc(var(--bd) * var(--s) * 1px);
+  perspective: 1400px;
+  width: calc(var(--w) * 0.93 + var(--d) * 0.36);
+  height: var(--h);
+}
+
+.shelf-hero .shelf-book {
+  --s: 1.1;
+}
+
+@media (max-width: 640px) {
+  .shelf-book {
+    --s: 0.72;
+  }
+  .shelf-hero .shelf-book {
+    --s: 0.82;
+  }
+}
+
+.shelf-volume {
+  position: absolute;
+  inset: 0 auto auto calc(var(--d) * 0.42);
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+  transform: rotateY(26deg);
+  transform-origin: 50% 100%;
+  transition: transform 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.shelf-book[data-active="true"] .shelf-volume {
+  transform: translateY(calc(-16px * var(--s))) rotateY(9deg) rotateX(3deg);
+}
+
+.shelf-face {
+  position: absolute;
+  backface-visibility: hidden;
+}
+
+.shelf-front {
+  inset: 0;
+  transform: translateZ(calc(var(--d) / 2));
+  border-radius: 2px 5px 5px 2px;
+  overflow: hidden;
+}
+
+.shelf-spine {
+  top: 0;
+  left: calc(50% - var(--d) / 2);
+  width: var(--d);
+  height: 100%;
+  transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+}
+
+.shelf-pages {
+  top: 3px;
+  left: calc(50% - var(--d) / 2);
+  width: calc(var(--d) - 4px);
+  height: calc(100% - 6px);
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2 - 3px));
+  background: repeating-linear-gradient(90deg, var(--leaf-a) 0 1.5px, var(--leaf-b) 1.5px 2.5px);
+}
+
+.shelf-top {
+  left: 0;
+  top: calc(50% - var(--d) / 2);
+  width: calc(100% - 3px);
+  height: calc(var(--d) - 4px);
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2 - 2px));
+  background: linear-gradient(180deg, var(--leaf-b), var(--leaf-a));
+}
+
+/* Chrome rasterizes preserve-3d text blurry at 3x device pixel ratio; flatten there and fake the spine. */
+@media (max-width: 640px), (min-resolution: 2.5dppx) {
+  .shelf-volume {
+    transform-style: flat;
+  }
+  .shelf-spine,
+  .shelf-pages,
+  .shelf-top {
+    display: none;
+  }
+  .shelf-front {
+    box-shadow: inset 7px 0 0 rgba(0, 0, 0, 0.2), inset 8px 0 0 rgba(255, 255, 255, 0.12);
+  }
+}
+
+.shelf-shadow {
+  position: absolute;
+  left: 2%;
+  right: -14%;
+  bottom: -8px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--shade) / 0.32), rgb(var(--shade) / 0));
+  transition: opacity 520ms ease, transform 520ms ease;
+}
+
+.shelf-book[data-active="true"] .shelf-shadow {
+  opacity: 0.55;
+  transform: scaleX(0.9);
+}
+
+.shelf-button:focus-visible {
+  outline: none;
+}
+
+.shelf-button:focus-visible .shelf-front {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--violet);
+}
+
+.shelf-scroll {
+  scrollbar-width: none;
+}
+
+.shelf-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes shelf-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[lang|="te"],
+[lang|="te"] * {
+  letter-spacing: normal;
+}
+
+@keyframes page-turn-next {
+  from {
+    opacity: 0.35;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes page-turn-prev {
+  from {
+    opacity: 0.35;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-turn-next {
+  animation: page-turn-next 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.page-turn-prev {
+  animation: page-turn-prev 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--skeleton) 30%, var(--skeleton-hi) 50%, var(--skeleton) 70%);
+  background-size: 300% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+kbd {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
