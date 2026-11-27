@@ -1,5 +1,5 @@
 import { allLanguages } from "../languageCatalog";
-import { LANGUAGES } from "../languages";
+import { LANGUAGES, MIXED_BASE } from "../languages";
 
 const SCRIPTS: { language: string; test: (code: number) => boolean }[] = [
   { language: "Telugu", test: (c) => c >= 0x0c00 && c <= 0x0c7f },
@@ -62,13 +62,32 @@ export function detectScript(text: string): Detected {
 
 // Returns the language the conversation should now follow: a name, null for "follow the speaker",
 // or undefined when this utterance gives no reason to change.
+const ROMANIZED: Record<string, RegExp> = {
+  Tenglish: /\b(ante|enti|entidi|emiti|cheppu|cheppandi|ela|elaa|naaku|nenu|ledu|undi|unnadi|ardham|kaledu|kada|kadha|enduku|avunu|inka|chala|chaala|chudu)\b/gi,
+  Hinglish: /\b(kya|hai|hain|kaise|kyun|kyon|samjhao|samajh|mujhe|nahi|nahin|matlab|batao|karo|hota|hoti|kaun|yeh|accha|acha)\b/gi,
+};
+
+export function romanizedMix(text: string): string | null {
+  if (detectScript(text).kind !== "latin") return null;
+  let best: string | null = null;
+  let top = 0;
+  for (const [language, pattern] of Object.entries(ROMANIZED)) {
+    const hits = text.match(pattern)?.length ?? 0;
+    if (hits > top) [best, top] = [language, hits];
+  }
+  return best;
+}
+
 export function nextLanguage(text: string, current: string | null): string | null | undefined {
+  const mixed = romanizedMix(text);
+  if (mixed) return current === mixed ? undefined : mixed;
   const detected = detectScript(text);
   if (detected.kind === "unknown") return undefined;
 
   if (detected.kind === "language") {
     const family = SAME_SCRIPT[detected.language] ?? [detected.language];
-    return current && family.includes(current) ? undefined : detected.language;
+    const base = current ? MIXED_BASE[current] : undefined;
+    return current && (family.includes(current) || (base && family.includes(base))) ? undefined : detected.language;
   }
 
   if (!current || LATIN_LANGUAGES.includes(current)) return undefined;

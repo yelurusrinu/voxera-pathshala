@@ -40,7 +40,7 @@ import {
 } from "@/lib/context/manager";
 import { asksToStart, isResetRequest, isStopRequest } from "@/lib/context/commands";
 import { nextStartsChapter } from "@/lib/context/reading";
-import { findLanguage } from "@/lib/languages";
+import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
 import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 import { alreadyChecked, detectLearner, finishedChapter, ideaOf, isSkip } from "@/lib/study";
@@ -135,8 +135,13 @@ const GUIDED_NOTE =
 const CHAPTER_END_NOTE =
   "Not read: the chapter has ended. Say in one short sentence that this chapter is finished, without asking anything, and wait silently until the listener speaks.";
 
+const sessionKey = (language: string | null) => `${findLanguage(language)?.code ?? "en"}${isMixed(language) ? "+mixed" : ""}`;
+
+const OUTSIDE_UNIT_NOTE =
+  "This is not in the textbook. Still help the learner: explain it yourself in two or three simple sentences with one everyday example, and say in a few words that it goes beyond this lesson.";
+
 const studyCheckNote = (idea: string) =>
-  `Not read: the lesson "${idea}" has ended. Before going on, ask the learner in one short, friendly question to explain in their own words what ${idea} means. Do not answer it yourself and do not call any tool; wait for their answer. When they answer, tell them kindly what was right, add anything important they missed, then ask whether to go on.`;
+  `Not read: the lesson "${idea}" has ended. Before going on, ask the learner in one short, friendly question to explain the main idea of this lesson in their own words. Do not answer it yourself and do not call any tool; wait for their answer. When they answer, tell them kindly what was right, add anything important they missed, then ask whether to go on.`;
 
 const RESUMED_NOTE =
   "[App note: the connection was renewed while you were reading, and the listener heard up to their saved place. Carry on reading now with read_passage from=next. Do not apologise or mention the connection.]";
@@ -611,12 +616,12 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
             body: JSON.stringify({
               bookId: currentBook.id,
               name,
-              args,
+              args: currentBook.kind === "textbook" && name === "search_book" ? { ...args, scope: "whole_book" } : args,
               state: {
                 position: state.position,
                 lastBlockSize: state.lastBlockSize,
                 furthestRead: state.furthestRead,
-                spoilerGuard: state.spoilerGuard,
+                spoilerGuard: currentBook.kind === "textbook" ? false : state.spoilerGuard,
                 resumeOffset: state.resumeOffset,
               },
             }),
@@ -650,6 +655,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
             pendingEvidence.current = { passages: data.passages, searched: true };
             setCited(data.passages.map((p) => p.chunkIndex));
             if (data.passages[0]) focusOn(data.passages[0].chunkIndex);
+            if (currentBook.kind === "textbook" && data.passages.length === 0) return { ...data.result, note: OUTSIDE_UNIT_NOTE };
           } else if (data.passages[0]) {
             setCited([]);
             focusOn(data.passages[0].chunkIndex);
@@ -1032,6 +1038,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         transport = createTransport(grant, guarded, {
           instructions: sessionInstructions,
           languageCode: findLanguage(ctxRef.current.language)?.code ?? null,
+          mixed: isMixed(ctxRef.current.language),
           tools: TOOL_DEFINITIONS,
           mint,
         });
@@ -1045,7 +1052,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         sessionVoice.current = grant.voice;
         readsSinceListener.current = 0;
         halted.current = false;
-        sessionLanguage.current = findLanguage(ctxRef.current.language)?.code ?? "en";
+        sessionLanguage.current = sessionKey(ctxRef.current.language);
         lastInstructions.current = sessionInstructions;
         starting.current = false;
         transport.setMuted(Boolean(opts.startMuted));
@@ -1194,7 +1201,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   useEffect(() => {
     const transport = transportRef.current;
     if (!transport?.fixedLanguage) return;
-    const code = findLanguage(ctx.language)?.code ?? "en";
+    const code = sessionKey(ctx.language);
     if (code === sessionLanguage.current) return;
     sessionLanguage.current = code;
     const id = setTimeout(() => restartRef.current(ctx.language), 0);

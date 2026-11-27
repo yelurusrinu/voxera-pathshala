@@ -176,6 +176,13 @@ describe("catalog", () => {
   const expected: Record<string, { chapters: number; first: string; opens: string }> = {
     "photosynthesis": { chapters: 5, first: "Lesson 1 — How do plants get their food?", opens: "Every living thing needs food." },
     "percentages-interest": { chapters: 6, first: "Lesson 1 — What is a percentage?", opens: "\"Per cent\" means \"out of a hundred\"." },
+    "motion-newton": { chapters: 5, first: "Lesson 1 — Distance, time and speed", opens: "When a bus moves from one stop to the next" },
+    "light": { chapters: 5, first: "Lesson 1 — Light travels in straight lines", opens: "We see objects when light from them enters our eyes." },
+    "acids-bases-salts": { chapters: 5, first: "Lesson 1 — Sour and bitter: acids and bases around us", opens: "Lemon, curd, tamarind and raw mango taste sour." },
+    "digestion": { chapters: 5, first: "Lesson 1 — Why we digest food", opens: "The food we eat, like rice, dal, chapati and vegetables" },
+    "nutrition": { chapters: 5, first: "Lesson 1 — What is in our food?", opens: "The food we eat contains substances our body needs" },
+    "freedom-struggle": { chapters: 5, first: "Lesson 1 — The revolt of 1857", opens: "The English East India Company came to India to trade" },
+    "monsoon": { chapters: 5, first: "Lesson 1 — What is a monsoon?", opens: "The word monsoon comes from the Arabic word mausim" },
     "electricity-basics": { chapters: 5, first: "Lesson 1 — What is electric current?", opens: "Everything around us is made of tiny particles" },
     "constitution-for-students": { chapters: 11, first: "Preamble", opens: "WE, THE PEOPLE OF INDIA" },
   };

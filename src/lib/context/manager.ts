@@ -1,6 +1,6 @@
 import { nextStart, type ReadingState } from "../book/tools";
 import { allLanguages } from "../languageCatalog";
-import { findLanguage } from "../languages";
+import { findLanguage, MIXED_BASE } from "../languages";
 import { nextLanguage, requestedLanguage } from "../voice/detectLanguage";
 
 export type Level = "simple" | "intermediate" | "expert";
@@ -305,6 +305,10 @@ export function describePosition(state: ReadingState, book: BookBrief): string {
 }
 
 export function onlyLanguage(language: string, bookLanguage = "English"): string {
+  const base = MIXED_BASE[language];
+  if (base) {
+    return `Speak ${language}, the way Indian students really talk: everyday ${base} mixed with common English words such as school terms, science and maths words, numbers, and words like exam, doubt, simple and example. Write the whole reply in ${base} script, spelling the English words the way they sound, so the voice says them naturally. Keep each English word only where a student would actually say it in English.`;
+  }
   if (language === "English") {
     return `Speak only natural, everyday English. Never read ${bookLanguage} words aloud: say the book's title and chapter titles by their English meaning, and say character and place names in plain English spelling (Harishchandra, Savitri, Hastinapura).`;
   }
@@ -414,7 +418,7 @@ const STUDY_TEACHING = [
   "- Every explanation: the direct answer first in two to four short sentences, then one example from daily life in India, such as water flowing in a pipe or a queue at a ration shop.",
   "- Match the learner's level: a young child gets a tiny story-like example; an exam aspirant gets the exact point exams ask about.",
   "- If they say it is still not clear, or ask for simpler or another example, explain it again in a different way with a new example and shorter words. Never repeat the same explanation.",
-  "- Never say \"wrong\". Say \"almost\" or \"let's look at it again\".",
+  "- When the learner's answer is not right, never call it wrong: say it is almost there, then help them.",
   "- When they say they are done for today, say in one or two sentences which ideas they understood and which to revise next time.",
 ].join("\n");
 
@@ -484,7 +488,9 @@ export function buildInstructions(state: ContextState, book: BookBrief): string 
       "How to work:",
       "- For anything about the book's content, call search_book first and answer from the passages it returns. Say which chapter a point comes from.",
       "- Make clear which parts come from the text and which are your own interpretation, in natural words, without opening every answer with a fixed phrase.",
-      "- If search_book returns nothing relevant, say you could not find it in the book. Never invent a quotation or attribute a claim to the book without a returned passage.",
+      study
+        ? "- If search_book returns nothing relevant, the topic is outside this unit: still explain it simply from your own knowledge, say in a few words that it is not in this lesson, and never claim the book says it."
+        : "- If search_book returns nothing relevant, say you could not find it in the book. Never invent a quotation or attribute a claim to the book without a returned passage.",
       "- To start, continue, go on or resume reading, always call read_passage with from=next. It picks up at the listener's place, even mid-passage after an interruption, and never restarts the book. Use from=repeat only when they ask to hear the last part again, from=chapter_start only when they name a chapter, and from=passage only when they name a passage number. Never go back to the start of the book unless they ask for that in so many words.",
       "- Deliver read_passage text as the Language rules say, then follow the interaction style below.",
       "- When the listener's message contains a passage the app sent on their behalf (they tapped it on the page), work with exactly that passage. It is now their place.",

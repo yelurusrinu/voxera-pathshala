@@ -222,3 +222,18 @@ def describe(d: Delivery) -> str:
     volume = "almost in a whisper" if d.energy < 0.6 else "softly" if d.energy < 0.9 else "clearly"
     return (f"A calm, natural storyteller with {pitch} pitch speaks {volume} and {pace}, in a relaxed conversational way; "
             f"the delivery is {feel}, never theatrical. Very clear, close-sounding audio with no background noise.")
+
+
+LATIN_TOKEN = re.compile(r"[A-Za-z]")
+
+
+# MMS has one voice per language, so a Tenglish sentence is spoken run by run: English words by the English voice.
+def script_runs(text: str) -> list[str]:
+    runs: list[tuple[bool, list[str]]] = []
+    for token in text.split():
+        latin = bool(LATIN_TOKEN.search(token))
+        if runs and runs[-1][0] == latin:
+            runs[-1][1].append(token)
+        else:
+            runs.append((latin, [token]))
+    return [" ".join(tokens) for _, tokens in runs]

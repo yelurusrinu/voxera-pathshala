@@ -33,7 +33,7 @@ cp .env.example .env.local             # local URLs only; no keys
 pnpm dev                               # in another terminal: http://localhost:3211
 ```
 
-Open **http://localhost:3211**, pick **Science**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
+Open **http://localhost:3211**, pick **Biology**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
 
 ## Try saying
 
@@ -62,11 +62,20 @@ Browser (Next.js)                         local-voice/ (Python, ws://127.0.0.1:8
 - Answers are grounded in the book. The model searches the text, the passages it used are highlighted, and it is told to say when the book doesn't cover something.
 - The small local model is not trusted with bookkeeping. The **app** detects the learner's class, decides when a lesson has ended, and asks a separate local call to grade the explain-back answer.
 
-## Languages
+## Languages, including Tenglish and Hinglish
 
-English, Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Urdu. Voxera answers in whatever language you speak, and keeps the conversation in Telugu even when you mix in English words ("photosynthesis ante enti?").
+English, Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Urdu, plus **Tenglish** and **Hinglish**, the way students actually talk:
 
-Known limit: with the small 2B local model, Telugu and Hindi explanations are weaker than English ones.
+> *"Chlorophyll అంటే, plants లో ఉండే green substance. ఇది sunlight energy ని traps చేస్తుంది."*
+> *"Chlorophyll woh green substance hai jo leaves mein hota hai. Yeh sunlight ki energy ko trap karta hai."*
+
+Voxera switches to Tenglish or Hinglish when you speak or type that way ("photosynthesis ante enti?", "Article 21 kya hai? samjhao"), or when you ask ("Tenglish lo cheppu", "Hinglish mein samjhao"), or from the language menu. It answers in whatever language you use and keeps the conversation going even when you mix in English words.
+
+## Known limits
+
+- The local model is small (2B parameters), so Telugu and Hindi explanations are weaker than English ones.
+- For a question outside the textbook it sometimes says it will explain but stops short.
+- With the fallback MMS voices, a Tenglish or Hinglish sentence switches between an English voice and a Telugu or Hindi voice mid-sentence. The Indic Parler voice (below) speaks mixed sentences in one voice.
 
 ## Voice
 
@@ -78,11 +87,18 @@ Every book is a study unit, labelled by subject and class, and is legally sharea
 
 | Subject | Unit | Class | Language | Source |
 |---|---|---|---|---|
-| Science | Photosynthesis: How Plants Make Food | 7 | English | Written for this project (MIT) |
-| Science | కిరణజన్య సంయోగక్రియ (Photosynthesis) | 7 | Telugu | Written for this project (MIT) |
-| Science | Electricity: Current, Resistance and Safety | 10 | English | Written for this project (MIT) |
+| Physics | Motion and Newton's Laws | 9 | English | Written for this project (MIT) |
+| Physics | Light: Shadows, Mirrors and Colours | 7–8 | English | Written for this project (MIT) |
+| Physics | Electricity: Current, Resistance and Safety | 10 | English | Written for this project (MIT) |
+| Chemistry | Acids, Bases and Salts | 7–10 | English | Written for this project (MIT) |
+| Biology | Photosynthesis: How Plants Make Food | 7 | English | Written for this project (MIT) |
+| Biology | కిరణజన్య సంయోగక్రియ (Photosynthesis) | 7 | Telugu | Written for this project (MIT) |
+| Biology | Digestion in Humans | 7 | English | Written for this project (MIT) |
+| Health | Food, Nutrition and a Balanced Diet | 6 | English | Written for this project (MIT) |
 | Maths | Percentages, Profit and Simple Interest | 7–8 | English | Written for this project (MIT) |
-| Social studies | Our Constitution: Preamble, Rights (Art. 14–21A) and Duties (Art. 51A) | 8–10, exams | English | Constitution of India, text as on 9 Sep 2020, via Wikisource (public domain) |
+| History | India's Freedom Struggle, 1857–1947 | 8 | English | Written for this project (MIT) |
+| Geography | The Indian Monsoon and Our Crops | 9 | English | Written for this project (MIT) |
+| Civics | Our Constitution: Preamble, Rights (Art. 14–21A) and Duties (Art. 51A) | 8–10, exams | English | Constitution of India, text as on 9 Sep 2020, via Wikisource (public domain) |
 | Telugu reading | భారత నీతికథలు, ఆర్యకథానిధి | 4 and up | Telugu | Telugu Wikisource (public domain); Voxera retells the old literary Telugu in everyday Telugu |
 
 Teachers and students can add their own notes or books (.txt or .epub) from the shelf.
@@ -90,8 +106,8 @@ Teachers and students can add their own notes or books (.txt or .epub) from the 
 ## Tests
 
 ```bash
-pnpm test                                                        # 222 tests
-cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 54 tests
+pnpm test                                                        # 235 tests
+cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 57 tests
 ```
 
 ## Licence

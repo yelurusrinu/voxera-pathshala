@@ -70,6 +70,7 @@ export class LocalTransport implements VoiceTransport {
           instructions: this.opts.instructions,
           tools: this.opts.tools,
           language: this.opts.languageCode,
+          mixed: this.opts.mixed ?? false,
         });
 
       ws.onmessage = (e) => {

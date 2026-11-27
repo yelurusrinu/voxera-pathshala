@@ -6,12 +6,15 @@ export interface LanguageOption {
   code: string;
   native: string;
   startPrompt: string;
+  mixed?: boolean;
 }
 
 export const LANGUAGES: LanguageOption[] = [
   { value: "English", code: "en", native: "English", startPrompt: "Yes, start reading" },
   { value: "Telugu", code: "te", native: "తెలుగు", startPrompt: "అవును, తెలుగులో వివరించు" },
   { value: "Hindi", code: "hi", native: "हिन्दी", startPrompt: "हाँ, हिंदी में समझाओ" },
+  { value: "Tenglish", code: "te", native: "Tenglish", startPrompt: "Tenglish lo cheppu", mixed: true },
+  { value: "Hinglish", code: "hi", native: "Hinglish", startPrompt: "Hinglish mein samjhao", mixed: true },
   { value: "Tamil", code: "ta", native: "தமிழ்", startPrompt: "ஆம், தமிழில் விளக்கு" },
   { value: "Kannada", code: "kn", native: "ಕನ್ನಡ", startPrompt: "ಹೌದು, ಕನ್ನಡದಲ್ಲಿ ವಿವರಿಸು" },
   { value: "Malayalam", code: "ml", native: "മലയാളം", startPrompt: "അതെ, മലയാളത്തിൽ വിശദീകരിക്കൂ" },
@@ -37,6 +40,12 @@ export function findLanguage(value: string | null | undefined): LanguageOption |
   if (known) return known;
   const entry = findCatalogLanguage(wanted);
   return entry ? { value: entry.name, code: entry.code, native: entry.native, startPrompt: LANGUAGES[0].startPrompt } : undefined;
+}
+
+export const MIXED_BASE: Record<string, string> = { Tenglish: "Telugu", Hinglish: "Hindi" };
+
+export function isMixed(language: string | null | undefined): boolean {
+  return Boolean(language && MIXED_BASE[language]);
 }
 
 const KEY = "voxera:language";

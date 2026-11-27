@@ -23,6 +23,7 @@ class Route:
     fast_stt: bool
     text_tools: bool
     language_note: str
+    mixed: bool = False
 
 
 # Measured on gemma4:e2b with the app prompt: plain tool calling started reading 1 time in 4;
@@ -47,7 +48,19 @@ ACTION: <one action written as name{{argument:value}}, or none>
 - You only talk, greet or explain from what was already read: ACTION: none"""
 
 
-def route(language: str | None) -> Route:
+MIXED = {"te": ("Tenglish", "Telugu"), "hi": ("Hinglish", "Hindi")}
+
+
+def mixed_note(language: str) -> str:
+    mix, base = MIXED[language]
+    script = NAMES[language].split("(")[1].rstrip(")")
+    return (f"\n\nLanguage for this session: {mix}, the way Indian students really talk: everyday {base} mixed with common "
+            f"English words such as school terms, science and maths words, numbers and words like exam, doubt, simple and example. "
+            f"Write every reply entirely in {base} script ({script}), including the English words, spelled the way they sound "
+            f"(for example ఫోటోసింథసిస్, एग्ज़ाम), so the voice says them naturally. Keep sentences short and spoken.")
+
+
+def route(language: str | None, mixed: bool = False) -> Route:
     indic = language in INDIC
     llm = os.environ.get(f"LOCAL_LLM_{(language or '').upper()}") or (INDIC_LLM if indic else GENERAL_LLM)
     note = ""
@@ -57,7 +70,10 @@ def route(language: str | None) -> Route:
                 f"even when the book, a tool result or an app note is in English. Use no English or other foreign words, "
                 f"not even transliterated: translate book and chapter titles by meaning, and write names of people and "
                 f"places in {name} script.")
-    return Route(language, llm, language == "en", llm.startswith("gemma4"), note)
+    mixed = mixed and language in MIXED
+    if mixed:
+        note = mixed_note(language)
+    return Route(language, llm, language == "en", llm.startswith("gemma4"), note, mixed)
 
 
 STRING = "<|\"|>"
@@ -108,7 +124,7 @@ def drop_latin(text: str) -> str:
 CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
-def scrub(text: str, indic: bool, language: str | None = None) -> str:
+def scrub(text: str, indic: bool, language: str | None = None, mixed: bool = False) -> str:
     text = CONTROL_CHARS.sub("", text)
     text = NARRATION_MARKER.sub("", LEAD_LABEL.sub("", SAY.sub("", text)))
     text = THEN_JOIN.sub(r"\1. ", text)
@@ -117,7 +133,7 @@ def scrub(text: str, indic: bool, language: str | None = None) -> str:
         text = FOREIGN.sub("", text)
         if pattern := other_indic_scripts(language):
             text = pattern.sub("", text)
-        if language in INDIC:
+        if language in INDIC and not mixed:
             text = drop_latin(text)
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 

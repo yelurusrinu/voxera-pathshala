@@ -14,6 +14,15 @@ def run(chunks):
 
 
 class RouteTest(unittest.TestCase):
+    def test_tenglish_and_hinglish_allow_english_words_in_native_script(self):
+        te = routing.route("te", mixed=True)
+        self.assertIn("Tenglish", te.language_note)
+        self.assertIn("Telugu script", te.language_note)
+        self.assertNotIn("Use no English", te.language_note)
+        self.assertIn("Hinglish", routing.route("hi", mixed=True).language_note)
+        self.assertIn("Use no English", routing.route("te").language_note)
+        self.assertEqual(routing.route("ta", mixed=True).language_note, routing.route("ta").language_note)
+
     def test_indian_languages_use_the_indic_model_and_a_language_note(self):
         r = route("te")
         self.assertEqual((r.llm, r.fast_stt, r.text_tools), ("gemma4:e2b", False, True))
@@ -198,6 +207,11 @@ class OptionsTest(unittest.TestCase):
 
 
 class ScrubTest(unittest.TestCase):
+    def test_keeps_english_words_in_tenglish(self):
+        said = "chlorophyll అంటే ఆకులో ఉండే green pigment."
+        self.assertEqual(routing.scrub(said, True, "te", mixed=True), said)
+        self.assertEqual(routing.scrub(said, True, "te"), "అంటే ఆకులో ఉండే.")
+
     def test_drops_sinhala_from_telugu(self):
         said = "అది మనం ఇంట్లో ఎలా వస్తువులకి వస్తుంది කියලා చూద్దాం."
         self.assertEqual(routing.scrub(said, True, "te"), "అది మనం ఇంట్లో ఎలా వస్తువులకి వస్తుంది చూద్దాం.")

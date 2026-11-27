@@ -12,6 +12,11 @@ def plan(*texts):
 
 
 class PlannerTest(unittest.TestCase):
+    def test_script_runs_split_english_words_from_telugu(self):
+        self.assertEqual(prosody.script_runs("chlorophyll అంటే ఆకులో ఉండే green pigment."),
+                         ["chlorophyll", "అంటే ఆకులో ఉండే", "green pigment."])
+        self.assertEqual(prosody.script_runs("అంతా తెలుగే."), ["అంతా తెలుగే."])
+
     def test_punctuation_sets_pauses(self):
         segs = plan("She paused, then spoke; it ended.")
         self.assertEqual([s.delivery.pause_ms for s in segs], [160, 260, 420])

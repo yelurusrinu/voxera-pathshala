@@ -84,8 +84,10 @@ class Synthesizer:
             parts: list[np.ndarray] = []
             rate = 16000
             for segment in self.planner.plan(text):
-                audio, rate = self._render(segment, session_language)
-                parts.append(prosody.shape(audio, rate, segment.delivery))
+                runs = prosody.script_runs(segment.text) if self.name == "mms" else [segment.text]
+                for run in runs or [segment.text]:
+                    audio, rate = self._render(prosody.Segment(run, segment.delivery), session_language)
+                    parts.append(prosody.shape(audio, rate, segment.delivery))
             if DEVICE == "mps":
                 torch.mps.empty_cache()
             if not parts:

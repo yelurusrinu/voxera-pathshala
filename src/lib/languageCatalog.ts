@@ -33,10 +33,17 @@ export function catalogLanguage(code: string): CatalogLanguage {
   return entry;
 }
 
+export const MIXED_LANGUAGES: CatalogLanguage[] = [
+  { code: "te", name: "Tenglish", native: "Tenglish · తెలుగు + English" },
+  { code: "hi", name: "Hinglish", native: "Hinglish · हिन्दी + English" },
+];
+
 export function engineLanguages(provider: Provider): CatalogLanguage[] {
-  return ENGINE_LANGUAGE_CODES[provider]
+  const plain = ENGINE_LANGUAGE_CODES[provider]
     .map(catalogLanguage)
     .sort((a, b) => (a.code === "en" ? -1 : b.code === "en" ? 1 : a.name.localeCompare(b.name)));
+  const mixed = MIXED_LANGUAGES.filter((m) => ENGINE_LANGUAGE_CODES[provider].includes(m.code));
+  return [plain[0], ...mixed, ...plain.slice(1)];
 }
 
 let all: CatalogLanguage[] | null = null;
@@ -49,7 +56,7 @@ export function allLanguages(): CatalogLanguage[] {
       const entry = catalogLanguage(code);
       if (!byName.has(entry.name.toLowerCase())) byName.set(entry.name.toLowerCase(), entry);
     }
-    all = [...byName.values()];
+    all = [...byName.values(), ...MIXED_LANGUAGES];
   }
   return all;
 }
@@ -64,5 +71,5 @@ export function engineSupports(provider: Provider, language: string | null): boo
   if (!language) return true;
   const entry = findCatalogLanguage(language);
   if (!entry) return false;
-  return ENGINE_LANGUAGE_CODES[provider].some((code) => catalogLanguage(code).name === entry.name);
+  return engineLanguages(provider).some((l) => l.name === entry.name);
 }

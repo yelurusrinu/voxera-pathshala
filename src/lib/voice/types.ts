@@ -68,6 +68,7 @@ export interface SessionGrant {
 export interface TransportOptions {
   instructions: string;
   languageCode: string | null;
+  mixed?: boolean;
   tools: ToolDefinition[];
   mint: () => Promise<SessionGrant>;
 }

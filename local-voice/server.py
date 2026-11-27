@@ -366,7 +366,7 @@ class Session:
                     buffer += piece
                     parts = SENTENCE_END.split(buffer)
                     for done in parts[:-1]:
-                        if spoken := routing.scrub(clean(done), indic, self.language):
+                        if spoken := routing.scrub(clean(done), indic, self.language, self.route.mixed):
                             sentences.put_nowait(spoken)
                             last_sentence = spoken
                     buffer = parts[-1]
@@ -381,7 +381,7 @@ class Session:
                             args["options"] = routing.clean_options(args["options"], indic, self.language)
                     calls = routing.valid_calls(written_calls, self.tools)
                     log(f"parsed {len(calls)} text tool call(s): {[c['function']['name'] for c in calls]}")
-            if spoken := routing.scrub(clean(buffer), indic, self.language):
+            if spoken := routing.scrub(clean(buffer), indic, self.language, self.route.mixed):
                 sentences.put_nowait(spoken)
                 last_sentence = spoken
             sentences.put_nowait(None)
@@ -617,7 +617,7 @@ class Session:
         if kind == "setup":
             self.tools = msg.get("tools", [])
             self.language = msg.get("language")
-            self.route = routing.route(self.language)
+            self.route = routing.route(self.language, bool(msg.get("mixed")))
             self.latest_instructions = msg.get("instructions", "")
             self.instructions = self.latest_instructions + self.route.language_note
             if self.route.text_tools:
