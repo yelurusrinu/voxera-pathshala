@@ -13,6 +13,7 @@ export function pdfLines(pages: string[]): string[] {
 
   const out: string[] = [];
   let para = "";
+  let lastHeading = "";
   const flush = () => {
     if (para) out.push(para, "");
     para = "";
@@ -22,6 +23,8 @@ export function pdfLines(pages: string[]): string[] {
       const line = lines[i];
       if (isPageNumber(line) || repeated(line)) continue;
       if (isHeading(line)) {
+        if (line === lastHeading) continue;
+        lastHeading = line;
         flush();
         const rest = lines[i + 1];
         const wrapped = rest && rest.length < 60 && /^\p{Ll}/u.test(rest) && !/[.?!]$/.test(line);

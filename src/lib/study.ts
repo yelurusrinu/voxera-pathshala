@@ -51,17 +51,25 @@ export const isSkip = (text: string) =>
   /^(go on|continue|next|skip|later|not now|no|carry on|move on|చెప్పు|ముందుకు|ఆగు|आगे|अगला|बाद में)(?:[\s.!?,]|$)/i.test(text.trim());
 
 // The sources are also run by Python's re in local-voice (armed notes): keep them to syntax both accept.
-const TEST_REQUEST = /\b(chapter|unit|full|whole|mock|book) test\b|\b(test|quiz) me on (the )?(whole|full|entire|complete)|\bwhole[- ]book\b|\bexam practice\b|పూర్తి పరీక్ష|చాప్టర్ టెస్ట్|पूरा टेस्ट|चैप्टर टेस्ट|पूरे पाठ/i;
-const CARDS_REQUEST = /\bflash ?cards?\b|\bkey ?words\b|\bword (drill|practice)\b|ఫ్లాష్ ?కార్డ్|ముఖ్య పదాలు|फ्लैश ?कार्ड|मुख्य शब्द/i;
-const QUIZ_REQUEST = /\b(quiz|test) me\b|\bquiz\b|\bask me (some )?questions\b|\bpractice questions\b|ప్రశ్నలు అడుగు|క్విజ్|పరీక్ష పెట్టు|टेस्ट ले|सवाल पूछ|क्विज़|क्विज/i;
-const REVISE_REQUEST = /\brevis(e|ion)\b|\bweak (topics|ideas|areas|points)\b|రివిజన్|రివైజ్|మళ్ళీ నేర్పు|दोहरा|रिवीजन|रिवाइज/i;
+const TEST_REQUEST = /\b(chapter|unit|full|whole|mock|book) test\b|\b(test|quiz) me on (the )?(whole|full|entire|complete)\b|పూర్తి పరీక్ష|చాప్టర్ టెస్ట్|पूरा टेस्ट|चैप्टर टेस्ट/i;
+const CARDS_REQUEST = /\bflash ?cards?\b|\b(key ?words?|word) (drill|practice|quiz)\b|\bdrill me\b|ఫ్లాష్ ?కార్డ్|फ्लैश ?कार्ड/i;
+const QUIZ_REQUEST =
+  /\b(quiz|test) me\b|\b(give|start|take|do|have) (me )?(a |the |one more )?quiz\b|\bask me (some )?questions\b|\bpractice questions\b|ప్రశ్నలు అడుగు|క్విజ్ (పెట్టు|ఇవ్వు|చేయి)|పరీక్ష పెట్టు|टेस्ट लो|मुझसे सवाल पूछ|क्विज़? (दो|लो|करो)|\bquiz (do|lo|karo|pettu)\b/i;
+const REVISE_REQUEST = /\brevise (my|the|weak|again|it|this)\b|\b(let'?s|start|do|begin) (a )?revision\b|\bweak (topics|ideas|areas|points)\b|రివిజన్|రివైజ్|रिवीजन|रिवाइज/i;
+
+const REQUESTS: [DrillKind, RegExp][] = [
+  ["test", TEST_REQUEST],
+  ["cards", CARDS_REQUEST],
+  ["quiz", QUIZ_REQUEST],
+  ["revise", REVISE_REQUEST],
+];
+
+export function drillRequests(text: string): DrillKind[] {
+  return REQUESTS.filter(([, pattern]) => pattern.test(text)).map(([kind]) => kind);
+}
 
 export function drillRequest(text: string): DrillKind | null {
-  if (TEST_REQUEST.test(text)) return "test";
-  if (CARDS_REQUEST.test(text)) return "cards";
-  if (QUIZ_REQUEST.test(text)) return "quiz";
-  if (REVISE_REQUEST.test(text)) return "revise";
-  return null;
+  return drillRequests(text)[0] ?? null;
 }
 
 export const isQuizRequest = (text: string) => drillRequest(text) === "quiz";
@@ -90,16 +98,17 @@ export function cardQuestion(term: string, language: string): string {
 export function buildDrill(kind: DrillKind, state: ContextState, book: BookBrief, chapter: number, given?: DrillItem[]): Drill | null {
   const lesson = book.chapters[chapter];
   if (kind === "revise") {
+    const bank = new Map(book.chapters.flatMap((_, i) => (book.notes?.[i]?.quiz ?? []).map((x) => [x.q, asItem(x, i)] as const)));
     const weak = toRevise(state)
       .slice(0, MAX_DRILL)
-      .map((c) => ({ idea: c.idea, chapter: Math.max(0, book.chapters.findIndex((ch) => c.chunk >= ch.firstChunk && c.chunk <= ch.lastChunk)) }));
+      .map((c) => bank.get(c.idea) ?? { idea: c.idea, chapter: Math.max(0, book.chapters.findIndex((ch) => c.chunk >= ch.firstChunk && c.chunk <= ch.lastChunk)) });
     return weak.length ? { kind, items: weak, next: 0, title: "Revise weak topics" } : null;
   }
   if (kind === "test") {
     const lessons = book.chapters.map((_, i) => (book.notes?.[i]?.quiz ?? []).map((x) => asItem(x, i))).filter((l) => l.length);
     const per = lessons.length > MAX_TEST / 2 ? 1 : 2;
     const items = lessons.flatMap((l) => l.slice(0, per)).slice(0, MAX_TEST);
-    return items.length ? { kind, items, next: 0, title: `Chapter test: ${book.title}` } : null;
+    return items.length ? { kind, items, next: 0, title: `Whole-book test: ${book.title}` } : null;
   }
   if (!lesson) return null;
   const title = `${kind === "cards" ? "Flashcards" : "Quiz"}: ${ideaOf(lesson)}`;
@@ -128,9 +137,7 @@ const NO_TOOLS = "Do not call any tool.";
 
 export function drillStartNote(drill: Drill): string {
   const first = drill.items[0];
-  if (drill.kind === "revise") {
-    return `Start revision now: explain "${first.idea}" again simply, in a new way with a fresh everyday example, ${CHECK_QUESTION} ${NO_TOOLS}`;
-  }
+  if (drill.kind === "revise") return `Start revision now: ${reviseTeach(first, 1)} ${NO_TOOLS}`;
   const name = DRILL_NAME[drill.kind];
   const count = drill.items.length;
   return first.q
@@ -142,9 +149,9 @@ export function quizStartNote(lesson: string, first: QuizItem | undefined): stri
   return drillStartNote({ kind: "quiz", next: 0, items: [first ? asItem(first, 0) : { idea: lesson, chapter: 0 }] });
 }
 
-export function reviseStartNote(first: string | undefined): string {
+export function reviseStartNote(first: DrillItem | string | undefined): string {
   return first
-    ? drillStartNote({ kind: "revise", next: 0, items: [{ idea: first, chapter: 0 }] })
+    ? drillStartNote({ kind: "revise", next: 0, items: [typeof first === "string" ? { idea: first, chapter: 0 } : first] })
     : `Nothing is marked to revise yet: say so in one sentence and offer a quick quiz. ${NO_TOOLS}`;
 }
 
@@ -154,6 +161,12 @@ export function lessonQuizNote(lesson: string, drill: Drill): string {
     ? `"That is the end of the lesson ${lesson}. Quick quiz: ${drill.items.length} questions, also on your screen. Question 1: ${first.q}"`
     : `"That is the end of the lesson ${lesson}. Quick quiz!" followed by one short question about the lesson`;
   return `Not read: the lesson has ended. Say only this, in the listener's language, and stop: ${line} Do not explain or answer it yourself and do not read out answer choices. ${NO_TOOLS}`;
+}
+
+function reviseTeach(item: DrillItem, n: number): string {
+  return item.q
+    ? `explain the idea behind this question again, simply, with a fresh everyday example, without saying its answer, in at most four sentences. Then say only this question and stop: "Question ${n}: ${item.q}"`
+    : `explain "${item.idea}" again simply, in a new way with a fresh everyday example, ${CHECK_QUESTION}`;
 }
 
 export function verdictNote(result: CheckResult, reason: string | undefined): string {
@@ -178,11 +191,11 @@ function drillStepNote(drill: Drill): string {
         : drill.after === "book-end"
           ? `${finished} Then say the whole book is finished, and that they can take a whole-book test by saying "test me on the whole book".`
           : `${finished} Then ask whether to go on.`;
-  const about = drill.kind === "revise" ? `your question about "${item.idea}"` : item.q ? `question ${k + 1}: "${item.q}"` : "your last question";
+  const about = item.q ? `question ${k + 1}: "${item.q}"` : drill.kind === "revise" ? `your question about "${item.idea}"` : "your last question";
   const then =
     drill.kind === "revise"
       ? next
-        ? `explain "${next.idea}" again simply with a fresh everyday example, ${CHECK_QUESTION}`
+        ? reviseTeach(next, k + 2)
         : done
       : next
         ? next.q
@@ -211,7 +224,7 @@ export function armedNotes(state: ContextState, book: BookBrief): ArmedNote[] {
   }
   const lesson = currentLesson(state, book);
   const notes: ArmedNote[] = [];
-  for (const [kind, pattern] of [["test", TEST_REQUEST], ["cards", CARDS_REQUEST], ["quiz", QUIZ_REQUEST], ["revise", REVISE_REQUEST]] as const) {
+  for (const [kind, pattern] of REQUESTS) {
     const drill = buildDrill(kind, state, book, lesson);
     const text = drill ? drillStartNote(drill) : kind === "revise" ? reviseStartNote(undefined) : null;
     if (text) notes.push({ text, when: pattern.source });

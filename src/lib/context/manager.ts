@@ -60,6 +60,7 @@ export interface Drill {
   results?: (CheckResult | null)[];
   answers?: (string | null)[];
   after?: "next-lesson" | "book-end";
+  run?: number;
   title?: string;
   saved?: boolean;
 }
@@ -270,6 +271,9 @@ export function recordCheck(
   if (result !== "understood") {
     box = 0;
     due = at + REVIEW_DAYS[0] * DAY;
+  } else if (prior && prior.due !== undefined && prior.due > at) {
+    box = prior.box;
+    due = prior.due;
   } else if (prior && (prior.result !== "understood" || prior.due !== undefined)) {
     box = (prior.box ?? 0) + 1;
     due = box < REVIEW_DAYS.length ? at + REVIEW_DAYS[box] * DAY : undefined;
@@ -291,10 +295,13 @@ export function toRevise(state: ContextState, now = Date.now()): Check[] {
 
 export const isDrillActive = (drill: Drill | null | undefined): drill is Drill => !!drill && drill.next < drill.items.length;
 
-export function startDrill(state: ContextState, drill: Drill): ContextState {
-  return drill.items.length
-    ? { ...state, drill: { ...drill, next: 0, results: drill.items.map(() => null), answers: drill.items.map(() => null), saved: false } }
-    : state;
+export function startDrill(state: ContextState, drill: Drill, at = Date.now()): ContextState {
+  if (!drill.items.length) return state;
+  const before = saveTest(state, at);
+  return {
+    ...before,
+    drill: { ...drill, next: 0, results: drill.items.map(() => null), answers: drill.items.map(() => null), saved: false, run: at },
+  };
 }
 
 export function advanceDrill(state: ContextState, answer?: string): ContextState {

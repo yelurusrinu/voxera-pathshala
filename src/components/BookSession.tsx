@@ -541,7 +541,7 @@ function Session({
       </div>
       {v.ctx.drill && (
         <DrillCard
-          key={`${v.ctx.drill.kind}:${v.ctx.drill.title}`}
+          key={`${v.ctx.drill.kind}:${v.ctx.drill.run ?? 0}`}
           drill={v.ctx.drill}
           onPick={v.answerOption}
           onSelf={v.markSelf}

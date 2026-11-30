@@ -505,7 +505,7 @@ class LoopGuard:
         self.max_repeats = max_repeats
 
     def check(self, sentence: str) -> str:
-        key = re.sub(r"[\W_]+", " ", sentence.lower()).strip()
+        key = re.sub(r"[^\w\u0900-\u0DFF]+", " ", sentence.lower()).strip()
         if not key or key not in self.seen:
             self.seen.add(key)
             return "speak"

@@ -53,7 +53,7 @@ import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
 import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
-import { alreadyChecked, armedNotes, buildDrill, lessonQuizNote, detectLearner, drillRequest, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isAgreement, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
+import { alreadyChecked, armedNotes, buildDrill, lessonQuizNote, detectLearner, drillRequests, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
 import { loadLearner, saveLearner } from "@/lib/learner";
 import {
   createTransport,
@@ -238,6 +238,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const checkAnswer = useRef<{ chapter: number; answer: string } | null>(null);
   const drillAnswers = useRef<PendingAnswer[]>([]);
   const awaitingGrade = useRef(new Map<string, PendingAnswer>());
+  const answerOpen = useRef<PendingAnswer | null>(null);
   const sendTextRef = useRef<(raw: string, opts?: { shown?: string }) => void>(() => {});
   const readInFlight = useRef(-1);
   const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
@@ -289,22 +290,30 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
           updateCtx((s) => endDrill(s));
           return null;
         }
-        if (drill.next === 0 && isAgreement(text)) return null;
+        const open = answerOpen.current;
+        if (open) {
+          // whisper split one answer across a pause; the server merged both pieces into one turn.
+          open.answer = `${open.answer} ${text}`.trim();
+          return null;
+        }
         const item = drill.items[drill.next];
         const asked = [...ctxRef.current.turns].reverse().find((t) => t.role === "assistant")?.text ?? "";
-        if (!isSkip(text)) awaitingGrade.current.set(gradeKey(item), { item, index: drill.next, answer: text, asked });
+        const pending = { item, index: drill.next, answer: text, asked };
+        awaitingGrade.current.set(gradeKey(item), pending);
+        answerOpen.current = pending;
         updateCtx((s) => advanceDrill(s, text));
         return null;
       }
-      const wants = drillRequest(text);
-      if (wants) {
-        const next = drillFor(wants, currentLesson(ctxRef.current, bookRef.current));
+      const lesson = currentLesson(ctxRef.current, bookRef.current);
+      const next = drillRequests(text)
+        .map((kind) => drillFor(kind, lesson))
+        .find((d): d is Drill => d !== null);
+      if (next) {
         pendingCheck.current = null;
-        if (next) updateCtx((s) => startDrill(s, next));
+        updateCtx((s) => startDrill(s, next));
         return null;
       }
       if (isDoubt(text)) {
-        const lesson = currentLesson(ctxRef.current, bookRef.current);
         updateCtx((s) => addDoubt(s, text, lesson, Date.now()));
       }
       const chapter = pendingCheck.current;
@@ -317,7 +326,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   );
 
   const judge = useCallback(
-    (body: Record<string, unknown>, onResult: (result: CheckResult, idea: string) => void) => {
+    (body: Record<string, unknown>, onResult: (result: CheckResult, idea: string) => void, skippedIsMiss = false) => {
       const book = bookRef.current;
       void fetch("/api/check", {
         method: "POST",
@@ -328,6 +337,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         .then((data) => {
           if (bookRef.current.id !== book.id) return;
           if (data?.result === "understood" || data?.result === "partly" || data?.result === "revise") onResult(data.result, data.idea);
+          else if (data?.result === "skipped" && skippedIsMiss) onResult("revise", data.idea);
         })
         .catch(() => {});
     },
@@ -338,7 +348,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     const book = bookRef.current;
     for (const pending of drillAnswers.current.splice(0)) {
       const { item, answer, asked } = pending;
-      judge({ chapter: item.chapter, answer, question: item.q ?? (asked || item.idea), expected: item.a }, (result) => settle(pending, result));
+      judge({ chapter: item.chapter, answer, question: item.q ?? (asked || item.idea), expected: item.a }, (result) => settle(pending, result), true);
     }
     const pending = checkAnswer.current;
     if (!pending) return;
@@ -1063,6 +1073,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       else drillAnswers.current.push(pending);
     },
     turnCompleted: () => {
+      answerOpen.current = null;
       markTurnDone();
       judgeAnswer();
       setStatus((s) => (s === "thinking" ? "listening" : s));

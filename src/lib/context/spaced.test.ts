@@ -21,6 +21,13 @@ describe("spaced revision", () => {
     expect(toRevise(s, 100 * DAY)).toHaveLength(0);
   });
 
+  it("does not promote an idea answered right again before it is due", () => {
+    let s = recordCheck(initialContext(), "Ohm's law", "revise", 0);
+    s = recordCheck(s, "Ohm's law", "understood", 1000);
+    s = recordCheck(s, "Ohm's law", "understood", 2000);
+    expect(s.checks[0]).toMatchObject({ result: "understood", box: 0, due: DAY });
+  });
+
   it("does not schedule an idea understood the first time", () => {
     const s = recordCheck(initialContext(), "Inertia", "understood", 0);
     expect(s.checks[0].due).toBeUndefined();
@@ -49,6 +56,14 @@ describe("drill results", () => {
     s = endDrill(s, 9);
     expect(s.drill).toBeNull();
     expect(s.tests).toEqual([{ at: 9, score: 1, total: 1, lessons: [{ chapter: 0, score: 1, total: 1 }] }]);
+  });
+
+  it("saves a finished but partly graded test before a new drill replaces it", () => {
+    let s = startDrill(initialContext(), { kind: "test", items, next: 0 }, 1);
+    s = markDrill(advanceDrill(advanceDrill(s, "a"), "b"), 0, "understood", 2);
+    s = startDrill(s, { kind: "quiz", items, next: 0 }, 3);
+    expect(s.tests).toEqual([{ at: 3, score: 1, total: 1, lessons: [{ chapter: 0, score: 1, total: 1 }] }]);
+    expect(s.drill).toMatchObject({ kind: "quiz", run: 3 });
   });
 
   it("keeps a finished drill out of the tutor's standing instructions", () => {

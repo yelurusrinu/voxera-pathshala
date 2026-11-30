@@ -37,6 +37,13 @@ describe("pdf textbooks", () => {
     expect(lines).toContain("Plants make their own food from water, carbon dioxide and sunlight.");
   });
 
+  it("does not split a lesson where its title repeats as a running header", () => {
+    const body = "Plants make their own food from water, carbon dioxide and sunlight in green leaves every day.";
+    const pages = [1, 1, 1, 2, 2, 2].map((n) => `Lesson ${n}: ${n === 1 ? "Light" : "Sound"}\n${body}\n${body}\n${body}`);
+    const lines = pdfLines(pages);
+    expect(lines.filter((l) => l.startsWith("Lesson"))).toEqual(["Lesson 1: Light", "Lesson 2: Sound"]);
+  });
+
   it("keeps a lesson heading that wraps onto a second line", () => {
     const lines = pdfLines(["Lesson 2 — Energy-giving foods:\ncarbohydrates and fats\nCarbohydrates give us energy."]);
     expect(lines[0]).toBe("Lesson 2 — Energy-giving foods: carbohydrates and fats");

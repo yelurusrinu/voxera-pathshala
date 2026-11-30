@@ -21,6 +21,11 @@ class LoopGuardTest(unittest.TestCase):
         self.assertEqual(g.check("ఆమ్లం క్షారం కలిస్తే మధ్యలో ఉంటాయి"), "skip")
         self.assertEqual(g.check("ఆమ్లం, క్షారం కలిస్తే మధ్యలో ఉంటాయి."), "stop")
 
+    def test_telugu_words_that_differ_only_in_vowel_signs_are_not_repeats(self):
+        g = routing.LoopGuard()
+        self.assertEqual(g.check("కాలం మారింది."), "speak")
+        self.assertEqual(g.check("కలం మారింది."), "speak")
+
 
 class MathMarkupTest(unittest.TestCase):
     def test_latex_wrapped_terms_are_spoken_as_plain_words(self):

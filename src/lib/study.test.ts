@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceDrill, initialContext, recordCheck, startDrill, type BookBrief } from "./context/manager";
-import { alreadyChecked, answerPrompt, armedNotes, buildDrill, cardQuestion, drillRequest, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult } from "./study";
+import { alreadyChecked, answerPrompt, armedNotes, buildDrill, cardQuestion, drillStartNote, drillRequest, drillRequests, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult } from "./study";
 
 const chapters = [
   { index: 0, title: "Lesson 1 — What is electric current?", firstChunk: 0, lastChunk: 1 },
@@ -74,7 +74,7 @@ describe("quiz and revision requests", () => {
   });
 
   it("recognises asks to revise", () => {
-    for (const t of ["Revise my weak topics", "let's do revision", "రివిజన్ చేద్దాం", "दोहराओ"]) expect(isReviseRequest(t), t).toBe(true);
+    for (const t of ["Revise my weak topics", "let's do revision", "రివిజన్ చేద్దాం", "रिवीजन करो"]) expect(isReviseRequest(t), t).toBe(true);
     expect(isReviseRequest("explain photosynthesis")).toBe(false);
   });
 
@@ -114,7 +114,7 @@ describe("armed notes", () => {
     const fires = (text: string) => notes.find((n) => new RegExp(n.when!, "i").test(text));
     expect(fires("please quiz me")!.text).toContain('Question 1: What is the pH of pure water?"');
     expect(fires("test me on the whole book")!.text).toContain("Let's start the whole-book test: 2 questions");
-    expect(fires("let us revise")!.text).toContain("Nothing is marked to revise");
+    expect(fires("let's do revision")!.text).toContain("Nothing is marked to revise");
     expect(fires("what is pH?")).toBeUndefined();
     expect(armedNotes(initialContext(), { ...book, kind: "story" })).toEqual([]);
   });
@@ -200,5 +200,54 @@ describe("tests, flashcards and doubts", () => {
   it("logs questions as doubts but not commands, answers or class", () => {
     for (const t of ["What is chlorophyll?", "why do plants need sunlight", "photosynthesis ante enti", "ఇది ఎందుకు జరుగుతుంది", "yeh kaise hota hai"]) expect(isDoubt(t), t).toBe(true);
     for (const t of ["continue reading", "quiz me", "Class 7", "yes", "stop", "photosynthesis"]) expect(isDoubt(t), t).toBe(false);
+  });
+});
+
+describe("drill requests do not hijack normal talk", () => {
+  it("ignores everyday sentences that only mention quiz, revision, key words or questions", () => {
+    for (const t of [
+      "मैं एक सवाल पूछना चाहता हूँ",
+      "फिर से दोहराओ",
+      "पूरे पाठ को समझाओ",
+      "What are the key words in this paragraph?",
+      "Why did the quiz say pH 5 is stronger?",
+      "What is the revision of a law?",
+      "ముఖ్య పదాలు ఏమిటి",
+    ]) expect(drillRequests(t), t).toEqual([]);
+  });
+
+  it("still hears real requests", () => {
+    expect(drillRequest("quiz me")).toBe("quiz");
+    expect(drillRequest("mujhe quiz do")).toBe("quiz");
+    expect(drillRequest("give me a quiz")).toBe("quiz");
+    expect(drillRequest("నాకు క్విజ్ పెట్టు")).toBe("quiz");
+    expect(drillRequest("मुझसे सवाल पूछो")).toBe("quiz");
+    expect(drillRequest("let's do revision")).toBe("revise");
+    expect(drillRequest("revise my weak topics")).toBe("revise");
+    expect(drillRequest("whole book test please")).toBe("test");
+    expect(drillRequest("flashcards")).toBe("cards");
+    expect(drillRequests("quiz me on key words practice")).toEqual(["cards", "quiz"]);
+  });
+});
+
+describe("revising missed quiz questions", () => {
+  it("brings back the original question with its options, and teaches before asking it", () => {
+    const book: BookBrief = {
+      kind: "textbook",
+      title: "Acids",
+      author: "",
+      language: "English",
+      chapters: [{ title: "Lesson 1 — Sour", firstChunk: 0, lastChunk: 0 }],
+      notes: [{ points: ["p"], words: [], map: { label: "m" }, quiz: [{ q: "Which acid is in curd?", a: "Lactic acid.", options: ["Citric", "Lactic"], correct: 1 }] }],
+    };
+    const s = recordCheck(recordCheck(initialContext(), "Which acid is in curd?", "revise", 1, 0), "Neutral pH", "partly", 2, 0);
+    const drill = buildDrill("revise", s, book, 0)!;
+    expect(drill.items[0]).toMatchObject({ q: "Which acid is in curd?", a: "Lactic acid.", options: ["Citric", "Lactic"], correct: 1 });
+    expect(drill.items[1]).toEqual({ idea: "Neutral pH", chapter: 0 });
+    expect(drillStartNote(drill)).toContain('without saying its answer');
+    expect(drillStartNote(drill)).toContain('"Question 1: Which acid is in curd?"');
+    const [step] = armedNotes(startDrill(s, drill), book);
+    expect(step.check).toEqual({ id: "Which acid is in curd?", question: "Which acid is in curd?", answer: "Lactic acid." });
+    expect(step.text).toContain('explain "Neutral pH" again simply');
   });
 });
