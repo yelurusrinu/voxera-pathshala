@@ -42,6 +42,14 @@ pnpm dev                               # in another terminal: http://localhost:3
 
 Open **http://localhost:3211**, pick **Biology**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
 
+### Run with Docker
+
+```bash
+docker compose up
+```
+
+One command starts the web app, the voice server (whisper.cpp + TTS), Ollama, and a one-shot job that pulls `gemma4:e2b`. The first run builds the images (Python deps incl. CPU torch) and downloads about 0.6 GB of Whisper, about 7.5 GB of model and the TTS voice weights; named volumes keep them for later runs. Give Docker about 12 GB RAM (gemma4:e2b alone loads at ~7.5 GB). Open http://localhost:3211 once the voice log says `local voice ready`. On a Mac, Docker runs the model on CPU, slower than native, so the native setup above is faster there.
+
 ## Try saying
 
 | Say | What happens |
@@ -123,8 +131,8 @@ Teachers and students can add their own notes or books (.txt or .epub) from the 
 ## Tests
 
 ```bash
-pnpm test                                                        # 279 tests
-cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 66 tests
+pnpm test                                                        # 287 tests
+cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 68 tests
 ```
 
 ## Licence

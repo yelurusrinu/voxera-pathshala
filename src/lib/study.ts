@@ -127,8 +127,18 @@ export function buildDrill(kind: DrillKind, state: ContextState, book: BookBrief
 export interface ArmedNote {
   text: string;
   when?: string;
+  unless?: string;
+  otherwise?: string;
   check?: { id: string; question: string; answer: string };
 }
+
+// Also run by Python's re (armed notes "unless"): keep to syntax both accept.
+const QUESTION =
+  /\?\s*$|^(what|why|how|when|where|which|who|can you|could you|please explain|explain|tell me|i don'?t understand)\b|\b(ante enti|matlab kya|kya hota|kya hai)\b|ఏమిటి|ఏంటి|అర్థం కాలేదు|क्या है|समझ नहीं/i;
+
+export const isQuestion = (text: string) => QUESTION.test(text.trim());
+
+const STOP_DURING_DRILL = /^(ok(ay)?,? |please )?(stop|pause|wait|enough)\b|^(ఆపు|ఆపండి|చాలు|रुको|बस)/i;
 
 const CHECK_QUESTION =
   "in at most four sentences, then end with one short question that checks they understood it, such as \"So, what happens when…?\", and stop. Never end with \"Shall I go on?\".";
@@ -220,7 +230,15 @@ export function armedNotes(state: ContextState, book: BookBrief): ArmedNote[] {
   if (book.kind !== "textbook") return [];
   if (isDrillActive(state.drill)) {
     const item = state.drill.items[state.drill.next];
-    return [{ text: drillStepNote(state.drill), check: { id: gradeKey(item), question: item.q ?? "", answer: item.a ?? "" } }];
+    const repeat = item.q ? `say only this question again and stop: "Question ${state.drill.next + 1}: ${item.q}"` : "ask your last question again and stop.";
+    return [
+      {
+        text: drillStepNote(state.drill),
+        check: { id: gradeKey(item), question: item.q ?? "", answer: item.a ?? "" },
+        unless: `${QUESTION.source}|${STOP_DURING_DRILL.source}`,
+        otherwise: `The listener asked a question during the ${DRILL_NAME[state.drill.kind]}; it is not their answer. Answer it in two or three simple sentences without giving away the answer to the current question, then ${repeat} ${NO_TOOLS}`,
+      },
+    ];
   }
   const lesson = currentLesson(state, book);
   const notes: ArmedNote[] = [];

@@ -454,16 +454,23 @@ def direct_read(listener: str, previous_assistant: str) -> list[dict]:
 
 
 
+def _matches(pattern: str | None, text: str) -> bool:
+    try:
+        return bool(pattern) and re.search(pattern, text, re.IGNORECASE) is not None
+    except re.error:
+        return False
+
+
 def armed_note(notes: list[dict], text: str) -> tuple[dict | None, list[dict]]:
-    """Returns the note to attach to this listener turn and the notes still armed after it."""
+    """Returns the note to attach to this listener turn and the notes still armed after it.
+    A note whose "unless" pattern matches stays armed, and its "otherwise" text (if any) is attached instead."""
     for i, note in enumerate(notes):
         when = note.get("when")
-        try:
-            hit = not when or re.search(when, text, re.IGNORECASE)
-        except re.error:
-            hit = False
-        if hit:
-            return note, [n for n in notes if n.get("when")] if not when else notes[:i] + notes[i + 1:]
+        if when and not _matches(when, text):
+            continue
+        if _matches(note.get("unless"), text):
+            return ({"text": note["otherwise"]} if note.get("otherwise") else None), notes
+        return note, [n for n in notes if n.get("when")] if not when else notes[:i] + notes[i + 1:]
     return None, notes
 
 

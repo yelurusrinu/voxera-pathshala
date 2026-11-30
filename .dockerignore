@@ -1,0 +1,15 @@
+.git
+.next
+node_modules
+.env*
+!.env.example
+.voxera
+*.tsbuildinfo
+next-env.d.ts
+reports
+data/uploads
+local-voice/.venv
+local-voice/models
+**/__pycache__
+**/*.pyc
+.DS_Store

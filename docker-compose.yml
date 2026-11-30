@@ -1,0 +1,54 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3211:3211"
+    environment:
+      # The browser on the host opens this websocket, so it must be a host address, not a service name.
+      LOCAL_VOICE_URL: ws://localhost:8775
+      OLLAMA_URL: http://ollama:11434
+      LOCAL_LLM: gemma4:e2b
+    volumes:
+      - uploads:/app/data/uploads
+    depends_on:
+      - voice
+
+  voice:
+    build: ./local-voice
+    ports:
+      - "8775:8775"
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      LOCAL_LLM: gemma4:e2b
+      LOCAL_LLM_INDIC: gemma4:e2b
+    volumes:
+      - whisper-models:/models
+      - hf-cache:/hf
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:0.40.17
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 30
+
+  ollama-pull:
+    image: ollama/ollama:0.40.17
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["ollama", "pull", "gemma4:e2b"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  uploads:
+  whisper-models:
+  hf-cache:
+  ollama:

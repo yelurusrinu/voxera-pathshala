@@ -59,6 +59,15 @@ class ArmedNoteTest(unittest.TestCase):
         self.assertIn("explain the right answer", routing.verdict_note("revise", ""))
         self.assertNotIn("A correct answer", routing.grade_prompt("What is neutralisation?", "", "acid and base cancel"))
 
+    def test_a_question_during_a_quiz_is_not_taken_as_the_answer(self):
+        step = {"text": "answer to question 2", "check": {"id": "q2"}, "unless": r"\?\s*$|^(what|why)\b", "otherwise": "answer it, then repeat question 2"}
+        note, rest = armed_note([step], "What does translucent mean?")
+        self.assertEqual(note, {"text": "answer it, then repeat question 2"})
+        self.assertEqual(rest, [step])
+        note, rest = armed_note(rest, "Because light bends")
+        self.assertEqual(note, step)
+        self.assertEqual(rest, [])
+
     def test_bad_pattern_is_ignored(self):
         self.assertEqual(armed_note([{"text": "x", "when": "("}], "("), (None, [{"text": "x", "when": "("}]))
 

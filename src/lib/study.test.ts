@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceDrill, initialContext, recordCheck, startDrill, type BookBrief } from "./context/manager";
-import { alreadyChecked, answerPrompt, armedNotes, buildDrill, cardQuestion, drillStartNote, drillRequest, drillRequests, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult } from "./study";
+import { alreadyChecked, answerPrompt, armedNotes, isQuestion, buildDrill, cardQuestion, drillStartNote, drillRequest, drillRequests, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult } from "./study";
 
 const chapters = [
   { index: 0, title: "Lesson 1 — What is electric current?", firstChunk: 0, lastChunk: 1 },
@@ -249,5 +249,22 @@ describe("revising missed quiz questions", () => {
     const [step] = armedNotes(startDrill(s, drill), book);
     expect(step.check).toEqual({ id: "Which acid is in curd?", question: "Which acid is in curd?", answer: "Lactic acid." });
     expect(step.text).toContain('explain "Neutral pH" again simply');
+  });
+});
+
+describe("questions during a quiz", () => {
+  it("treats questions as doubts, not answers", () => {
+    for (const t of ["What does translucent mean? Please explain with a simple example.", "why is that?", "can you explain again", "photosynthesis ante enti", "ఇది అర్థం కాలేదు"]) expect(isQuestion(t), t).toBe(true);
+    for (const t of ["They are called luminous objects.", "Because light travels in straight lines", "Translucent", "pH 2 wala strong hai"]) expect(isQuestion(t), t).toBe(false);
+  });
+
+  it("arms the step note so a question gets answered and the quiz question repeated", () => {
+    const items = [{ idea: "Q1?", chapter: 0, q: "Q1?", a: "A1" }];
+    const book: BookBrief = { kind: "textbook", title: "T", author: "", language: "English", chapters: [{ title: "Lesson 1 — X", firstChunk: 0, lastChunk: 0 }] };
+    const [step] = armedNotes(startDrill(initialContext(), { kind: "quiz", items, next: 0 }), book);
+    expect(new RegExp(step.unless!, "i").test("What does translucent mean?")).toBe(true);
+    expect(new RegExp(step.unless!, "i").test("Okay, stop now please.")).toBe(true);
+    expect(new RegExp(step.unless!, "i").test("Light travels in straight lines")).toBe(false);
+    expect(step.otherwise).toContain('say only this question again and stop: "Question 1: Q1?"');
   });
 });

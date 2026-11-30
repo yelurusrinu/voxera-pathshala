@@ -53,7 +53,7 @@ import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
 import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
-import { alreadyChecked, armedNotes, buildDrill, lessonQuizNote, detectLearner, drillRequests, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
+import { alreadyChecked, armedNotes, buildDrill, isQuestion, lessonQuizNote, detectLearner, drillRequests, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
 import { loadLearner, saveLearner } from "@/lib/learner";
 import {
   createTransport,
@@ -288,6 +288,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (isDrillActive(drill)) {
         if (isDrillStop(text)) {
           updateCtx((s) => endDrill(s));
+          return null;
+        }
+        if (isQuestion(text)) {
+          const lesson = currentLesson(ctxRef.current, bookRef.current);
+          updateCtx((s) => addDoubt(s, text, lesson, Date.now()));
           return null;
         }
         const open = answerOpen.current;

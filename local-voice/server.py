@@ -17,6 +17,7 @@ from tts import Synthesizer
 from vad import SpeechDetector, SpeechStream
 
 PORT = int(os.environ.get("LOCAL_VOICE_PORT", "8775"))
+HOST = os.environ.get("LOCAL_VOICE_HOST", "127.0.0.1")
 WHISPER_URL = os.environ.get("WHISPER_URL", "http://127.0.0.1:8766")
 # Measured: ggml-small transcribes English in ~0.6 s vs ~2.1 s for large-v3-turbo, but writes Telugu as Devanagari or noise.
 WHISPER_FAST_URL = os.environ.get("WHISPER_FAST_URL", "")
@@ -741,8 +742,8 @@ async def main():
     await asyncio.to_thread(synth.load)
     await asyncio.to_thread(vad.load)
     asyncio.create_task(keep_whisper_warm())
-    async with websockets.serve(serve, "127.0.0.1", PORT, max_size=8 * 1024 * 1024):
-        log(f"local voice ready on ws://127.0.0.1:{PORT} (llm {routing.GENERAL_LLM}, indic llm {routing.INDIC_LLM}, tts {synth.name})")
+    async with websockets.serve(serve, HOST, PORT, max_size=8 * 1024 * 1024):
+        log(f"local voice ready on ws://{HOST}:{PORT} (llm {routing.GENERAL_LLM}, indic llm {routing.INDIC_LLM}, tts {synth.name})")
         await asyncio.Future()
 
 
