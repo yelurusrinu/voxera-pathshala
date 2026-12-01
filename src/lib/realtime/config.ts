@@ -5,3 +5,12 @@ export const LOCAL_LLM = process.env.LOCAL_LLM || "gemma4:e2b";
 export const LOCAL_LLM_CTX = Number(process.env.LOCAL_LLM_CTX) || 8192;
 
 export const MAX_INSTRUCTIONS_CHARS = 12000;
+
+// Measured in the original Voxera: spoken question to first reply audio 1.15 s.
+export const GEMINI_LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-3.8-live";
+export const GEMINI_LIVE_VOICE = process.env.GEMINI_LIVE_VOICE || "Charon";
+export const GEMINI_TOKEN_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
+export const GEMINI_WS_URL =
+  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
+export const GEMINI_TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";
+export const GEMINI_GENERATE_URL = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;

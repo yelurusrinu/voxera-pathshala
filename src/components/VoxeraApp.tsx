@@ -5,7 +5,8 @@ import { BookSession } from "@/components/BookSession";
 import { Catalog } from "@/components/Catalog";
 import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import type { CatalogItem } from "@/lib/book/types";
-import { ENGINE } from "@/lib/engine";
+import { ENGINE, loadEngine, saveEngine } from "@/lib/engine";
+import type { Provider } from "@/lib/voice/types";
 import { loadLanguage, saveLanguage } from "@/lib/languages";
 
 export function VoxeraApp() {
@@ -13,6 +14,28 @@ export function VoxeraApp() {
   const [error, setError] = useState<string | null>(null);
   const [opened, setOpened] = useState<{ id: string; chunk?: number } | null>(null);
   const [language, setLanguage] = useState(loadLanguage);
+  const [engine, setEngine] = useState<Provider>(() => loadEngine() ?? ENGINE);
+  const [engines, setEngines] = useState<Provider[]>([ENGINE]);
+
+  useEffect(() => {
+    fetch("/api/engine")
+      .then((r) => r.json() as Promise<{ engine?: Provider; available?: Provider[] }>)
+      .then((d) => {
+        const available = d.available?.length ? d.available : [ENGINE];
+        setEngines(available);
+        setEngine((current) => {
+          const saved = loadEngine();
+          if (saved && available.includes(saved)) return saved;
+          return d.engine && available.includes(d.engine) ? d.engine : available.includes(current) ? current : available[0];
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  const changeEngine = (value: Provider) => {
+    setEngine(value);
+    saveEngine(value);
+  };
 
   const reloadBooks = useCallback(() => {
     fetch("/api/books")
@@ -39,7 +62,9 @@ export function VoxeraApp() {
         key={opened.id}
         bookId={opened.id}
         openAt={opened.chunk}
-        engine={ENGINE}
+        engine={engine}
+        engines={engines}
+        onEngine={changeEngine}
         language={language}
         onLanguage={changeLanguage}
         onExit={() => setOpened(null)}
@@ -53,7 +78,7 @@ export function VoxeraApp() {
       books={books}
       error={error}
       language={language}
-      engine={ENGINE}
+      engine={engine}
       onLanguage={changeLanguage}
       onOpen={(id, chunk) => setOpened({ id, chunk })}
       onBooksChanged={reloadBooks}

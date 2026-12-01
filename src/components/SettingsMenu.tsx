@@ -7,6 +7,7 @@ import { useDismiss } from "@/hooks/useDismiss";
 import type { Level } from "@/lib/context/manager";
 import type { AnswerLength, Pace } from "@/lib/context/manager";
 import { ENGINES } from "@/lib/engine";
+import type { Provider } from "@/lib/voice/types";
 import { TEXT_SIZES, type TextSize } from "@/lib/textSize";
 import { SavedNarrations } from "@/components/SavedNarrations";
 import { VoiceEnroll } from "@/components/VoiceEnroll";
@@ -46,6 +47,9 @@ export function SettingsMenu({
   onReset,
   voiceFocus,
   onVoiceFocus,
+  engine,
+  engines,
+  onEngine,
 }: {
   textSize: TextSize;
   level: Level | null;
@@ -66,8 +70,12 @@ export function SettingsMenu({
   onReset: () => void;
   voiceFocus: VoiceFocus;
   onVoiceFocus: (value: VoiceFocus) => void;
+  engine: Provider;
+  engines: Provider[];
+  onEngine: (value: Provider) => void;
 }) {
   const [open, setOpen] = useState(false);
+
   const close = useCallback(() => setOpen(false), []);
   const ref = useDismiss<HTMLDivElement>(open, close);
 
@@ -96,9 +104,23 @@ export function SettingsMenu({
           <p className="mt-1.5 text-xs text-muted">Dark uses warm night paper, easy on the eyes in bed.</p>
 
           <Heading className="mt-5">Voice engine</Heading>
-          <p className="mt-1.5 text-xs text-muted">
-            {ENGINES[0].label}: Whisper hears you, a local model answers and an Indic voice speaks. Nothing leaves this computer.
-          </p>
+          {engines.length > 1 && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1" role="radiogroup" aria-label="Voice engine">
+              {ENGINES.filter((e) => engines.includes(e.value)).map((e) => (
+                <button
+                  key={e.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={engine === e.value}
+                  onClick={() => onEngine(e.value)}
+                  className={`rounded-lg px-2 py-1.5 text-xs transition ${engine === e.value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"}`}
+                >
+                  {e.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="mt-1.5 text-xs text-muted">{ENGINES.find((e) => e.value === engine)?.detail}</p>
 
           <Heading className="mt-5">Focus on my voice</Heading>
           <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-soft p-1">

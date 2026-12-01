@@ -1,13 +1,16 @@
 import type { Provider } from "@/lib/voice/types";
 
 const LOCAL = "en te hi ta kn ml mr bn gu pa ur";
+const GEMINI = "af ak sq am ar hy as az eu be bn bs bg my ca ceb zh-Hans zh-Hant hr cs da nl en et fo fil fi fr gl ka de el gu ha he hi hu is id ga it ja kn kk km rw ko ku ky lo lv lt mk ms ml mt mi mr mn ne nb or om ps fa pl pt-BR pt-PT pa qu ro rm ru sr sd si sk sl so st es sw sv tg ta te th tn tr tk uk ur uz vi cy fy wo yo zu";
 
 export const ENGINE_LANGUAGE_CODES: Record<Provider, string[]> = {
   local: LOCAL.split(" "),
+  gemini: GEMINI.split(" "),
 };
 
 export const ENGINE_LANGUAGE_NOTE: Record<Provider, string> = {
   local: "Languages that both Whisper (hearing) and the Indic voice model (speaking) support on this computer.",
+  gemini: "From Google's Live API documentation. Gemini picks the language from what you say.",
 };
 
 export interface CatalogLanguage {

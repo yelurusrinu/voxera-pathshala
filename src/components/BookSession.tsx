@@ -90,6 +90,8 @@ function quickReplies(language: string | null, reading: boolean, started: boolea
 interface SessionProps {
   language: string;
   engine: Provider;
+  engines: Provider[];
+  onEngine: (value: Provider) => void;
   onLanguage: (value: string) => void;
   onExit: () => void;
 }
@@ -139,6 +141,8 @@ function Session({
   book,
   language,
   engine,
+  engines,
+  onEngine,
   onLanguage,
   onExit,
   openAt,
@@ -367,6 +371,9 @@ function Session({
             onLevel={v.setLevel}
             onSpoilerGuard={v.setSpoilerGuard}
             onReset={v.resetConversation}
+            engine={engine}
+            engines={engines}
+            onEngine={onEngine}
             voiceFocus={voiceFocus}
             onVoiceFocus={(value) => {
               setFocus(value);
@@ -546,6 +553,8 @@ function Session({
           onPick={v.answerOption}
           onSelf={v.markSelf}
           onClose={v.endDrill}
+          voice={v.status === "idle" ? "off" : v.status === "connecting" ? "thinking" : v.status}
+          spoken={[...v.entries].reverse().find((e) => e.role === "assistant")?.text ?? ""}
           onAgain={() => {
             const d = v.ctx.drill!;
             v.beginDrill(d.kind, d.items[0]?.chapter ?? 0, d.kind === "quiz" || d.kind === "cards" ? d.items : undefined);

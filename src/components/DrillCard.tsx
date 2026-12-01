@@ -48,12 +48,16 @@ export function DrillCard({
   onSelf,
   onClose,
   onAgain,
+  voice,
+  spoken,
 }: {
   drill: Drill;
   onPick: (index: number) => void;
   onSelf: (knew: boolean) => void;
   onClose: () => void;
   onAgain: () => void;
+  voice: "off" | "thinking" | "speaking" | "listening";
+  spoken: string;
 }) {
   const [revealed, setRevealed] = useState(-1);
   const active = drill.next < drill.items.length;
@@ -65,6 +69,17 @@ export function DrillCard({
   const marked = results.filter((r) => r !== null).length;
   const score = results.filter((r) => r === "understood").length;
   const pending = results.slice(0, drill.next).some((r) => r === null);
+  const [revealedFor, setRevealedFor] = useState(-1);
+  const said = spoken.toLowerCase();
+  const reached =
+    !current ||
+    voice === "off" ||
+    voice === "listening" ||
+    said.includes(`question ${drill.next + 1}`) ||
+    (current.q ?? "").toLowerCase().split(/\s+/).slice(0, 4).join(" ").length > 8 && said.includes((current.q ?? "").toLowerCase().split(/\s+/).slice(0, 4).join(" "));
+  if (reached && revealedFor < drill.next) setRevealedFor(drill.next);
+  const showQuestion = reached || revealedFor >= drill.next;
+  const showFeedback = voice !== "thinking";
 
   return (
     <section
@@ -85,9 +100,18 @@ export function DrillCard({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
-        {active && last && <div className="mb-3"><Feedback item={last} result={results[lastIndex] ?? null} answer={answers[lastIndex] ?? null} /></div>}
+        {active && last && showFeedback && (
+          <div className="mb-3">
+            <Feedback item={last} result={results[lastIndex] ?? null} answer={answers[lastIndex] ?? null} />
+          </div>
+        )}
+        {current && !showQuestion && (
+          <p className="flex items-center gap-2 py-6 text-sm text-muted">
+            <Loader2 size={14} className="animate-spin" /> Voxera is about to ask question {drill.next + 1}…
+          </p>
+        )}
 
-        {current && drill.kind === "cards" && current.term && (
+        {current && showQuestion && drill.kind === "cards" && current.term && (
           <div className="text-center">
             <div className="text-xs text-muted">What does this mean?</div>
             <div className="mt-1 font-serif text-3xl text-ink">{current.term}</div>
@@ -112,7 +136,7 @@ export function DrillCard({
           </div>
         )}
 
-        {current && drill.kind !== "cards" && (
+        {current && showQuestion && drill.kind !== "cards" && (
           <div>
             <p className="text-[15px] font-medium leading-snug text-ink">{current.q ?? current.idea}</p>
             {current.options ? (

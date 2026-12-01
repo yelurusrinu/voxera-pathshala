@@ -1,6 +1,13 @@
-import { LOCAL_LLM, LOCAL_LLM_CTX, OLLAMA_URL } from "@/lib/realtime/config";
+import { generate, textOf } from "@/lib/gemini";
+import { GEMINI_TEXT_MODEL, LOCAL_LLM, LOCAL_LLM_CTX, OLLAMA_URL } from "@/lib/realtime/config";
+import { geminiKey } from "@/lib/realtime/keys";
 
 export async function complete(prompt: string): Promise<string> {
+  if (geminiKey() && process.env.VOXERA_ENGINE !== "local") {
+    const out = textOf(await generate(GEMINI_TEXT_MODEL, { contents: [{ role: "user", parts: [{ text: prompt }] }] }));
+    if (!out) throw new Error("Gemini returned no text.");
+    return out;
+  }
   const res = await fetch(`${OLLAMA_URL}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

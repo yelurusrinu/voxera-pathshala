@@ -26,6 +26,7 @@ interface ServerMessage {
 
 export class LocalTransport implements VoiceTransport {
   readonly fixedLanguage = true;
+  readonly gradesAnswers = true;
   private ws: WebSocket | null = null;
   private audioCtx: AudioContext | null = null;
   private capture: MicCapture | null = null;
@@ -138,7 +139,7 @@ export class LocalTransport implements VoiceTransport {
         this.handlers.assistantAudio(pcm, msg.rate ?? 24000, before);
         this.assistantId ??= `l_assistant_${++this.counter}`;
         const text = `${msg.text ?? ""} `;
-        this.handlers.assistantTranscript(this.assistantId, text, { append: true, final: false });
+        this.handlers.assistantTranscript(this.assistantId, text, { append: true, final: false, at: before });
         this.handlers.spokenText(text, before);
         return;
       }
@@ -180,7 +181,7 @@ export class LocalTransport implements VoiceTransport {
     return true;
   }
 
-  armNotes(notes: { text: string; when?: string; check?: { id: string; question: string; answer: string } }[]) {
+  armNotes(notes: Parameters<VoiceTransport["armNotes"]>[0]) {
     this.send({ type: "armed_notes", notes });
   }
 

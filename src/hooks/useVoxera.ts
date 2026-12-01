@@ -7,6 +7,7 @@ import { getPlaybackSpeed } from "@/lib/voice/pcm";
 import { joinAudio, loadRecording, recordingKey, saveRecording, type Recording } from "@/lib/voice/recordings";
 import { VERSE_NOTE, type ToolOutcome } from "@/lib/book/tools";
 import type { Book, Passage } from "@/lib/book/types";
+import type { TranscriptOptions } from "@/lib/voice/types";
 import {
   addBookmark,
   addTurn,
@@ -182,7 +183,9 @@ function loadContext(bookId: string): ContextState {
     const raw = localStorage.getItem(storageKey(bookId));
     if (raw) {
       const saved = JSON.parse(raw) as Partial<ContextState>;
-      return { ...initialContext(), ...saved, learner: saved.learner ?? loadLearner(), guided: saved.guidedChosen === true && saved.guided === true };
+      const state = { ...initialContext(), ...saved, learner: saved.learner ?? loadLearner(), guided: saved.guidedChosen === true && saved.guided === true };
+      // A quiz left open in an earlier visit came back with its answers stuck on "Checking your answer…".
+      return endDrill(state);
     }
   } catch {}
   return { ...initialContext(), learner: loadLearner() };
@@ -304,7 +307,8 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         const item = drill.items[drill.next];
         const asked = [...ctxRef.current.turns].reverse().find((t) => t.role === "assistant")?.text ?? "";
         const pending = { item, index: drill.next, answer: text, asked };
-        awaitingGrade.current.set(gradeKey(item), pending);
+        if (transportRef.current?.gradesAnswers === false) drillAnswers.current.push(pending);
+        else awaitingGrade.current.set(gradeKey(item), pending);
         answerOpen.current = pending;
         updateCtx((s) => advanceDrill(s, text));
         return null;
@@ -688,6 +692,27 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         : "Confirm in one short sentence and wait."
     }]`;
 
+  const applyTranscriptRef = useRef<(id: string, role: Entry["role"], chunk: string, opts: { append: boolean; final: boolean }) => void>(() => {});
+
+  const paced = useRef<{ id: string; text: string; opts: TranscriptOptions }[]>([]);
+  // Transports hand over a sentence's text when its audio is queued, often seconds before it plays;
+  // shown at once, captions and the transcript ran a sentence or more ahead of the voice.
+  const flushPaced = useCallback(() => {
+    const clock = transportRef.current?.audioClock();
+    const idle = !clock || clock.played >= clock.scheduled - 0.02;
+    while (paced.current.length) {
+      const next = paced.current[0];
+      if (!idle && next.opts.at !== undefined && clock && next.opts.at > clock.played + 0.05) break;
+      paced.current.shift();
+      applyTranscriptRef.current(next.id, "assistant", next.text, next.opts);
+    }
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => paced.current.length && flushPaced(), TICK_MS);
+    return () => clearInterval(id);
+  }, [flushPaced]);
+
   const applyTranscript = useCallback(
     (id: string, role: Entry["role"], chunk: string, opts: { append: boolean; final: boolean }) => {
       const text = opts.append ? (buffers.current.get(id) ?? "") + chunk : chunk;
@@ -739,6 +764,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     },
     [hearStudy, interrupt, resetMemory, updateCtx],
   );
+
+  useEffect(() => {
+    applyTranscriptRef.current = applyTranscript;
+  }, [applyTranscript]);
 
   const bookmarkHere = useCallback((note: string, at?: { chunk: number; offset: number }): Bookmark | null => {
     const book = bookRef.current;
@@ -1044,7 +1073,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     },
     userSpeechStopped: () => setStatus((s) => (halted.current ? s : "thinking")),
     userTranscript: (id, text, opts) => applyTranscript(`${generation.current}:${id}`, "user", text, opts),
-    assistantTranscript: (id, text, opts) => applyTranscript(`${generation.current}:${id}`, "assistant", text, opts),
+    assistantTranscript: (id, text, opts) => {
+      paced.current.push({ id: `${generation.current}:${id}`, text, opts });
+      flushPaced();
+    },
     assistantAudio: (pcm, rate, at) => {
       const list = narrationsRef.current;
       for (let i = list.length - 1; i >= 0; i--) {

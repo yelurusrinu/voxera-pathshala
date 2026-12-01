@@ -377,8 +377,9 @@ describe("any supported language", () => {
     expect(applyHeardLanguage(initialContext(), "Can you read it in Gujarati?").language).toBe("Gujarati");
   });
 
-  it("does not switch to a language the local engine cannot speak", () => {
-    expect(applyHeardLanguage(initialContext(), "tell the story in Swahili").language).toBeNull();
+  it("switches to any language one of the engines can speak, and ignores made-up ones", () => {
+    expect(applyHeardLanguage(initialContext(), "tell the story in Swahili").language).toBe("Swahili");
+    expect(applyHeardLanguage(initialContext(), "tell the story in Klingon").language).toBeNull();
   });
 
   it("does not switch on a language word that is not a request", () => {

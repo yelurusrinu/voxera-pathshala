@@ -102,9 +102,23 @@ Voxera switches to Tenglish or Hinglish when you speak or type that way ("photos
 - Notes generated for uploaded PDFs, and notes translated into other languages, are only as good as the 2B model (for example it can blur "transparent" and "translucent" in Telugu). The app labels them as machine-translated.
 - With the fallback MMS voices, a Tenglish or Hinglish sentence switches between an English voice and a Telugu or Hindi voice mid-sentence. The Indic Parler voice (below) speaks mixed sentences in one voice.
 
+## Two voice engines
+
+- **On this computer** (default with no keys): Whisper hears, a local model answers, an Indic voice speaks. Works offline.
+- **Gemini Live** (optional): add `GEMINI_API_KEY=...` to `.env.local` and restart `pnpm dev`. Gemini Live then hears, answers and speaks in one natural realtime voice, and Gemini also writes notes, translations and quiz grades. The key stays on the server: the browser only gets a short-lived session token.
+
+Switch between them any time in **Reading settings → Voice engine**. `VOXERA_ENGINE=local` forces the local engine even when a key is present.
+
 ## Voice
 
 The preferred voice is `ai4bharat/indic-parler-tts`. It is gated on Hugging Face: accept its terms and run `huggingface-cli login` to use it. Without that, the server falls back to Meta's MMS-TTS voices for each language.
+
+## Planned next
+
+- **Optional ElevenLabs voice.** If `ELEVENLABS_API_KEY` is set, use ElevenLabs for the tutor's spoken voice (multilingual voices for Indian languages); otherwise keep Indic Parler-TTS or MMS-TTS.
+- Telugu versions of every science and social unit, checked by teachers; then Hindi and Kannada.
+- A teacher view for a whole class: common doubts and weak topics.
+- An Android app with a smaller on-device model, so a shared family phone works offline.
 
 ## The shelf
 

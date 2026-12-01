@@ -1,6 +1,6 @@
 import type { ToolDefinition } from "@/lib/realtime/tools";
 
-export type Provider = "local";
+export type Provider = "local" | "gemini";
 
 export interface ToolCall {
   id: string;
@@ -17,6 +17,7 @@ export interface ToolResult {
 export interface TranscriptOptions {
   append: boolean;
   final: boolean;
+  at?: number;
 }
 
 export interface VoiceHandlers {
@@ -50,7 +51,8 @@ export interface VoiceTransport {
   sendText(text: string): void;
   sendToolResults(results: ToolResult[], continueSpeaking: boolean): boolean;
   updateInstructions(full: string, stateNote: string): void;
-  armNotes(notes: { text: string; when?: string; check?: { id: string; question: string; answer: string } }[]): void;
+  readonly gradesAnswers: boolean;
+  armNotes(notes: { text: string; when?: string; unless?: string; otherwise?: string; check?: { id: string; question: string; answer: string } }[]): void;
   interrupt(): void;
   requestSummary(prompt: string, input: string): boolean;
   forget(itemIds: string[]): void;
