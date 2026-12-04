@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { alignWords, bookWords, spokenWords, wordAt, type BookWord, type TimedPiece } from "@/lib/book/align";
 import { sentenceSpans, sentenceStartAtOrBefore, spanAt, type Span } from "@/lib/book/sentences";
 import { getPlaybackSpeed } from "@/lib/voice/pcm";
@@ -30,6 +30,7 @@ import {
   retellRule,
   setFinishedChapter,
   setLearner,
+  setStudent,
   setStyle,
   turnsToCompact,
   type AnswerLength,
@@ -56,6 +57,7 @@ import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
 import { saveNote } from "@/lib/notes/store";
+import { useSession } from "@/lib/auth-client";
 import { parseNoteCommand, type VoiceNote } from "@/lib/notes/voice";
 import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 import { alreadyChecked, armedNotes, buildDrill, isQuestion, lessonQuizNote, detectLearner, drillRequests, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
@@ -63,6 +65,13 @@ import { loadLearner, saveLearner } from "@/lib/learner";
 import { chapterNumber, drillFromAttempt, resumeNote, testDoubtNote, type AttemptRow } from "@/lib/learn/attempt";
 import { answerDoubt, createDoubt } from "@/lib/learn/records";
 import { createAttemptTracker } from "@/lib/learn/tracker";
+import { boardReducer, initialBoardState, type BoardAction } from "@/lib/board/state";
+import type { Board } from "@/lib/board/types";
+import { findNcertBook } from "@/lib/ncert/catalog";
+import { askExplain, cachedPlan } from "@/lib/teach/explainClient";
+import { TEACH_SUBJECTS } from "@/lib/teach/types";
+import { parseBoardCommand } from "@/lib/teach/voice";
+import { matchPlanUnit, withAnswerPoints, boardLineNote, boardToolResult, captionBoard, normaliseBoard, pageBoard, planBoard, revealDelayMs, revealedBy, SHOW_NOTE, tryBoardAnswer, type BoardVoiceCommand } from "@/lib/teach/whiteboard";
 import {
   createTransport,
   type Provider,
@@ -131,6 +140,7 @@ const TICK_MS = 80;
 const MAX_PIECES = 600;
 const MIN_ALIGNED_SHARE = 0.35;
 const GRANT_FRESH_MS = 60000;
+const VOICE_LIMIT_MESSAGE = "You've used today's voice time. Typing, Explain, quizzes and notes still work.";
 const COMPLETE_SHARE = 0.9;
 const LAST_WORD_TAIL = 1.2;
 const MIN_RECORDING_SECONDS = 2;
@@ -198,10 +208,26 @@ function loadContext(bookId: string): ContextState {
   return { ...initialContext(), learner: loadLearner() };
 }
 
+export interface BoardFrom {
+  chunk: number;
+  page?: number;
+}
+
+export interface DoubtReply {
+  question: string;
+  mode: "lesson" | "test";
+  status: "loading" | "done" | "busy" | "error";
+  text: string;
+  onBoard?: boolean;
+}
+
+const boardMetaOf = (book: Book, state: ContextState) => ({ bookId: book.id, chapter: chapterNumber(book, currentLesson(state, book)) });
+
 export function useVoxera(book: Book, provider: Provider, preferredLanguage: string | null = null) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const account = useSession().data?.user as { name?: string; grade?: number | null; medium?: string; role?: string } | undefined;
   const [muted, setMuted] = useState(false);
   const [ctx, setCtx] = useState<ContextState>(() => {
     const saved = loadContext(book.id);
@@ -280,6 +306,13 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     if (book.ncert) tracker.sync(ctx.drill);
   }, [ctx.drill, tracker, book.ncert]);
 
+  const studentName = account?.role === "teacher" ? undefined : account?.name;
+  const studentGrade = account?.grade;
+  const studentMedium = account?.medium;
+  useEffect(() => {
+    if (studentName) updateCtx((s) => setStudent(s, { name: studentName, grade: studentGrade, medium: studentMedium }));
+  }, [studentName, studentGrade, studentMedium, updateCtx]);
+
   const pendingDoubt = useRef<Promise<string | null> | null>(null);
   const noteDoubt = useCallback(
     (text: string, chapter: number, source: "lesson" | "test") => {
@@ -288,6 +321,191 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (b.ncert) pendingDoubt.current = createDoubt({ bookId: b.id, chapter: chapterNumber(b, chapter), source, question: text.trim().replace(/\s+/g, " ") });
     },
     [updateCtx],
+  );
+
+  const [board, dispatchBoard] = useReducer(boardReducer, initialBoardState);
+  const boardRef = useRef(board);
+  const boardCaption = useRef(new Map<string, string>());
+  const boardTurn = useRef(false);
+  const boardHeld = useRef(false);
+  const boardSeen = useRef(new Set<string>());
+  const narratingRef = useRef(false);
+  const [doubtReply, setDoubtReply] = useState<DoubtReply | null>(null);
+  const lastDoubt = useRef<{ question: string; mode: "lesson" | "test"; doubt: Promise<string | null> | null; context?: string } | null>(null);
+
+  useEffect(() => {
+    narratingRef.current = narrating;
+  }, [narrating]);
+
+  const boardDo = useCallback((action: BoardAction) => {
+    boardRef.current = boardReducer(boardRef.current, action);
+    dispatchBoard(action);
+  }, []);
+
+  const [boardFrom, setBoardFrom] = useState<BoardFrom | null>(null);
+  const openBoard = useCallback(
+    (next: Board, reveal = 0, from: BoardFrom | null = null) => {
+      setBoardFrom(from);
+      boardCaption.current = new Map();
+      boardSeen.current.add(next.id);
+      boardDo({ type: "open", board: next });
+      if (reveal) boardDo({ type: "reveal", n: reveal });
+    },
+    [boardDo],
+  );
+
+  const followBoard = useCallback(
+    (id: string, text: string, final: boolean) => {
+      const state = boardRef.current;
+      const b = bookRef.current;
+      const explainId = `explain-${id}`;
+      const free = !state.open || !state.board || state.board.source === "tutor";
+      if (free && b.kind === "textbook" && !boardHeld.current && !boardTurn.current && !narratingRef.current && !isDrillActive(ctxRef.current.drill)) {
+        const mine = state.board?.id === explainId;
+        const next = captionBoard(text, { ...boardMetaOf(b, ctxRef.current), id: explainId });
+        if (next && (next.lines.length >= 2 || (final && mine)) && (!mine || next.lines.length !== state.board?.lines.length)) {
+          boardCaption.current = new Map();
+          if (!mine) setBoardFrom(null);
+          boardDo({ type: "open", board: next });
+          boardDo({ type: "speaking", i: next.lines.length - 1 });
+          return;
+        }
+      }
+      if (!state.open || !state.board || state.board.id.startsWith("explain-") || state.shown >= state.board.lines.length) return;
+      boardCaption.current.set(id, text);
+      const n = revealedBy([...boardCaption.current.values()].join(" "), state.board.lines, state.shown);
+      if (n > state.shown) boardDo({ type: "speaking", i: n - 1 });
+    },
+    [boardDo],
+  );
+
+  const boardVoice = useCallback(
+    (cmd: BoardVoiceCommand, label?: string) => {
+      const state = boardRef.current;
+      const b = state.board;
+      if (!b || (cmd === "next" && state.shown >= b.lines.length)) return;
+      const at = cmd === "next" ? state.shown : (state.speaking ?? state.shown - 1);
+      if (cmd === "next") boardDo({ type: "next" });
+      if (cmd === "repeat") boardDo({ type: "repeat" });
+      const transport = transportRef.current;
+      if (!transport) return;
+      transport.armNotes([{ text: boardLineNote(b.lines[at], cmd, b.tryIt) }]);
+      if (label) sendTextRef.current(label);
+    },
+    [boardDo],
+  );
+
+  const boardCommand = useCallback(
+    (heard: string): boolean => {
+      const cmd = parseBoardCommand(heard);
+      const state = boardRef.current;
+      if (!cmd || boardHeld.current) return false;
+      if (cmd === "show") {
+        if (state.board && !state.open) openBoard(state.board, state.board.lines.length);
+        else transportRef.current?.armNotes([{ text: SHOW_NOTE }]);
+        return true;
+      }
+      if (!state.open || !state.board) return false;
+      if (cmd === "next" && state.shown >= state.board.lines.length) return false;
+      boardVoice(cmd);
+      return true;
+    },
+    [boardVoice, openBoard],
+  );
+
+  const explainTyped = useCallback(
+    async (text: string, mode: "lesson" | "test" = "lesson", retry = false, passageContext?: string) => {
+      const clean = text.trim().replace(/\s+/g, " ").slice(0, 1000);
+      if (!clean) return;
+      const b = bookRef.current;
+      const state = ctxRef.current;
+      const drill = state.drill;
+      const inTest = mode === "test" && isDrillActive(drill);
+      const chapterIndex = inTest ? (drill.items[drill.next]?.chapter ?? currentLesson(state, b)) : currentLesson(state, b);
+      if (!retry) {
+        if (mode === "lesson") noteDoubt(clean, chapterIndex, "lesson");
+        lastDoubt.current = { question: clean, mode, doubt: pendingDoubt.current, context: passageContext };
+        pendingDoubt.current = null;
+        setEntries((list) => [...list, { id: `local_${crypto.randomUUID()}`, role: "user", text: clean, final: true }]);
+      }
+      const doubt = lastDoubt.current?.question === clean ? lastDoubt.current.doubt : null;
+      const passage = b.chunks[speakingRef.current?.chunk ?? state.position]?.text;
+      const context = inTest ? `Test question: ${drill.items[drill.next]?.q ?? ""}` : (passageContext ?? passage)?.slice(0, 1500);
+      setDoubtReply({ question: clean, mode, status: "loading", text: "" });
+      const out = await askExplain({ bookId: b.id, chapter: chapterNumber(b, chapterIndex), question: clean, context });
+      if ("error" in out) {
+        setDoubtReply({ question: clean, mode, status: "error", text: out.error });
+        return;
+      }
+      const onBoard = Boolean(out.board && !boardHeld.current);
+      setDoubtReply({ question: clean, mode, status: out.fallback ? "busy" : "done", text: out.answer, onBoard });
+      if (out.fallback && !out.board) return;
+      setEntries((list) => [...list, { id: `local_${crypto.randomUUID()}`, role: "assistant", text: out.answer, final: true }]);
+      if (out.board && onBoard) openBoard(out.fallback ? out.board : withAnswerPoints(out.board, out.answer), 1);
+      if (doubt && !out.fallback) {
+        void answerDoubt(doubt, out.answer);
+        if (lastDoubt.current?.doubt === doubt) lastDoubt.current.doubt = null;
+      }
+    },
+    [noteDoubt, openBoard],
+  );
+
+  const readingChunk = narrating ? (speaking?.chunk ?? null) : null;
+  useEffect(() => {
+    const b = bookRef.current;
+    if (readingChunk === null || boardHeld.current || b.kind !== "textbook") return;
+    const text = b.chunks[readingChunk]?.text ?? "";
+    const meta = boardMetaOf(b, ctxRef.current);
+    const code = b.ncert?.code;
+    const teachable = Boolean(code && TEACH_SUBJECTS.includes(findNcertBook(code)?.subject ?? ""));
+    let live = true;
+    void (async () => {
+      const plan = teachable && /Example\s+\d|→|⟶/.test(text) ? await cachedPlan(code!, meta.chapter) : null;
+      const fromPlan = plan ? planBoard(plan, text, meta) : null;
+      const next = fromPlan || pageBoard(text, { ...meta, id: `page-${readingChunk}` });
+      const page = fromPlan && plan ? plan.units[matchPlanUnit(plan, text)]?.page : undefined;
+      if (!live || !next || boardHeld.current || boardSeen.current.has(next.id)) return;
+      const cur = boardRef.current;
+      if (cur.open && cur.board && cur.board.source !== "page" && cur.board.source !== "plan") return;
+      openBoard(next, 0, { chunk: readingChunk, ...(page ? { page } : {}) });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [readingChunk, openBoard]);
+
+  useEffect(() => {
+    const b = board.board;
+    if (!board.open || !b || b.source !== "tutor" || b.id.startsWith("explain-") || board.shown >= b.lines.length || status === "idle") return;
+    const wait = board.shown === 0 ? 1200 : revealDelayMs(b.lines[board.shown - 1].say) + 1000;
+    const timer = setTimeout(() => boardDo({ type: "speaking", i: boardRef.current.shown }), wait);
+    return () => clearTimeout(timer);
+  }, [board, status, boardDo]);
+
+  useEffect(() => {
+    const cur = boardRef.current;
+    if (narrating && cur.open && cur.board && (cur.board.source === "tutor" || cur.board.source === "doubt")) boardDo({ type: "close" });
+  }, [narrating, boardDo]);
+
+  const [boardPaused, setBoardPaused] = useState(false);
+  useEffect(() => {
+    const b = board.board;
+    if (!board.open || !b || b.source !== "doubt" || status !== "idle" || board.shown >= b.lines.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const now = setTimeout(() => boardDo({ type: "reveal", n: b.lines.length }), 0);
+      return () => clearTimeout(now);
+    }
+    if (boardPaused) return;
+    const timer = setTimeout(() => boardDo({ type: "next" }), 2500);
+    return () => clearTimeout(timer);
+  }, [board, status, boardPaused, boardDo]);
+
+  const boardHold = useCallback(
+    (hold: boolean) => {
+      boardHeld.current = hold;
+      if (hold && boardRef.current.open) boardDo({ type: "close" });
+    },
+    [boardDo],
   );
 
   const settle = useCallback(
@@ -668,8 +886,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (!isDrillActive(drill) || !clean) return;
       noteDoubt(clean, drill.items[drill.next]?.chapter ?? currentLesson(ctxRef.current, bookRef.current), "test");
       if (transportRef.current) armDrillNote(testDoubtNote(drill), clean);
+      else void explainTyped(clean, "test");
     },
-    [armDrillNote, noteDoubt],
+    [armDrillNote, explainTyped, noteDoubt],
   );
 
   useEffect(() => {
@@ -846,6 +1065,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         return;
       }
       const shown = opts.final ? clean : text;
+      if (role === "assistant") followBoard(id, text, opts.final);
       setEntries((list) => {
         const i = list.findIndex((e) => e.id === id);
         if (i >= 0) {
@@ -874,7 +1094,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         readsSinceListener.current = 0;
         halted.current = false;
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
+        boardTurn.current = false;
         if (teachListener.current?.(clean)) return;
+        if (boardCommand(clean)) return;
         const asNote = parseNoteCommand(clean);
         if (asNote) {
           keepVoiceNote(asNote, clean);
@@ -889,7 +1111,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         hearStudy(clean);
       }
     },
-    [hearStudy, interrupt, keepVoiceNote, resetMemory, updateCtx],
+    [boardCommand, followBoard, hearStudy, interrupt, keepVoiceNote, resetMemory, updateCtx],
   );
 
   useEffect(() => {
@@ -989,6 +1211,17 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
 
       if (!isLocalTool(name)) return { error: `Unknown tool ${name}.` };
 
+      if (name === "show_on_board") {
+        if (boardHeld.current) return { note: "The Teach me board is open. Explain with it instead of the whiteboard." };
+        const result = normaliseBoard(args, { source: "tutor", ...boardMetaOf(currentBook, state) });
+        if (result.board) {
+          boardTurn.current = true;
+          const at = speakingRef.current?.chunk;
+          openBoard(result.board, 0, at === undefined ? null : { chunk: at });
+        }
+        return boardToolResult(result);
+      }
+
       if (name === "save_bookmark") {
         const mark = bookmarkHere(String(args.note ?? "").slice(0, 200));
         if (!mark) return { error: "Nothing has been read yet, so there is no line to save." };
@@ -1040,7 +1273,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       updateCtx((s) => setStyle(s, level, language));
       return { ok: true, level: ctxRef.current.level, language: ctxRef.current.language };
     },
-    [beginNarration, bookmarkHere, focusOn, recordingKeyFor, replayRecording, resetMemory, updateCtx],
+    [beginNarration, bookmarkHere, focusOn, openBoard, recordingKeyFor, replayRecording, resetMemory, updateCtx],
   );
 
   const maybeCompact = useCallback(() => {
@@ -1333,7 +1566,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         if (stale()) return;
         starting.current = false;
         setStatus("idle");
-        setError("Microphone access was blocked. Allow it for this page and try again.");
+        setError("Microphone access was blocked. Allow it for this page to talk with the teacher. Without voice you can still type a doubt, tap Explain on any paragraph, and take quizzes.");
         return;
       }
       if (stale()) {
@@ -1356,7 +1589,8 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
             instructions: lastInstructions.current || sessionInstructions,
           }),
         });
-        const data = (await res.json()) as Partial<SessionGrant> & { error?: string };
+        const data = (await res.json().catch(() => ({}))) as Partial<SessionGrant> & { error?: string; code?: string };
+        if (res.status === 429) throw new Error(VOICE_LIMIT_MESSAGE);
         if (!res.ok || !data.token) throw new Error(data.error || "Could not start a voice session.");
         return data as SessionGrant;
       };
@@ -1417,33 +1651,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     [endNarration, submitText, teardown, withCarryover],
   );
 
-  const prefetchGrant = useCallback(() => {
-    if (transportRef.current) return;
-    const provider = providerRef.current;
-    fetch("/api/realtime/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider, instructions: "prefetch" }),
-    })
-      .then(async (res) => {
-        const data = (await res.json()) as Partial<SessionGrant>;
-        if (res.ok && data.token && data.provider === providerRef.current && !transportRef.current) {
-          grantRef.current = { grant: data as SessionGrant, at: Date.now() };
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    prefetchGrant();
-    const id = setInterval(prefetchGrant, GRANT_FRESH_MS - 5000);
-    return () => clearInterval(id);
-  }, [prefetchGrant, provider]);
-
   const sendText = useCallback(
     (raw: string, opts: { shown?: string; detect?: boolean; narration?: NarrationTarget } = {}) => {
       const text = raw.trim().slice(0, 6000);
       if (!text) return;
+      boardTurn.current = false;
       if (opts.detect && isResetRequest(text)) {
         resetMemory();
         const transport = transportRef.current;
@@ -1480,6 +1692,13 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (!chunk) return;
       const from = sentenceStartAtOrBefore(chunk.text, Math.max(0, Math.min(offset, chunk.text.length)));
       const passage = chunk.text.slice(from);
+      if (action !== "read" && !transportRef.current && bookRef.current.kind === "textbook") {
+        updateCtx((s) => ({ ...s, position: chunkIndex }));
+        setCited([chunkIndex]);
+        focusOn(chunkIndex);
+        void explainTyped(action === "explain" ? "Explain this part of the lesson simply." : "Say this part of the lesson in simpler words.", "lesson", false, passage);
+        return;
+      }
       const label = { read: "Read from here", explain: "Explain this", simplify: "Make this simpler" }[action];
       const shown = `${label} (passage ${chunkIndex + 1}, ${chunk.chapterTitle})`;
       updateCtx((s) => ({
@@ -1522,7 +1741,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         if (!replayRecording(chunkIndex, saved)) ask();
       });
     },
-    [endNarration, focusOn, recordingKeyFor, replayRecording, sendText, updateCtx],
+    [endNarration, explainTyped, focusOn, recordingKeyFor, replayRecording, sendText, updateCtx],
   );
 
   const toggleMute = useCallback(() => {
@@ -1579,7 +1798,6 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         position: chunk,
         lastBlockSize: 1,
         resumeOffset: offset && offset > 0 ? offset : null,
-        furthestRead: Math.max(s.furthestRead, chunk),
         lastSeenAt: Date.now(),
       })),
     [updateCtx],
@@ -1601,12 +1819,16 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     (chunkIndex: number, word: string) => {
       const chunk = bookRef.current.chunks[chunkIndex];
       if (!chunk || !word.trim()) return;
+      if (!transportRef.current && bookRef.current.kind === "textbook") {
+        void explainTyped(`What is the meaning of the word "${word}" here?`, "lesson", false, chunk.text);
+        return;
+      }
       sendText(
         `[The listener tapped the word "${word}" in passage ${chunkIndex + 1} (${chunk.chapterTitle}). Explain what it means here in one or two short sentences in the listener's language, with a simple everyday example, then stop. Do not read the passage and do not call read_passage.]`,
         { shown: `Meaning of “${word}”` },
       );
     },
-    [sendText],
+    [explainTyped, sendText],
   );
 
   const setSleep = useCallback((minutes: number | null, chapter = false) => {
@@ -1733,6 +1955,32 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     teachSay,
     teachNote,
     teachListen,
+    board,
+    doubtReply,
+    explaining: doubtReply?.status === "loading",
+    explained: doubtReply && doubtReply.status !== "loading" ? doubtReply.text : null,
+    explainTyped,
+    retryDoubt: () => {
+      const last = lastDoubt.current;
+      if (last) void explainTyped(last.question, last.mode, true, last.context);
+    },
+    closeDoubtReply: () => setDoubtReply(null),
+    boardPaused,
+    setBoardPaused,
+    boardFrom,
+    boardShow: () => {
+      const b = boardRef.current.board;
+      if (b && !boardHeld.current) openBoard(b, b.lines.length);
+    },
+    boardHold,
+    boardNext: () => boardVoice("next", "Next line"),
+    boardRepeat: () => boardVoice("repeat", "Say that line again"),
+    boardWhy: (i: number) => {
+      const b = boardRef.current.board;
+      if (b && transportRef.current) teachSay("Why this step?", boardLineNote(b.lines[i], "why"));
+    },
+    boardTry: async (answer: string) => tryBoardAnswer(boardRef.current.board, answer),
+    boardClose: () => boardDo({ type: "close" }),
     endDrill: () => updateCtx((s) => endDrill(s)),
     askAboutPassage,
     toggleMute,

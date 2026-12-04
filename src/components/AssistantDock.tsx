@@ -1,25 +1,25 @@
 "use client";
 
-import { ClosedCaption, Ellipsis, MessageSquareText, Mic, MicOff, Pause, Send, Square, X } from "lucide-react";
+import { AudioLines, ClosedCaption, LoaderCircle, MessageSquareText, Mic, MicOff, Pause, RotateCw, Send, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LanguageMenu } from "@/components/LanguageMenu";
 import { SleepTimer } from "@/components/SleepTimer";
 import { cx } from "@/components/ui";
 import { useDismiss } from "@/hooks/useDismiss";
 import type { Provider } from "@/lib/voice/types";
-import type { Entry, Status } from "@/hooks/useVoxera";
+import type { DoubtReply, Entry, Status } from "@/hooks/useVoxera";
 
 const CAPTION_CHARS = 150;
 
-function describe(status: Status, muted: boolean, started: boolean): { label: string; hint: string; action: string } {
+function describe(status: Status, muted: boolean, started: boolean): { label: string; short: string; hint: string; action: string } {
   if (status === "idle")
-    return { label: "Start lesson", hint: started ? "Or type a doubt" : "Nothing plays until you tap", action: "Start lesson" };
-  if (status === "connecting") return { label: "Starting…", hint: "Allow the microphone if asked", action: "Starting" };
-  if (status === "speaking") return { label: "Teacher speaking", hint: "Tap to interrupt", action: "Interrupt" };
-  if (status === "thinking") return { label: "Thinking…", hint: "Tap to stop", action: "Stop thinking" };
+    return { label: "Start lesson", short: "Start", hint: started ? "Pick up where you stopped" : "Nothing plays until you tap", action: "Start lesson" };
+  if (status === "connecting") return { label: "Starting…", short: "Starting", hint: "Allow the microphone if asked", action: "Starting" };
+  if (status === "speaking") return { label: "Teacher speaking", short: "Speaking", hint: "Tap to interrupt", action: "Interrupt" };
+  if (status === "thinking") return { label: "Thinking…", short: "Thinking", hint: "Tap to stop", action: "Stop thinking" };
   return muted
-    ? { label: "Paused", hint: "Tap to listen again", action: "Resume listening" }
-    : { label: "Listening…", hint: "Speak now · tap to pause", action: "Pause listening" };
+    ? { label: "Paused", short: "Paused", hint: "Tap to listen again", action: "Resume listening" }
+    : { label: "Listening…", short: "Listening", hint: "Speak now · tap to pause", action: "Pause listening" };
 }
 
 export function AssistantDock({
@@ -41,11 +41,17 @@ export function AssistantDock({
   sleep,
   onSleep,
   onReply,
+  onAsk,
+  reply,
+  compact = false,
+  onRetryReply,
+  onCloseReply,
   onLanguage,
   hasHistory,
   conversationOpen,
   onToggleConversation,
   onDismissMessage,
+  onShowBoard,
 }: {
   status: Status;
   engine: Provider;
@@ -65,18 +71,24 @@ export function AssistantDock({
   sleep: { until: number | null; chapter: boolean };
   onSleep: (minutes: number | null, chapter?: boolean) => void;
   onReply: (text: string) => void;
+  onAsk?: (text: string) => void;
+  reply?: DoubtReply | null;
+  compact?: boolean;
+  onRetryReply?: () => void;
+  onCloseReply?: () => void;
   onLanguage: (value: string) => void;
   hasHistory: boolean;
   conversationOpen: boolean;
   onToggleConversation: () => void;
   onDismissMessage: () => void;
+  onShowBoard?: () => void;
 }) {
   const haloRef = useRef<HTMLSpanElement>(null);
   const live = status === "listening" || status === "speaking";
   const inSession = status !== "idle";
   const busy = status === "thinking" || status === "connecting";
   const connecting = status === "connecting";
-  const { label, hint, action } = describe(status, muted, hasHistory);
+  const { label, short, hint, action } = describe(status, muted, hasHistory);
   const [doubt, setDoubt] = useState("");
   const [more, setMore] = useState(false);
   const closeMore = useCallback(() => setMore(false), []);
@@ -131,7 +143,7 @@ export function AssistantDock({
     e.preventDefault();
     const text = doubt.trim();
     if (!text) return;
-    onReply(text);
+    (onAsk ?? onReply)(text);
     setDoubt("");
   };
 
@@ -143,11 +155,157 @@ export function AssistantDock({
   const toolOn = "bg-violet-soft text-violet-strong";
   const row = "flex min-h-12 w-full items-center gap-3 rounded-btn px-3 text-left text-base font-medium transition-colors";
 
+  const moreMenu = (className: string) => (
+    <div ref={moreRef} className={className}>
+          <button
+            type="button"
+            onClick={() => setMore((o) => !o)}
+            aria-haspopup="dialog"
+            aria-expanded={more}
+            title="Voice, chat, captions and language"
+            className={cx(tool, more ? toolOn : toolIdle, "inline-flex min-w-11 px-1")}
+          >
+            <AudioLines size={20} aria-hidden="true" />
+            Voice
+          </button>
+          {more && (
+            <div
+              role="dialog"
+              aria-label="Voice options"
+              className="absolute bottom-full right-0 z-50 mb-2 flex w-[min(19rem,calc(100vw-1.5rem))] animate-[shelf-panel-in_160ms_ease-out] flex-col gap-0.5 rounded-card border border-line bg-surface p-2 shadow-pop"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMore(false);
+                  onToggleConversation();
+                }}
+                aria-pressed={conversationOpen}
+                className={cx(row, conversationOpen ? toolOn : "text-ink hover:bg-soft")}
+              >
+                <MessageSquareText size={19} aria-hidden="true" className={conversationOpen ? undefined : "text-muted"} />
+                <span className="flex-1">Chat with the teacher</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onCaptions(!captions)}
+                aria-pressed={captions}
+                className={cx(row, captions ? toolOn : "text-ink hover:bg-soft")}
+              >
+                <ClosedCaption size={19} aria-hidden="true" className={captions ? undefined : "text-muted"} />
+                <span className="flex-1">Captions</span>
+                <span className={cx("text-sm", captions ? "font-semibold" : "text-muted")}>{captions ? "On" : "Off"}</span>
+              </button>
+              {inSession && !connecting && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMore(false);
+                    onEnd();
+                  }}
+                  className={cx(row, "text-ink hover:bg-danger-soft hover:text-danger", !compact && "@min-[40rem]:hidden")}
+                >
+                  <Square size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" className="text-muted" />
+                  <span className="flex-1">End lesson</span>
+                </button>
+              )}
+              <SleepTimer sleep={sleep} onSleep={onSleep} variant="row" />
+              <div className="mx-1 my-1 h-px bg-line" aria-hidden="true" />
+              <p className="px-3 pb-1.5 pt-1 text-sm font-medium text-muted">Teacher explains in</p>
+              <LanguageMenu value={language} onChange={onLanguage} engine={engine} placement="above" />
+            </div>
+          )}
+    </div>
+  );
+
+  const orbIcon =
+    status === "speaking" ? <Pause size={20} fill="currentColor" strokeWidth={0} /> : paused ? <MicOff size={20} /> : <Mic size={20} strokeWidth={2.25} />;
+
+  if (compact)
+    return (
+      <footer className="relative shrink-0 border-t border-line/80 bg-surface px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 sm:px-4">
+        {message && (
+          <p role="alert" className={cx("mb-1 flex items-center gap-2 rounded-btn border py-0 pl-3 pr-0 text-sm font-medium", isError ? "border-danger-line bg-danger-soft text-danger" : "border-line bg-soft text-ink")}>
+            <span className="min-w-0 flex-1 truncate">{message}</span>
+            <button type="button" onClick={onDismissMessage} aria-label="Dismiss message" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </p>
+        )}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOrb}
+            disabled={connecting}
+            aria-label={action}
+            aria-describedby="dock-state"
+            title={`${action} (Space)`}
+            className={cx(
+              "relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-sm font-semibold outline-none transition-colors focus-visible:ring-4 focus-visible:ring-ring/60 disabled:cursor-wait",
+              paused ? "border border-line bg-soft text-ink" : "bg-violet text-on-accent hover:bg-violet-strong",
+            )}
+          >
+            <span className="relative grid size-9 shrink-0 place-items-center">
+              <span ref={haloRef} aria-hidden="true" className={cx("absolute inset-0 rounded-full opacity-30", paused ? "bg-muted/30" : "bg-on-accent/35")} />
+              {busy && (
+                <span aria-hidden="true" className="absolute -inset-0.5 rounded-full border-[3px] border-transparent border-r-on-accent/50 border-t-on-accent" style={{ animation: "orb-spin 1s linear infinite" }} />
+              )}
+              <span aria-hidden="true" className={cx("relative grid size-8 place-items-center rounded-full", paused ? "bg-muted text-surface" : "bg-surface text-violet-strong")}>
+                {orbIcon}
+              </span>
+            </span>
+            <span aria-hidden="true">{short}</span>
+          </button>
+          <p id="dock-state" role="status" className="sr-only">
+            {label}. {hint}
+          </p>
+          {reply ? (
+            <SlimReply reply={reply} onRetry={onRetryReply} onClose={onCloseReply} onRead={onToggleConversation} onShowBoard={onShowBoard} />
+          ) : (
+            <form onSubmit={ask} className="relative min-w-0 flex-1">
+              <label htmlFor="dock-doubt" className="sr-only">
+                Type a doubt
+              </label>
+              <input
+                id="dock-doubt"
+                value={doubt}
+                onChange={(e) => setDoubt(e.target.value)}
+                placeholder="Type a doubt…"
+                autoComplete="off"
+                enterKeyHint="send"
+                disabled={connecting}
+                className={cx(
+                  "min-h-11 w-full rounded-full border border-line bg-bg pl-3.5 text-base text-ink placeholder:text-muted focus:border-violet focus:bg-surface focus:outline-none disabled:opacity-50",
+                  typed ? "pr-12" : "pr-3",
+                )}
+              />
+              {typed && (
+                <button type="submit" disabled={connecting} aria-label="Ask" title="Ask" className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-violet text-on-accent hover:bg-violet-strong">
+                  <Send size={18} aria-hidden="true" />
+                </button>
+              )}
+            </form>
+          )}
+          {onShowBoard && !reply && (
+            <button type="button" onClick={onShowBoard} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#173626] px-3 text-sm font-semibold text-[#F4F1E6] hover:brightness-110">
+              Board
+            </button>
+          )}
+          {moreMenu("relative shrink-0")}
+        </div>
+      </footer>
+    );
+
   return (
-    <footer className="@container relative shrink-0 border-t border-line/80 bg-surface px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-14px_30px_-26px_rgb(var(--shade)/0.45)] sm:px-5">
-      <div className="mx-auto flex max-w-5xl flex-col gap-2">
+    <footer
+      className={cx(
+        "@container relative flex min-h-0 flex-col border-t border-line/80 bg-surface px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-14px_30px_-26px_rgb(var(--shade)/0.45)] sm:px-5",
+        compact ? "pt-1" : "pt-2",
+      )}
+    >
+      <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-col gap-2">
         {(message || caption) && (
-          <div className="flex w-full justify-center" aria-live="polite">
+          <div className="flex w-full shrink-0 justify-center" aria-live="polite">
             {message ? (
               <p
                 role="alert"
@@ -186,9 +344,13 @@ export function AssistantDock({
           </div>
         )}
 
-        {replies.length > 0 && <Chips replies={replies} disabled={connecting} onReply={onReply} />}
+        {reply && <ReplyCard reply={reply} onRetry={onRetryReply} onClose={onCloseReply} onShowBoard={onShowBoard} />}
 
-        <div className="mx-auto flex w-full max-w-xl flex-wrap items-center gap-2 @min-[56rem]:max-w-none @min-[56rem]:flex-nowrap @min-[56rem]:gap-3">
+        {(replies.length > 0 || (onShowBoard && !reply?.onBoard)) && (
+          <Chips replies={replies} disabled={connecting} onReply={onReply} onShowBoard={reply?.onBoard ? undefined : onShowBoard} />
+        )}
+
+        <div className="mx-auto flex w-full max-w-xl shrink-0 flex-wrap items-center gap-2 @min-[40rem]:max-w-none @min-[40rem]:flex-nowrap @min-[56rem]:gap-3">
           <button
             type="button"
             onClick={onOrb}
@@ -197,8 +359,8 @@ export function AssistantDock({
             aria-describedby="dock-state"
             title={`${action} (Space)`}
             className={cx(
-              "group relative order-1 flex min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-full p-1.5 pr-3.5 text-left outline-none transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] disabled:cursor-wait @min-[40rem]:min-h-16 @min-[40rem]:flex-1 @min-[40rem]:gap-3 @min-[40rem]:pr-5 @min-[56rem]:order-none @min-[56rem]:w-[17rem] @min-[56rem]:flex-none",
-              inSession ? "flex-1" : "shrink-0",
+              "group relative order-1 flex min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-full p-1.5 pr-3.5 text-left outline-none transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] disabled:cursor-wait @min-[40rem]:max-w-[15rem] @min-[40rem]:flex-none @min-[40rem]:gap-3 @min-[40rem]:pr-5 @min-[56rem]:order-none @min-[56rem]:w-[17rem] @min-[56rem]:max-w-none",
+              "shrink-0",
               "focus-visible:ring-4 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
               paused
                 ? "border border-line bg-soft text-ink"
@@ -226,21 +388,18 @@ export function AssistantDock({
                 )}
                 style={{ animation: status === "idle" ? "orb-breathe 4s ease-in-out infinite" : undefined }}
               >
-                {status === "speaking" ? (
-                  <Pause size={20} fill="currentColor" strokeWidth={0} />
-                ) : paused ? (
-                  <MicOff size={20} />
-                ) : (
-                  <Mic size={20} strokeWidth={2.25} />
-                )}
+                {orbIcon}
               </span>
             </span>
             <span aria-hidden="true" className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate font-display text-base font-semibold @min-[40rem]:text-[1.15rem]">{label}</span>
+              <span className="truncate font-display text-base font-semibold @min-[40rem]:text-[1.15rem]">
+                <span className="@min-[40rem]:hidden">{short}</span>
+                <span className="hidden @min-[40rem]:inline">{label}</span>
+              </span>
               <span
                 className={cx(
                   "truncate text-sm font-medium",
-                  inSession ? "block" : "hidden @min-[40rem]:block",
+                  inSession ? "hidden @min-[40rem]:block" : "hidden @min-[56rem]:block",
                   paused ? "text-muted" : "text-on-accent/90",
                 )}
               >
@@ -257,7 +416,7 @@ export function AssistantDock({
               type="button"
               onClick={onEnd}
               title="End lesson"
-              className={cx(tool, toolIdle, "order-2 inline-flex min-w-[3.25rem] hover:bg-danger-soft hover:text-danger @min-[56rem]:order-none")}
+              className={cx(tool, toolIdle, "hidden min-w-[3.25rem] hover:bg-danger-soft hover:text-danger @min-[40rem]:inline-flex")}
             >
               <Square size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />
               End lesson
@@ -267,8 +426,7 @@ export function AssistantDock({
           <form
             onSubmit={ask}
             className={cx(
-              "flex min-w-0 flex-1 items-center @min-[40rem]:order-6 @min-[40rem]:basis-0 @min-[56rem]:order-none",
-              inSession ? "order-4 basis-full" : "order-2",
+              "order-2 flex min-w-0 flex-1 basis-0 items-center @min-[40rem]:order-none",
             )}
           >
             <label htmlFor="dock-doubt" className="sr-only">
@@ -303,19 +461,17 @@ export function AssistantDock({
             </div>
           </form>
 
-          <span aria-hidden="true" className="order-4 hidden basis-full @min-[40rem]:block @min-[56rem]:hidden" />
-
           <button
             type="button"
             onClick={onToggleConversation}
             aria-pressed={conversationOpen}
             title="Chat history"
-            className={cx(tool, conversationOpen ? toolOn : toolIdle, "hidden min-w-[3.25rem] @min-[40rem]:order-5 @min-[40rem]:inline-flex @min-[56rem]:order-none")}
+            className={cx(tool, conversationOpen ? toolOn : toolIdle, "hidden min-w-[3.25rem] @min-[56rem]:inline-flex")}
           >
             <MessageSquareText size={20} aria-hidden="true" />
             Chat
           </button>
-          <div className="hidden shrink-0 @min-[40rem]:order-3 @min-[40rem]:block @min-[56rem]:order-none">
+          <div className="hidden shrink-0 @min-[40rem]:order-none @min-[40rem]:block">
             <LanguageMenu value={language} onChange={onLanguage} engine={engine} placement="above" />
           </div>
           <button
@@ -323,69 +479,23 @@ export function AssistantDock({
             onClick={() => onCaptions(!captions)}
             aria-pressed={captions}
             title={captions ? "Captions on" : "Captions off"}
-            className={cx(tool, captions ? toolOn : toolIdle, "hidden min-w-[3.25rem] @min-[40rem]:order-7 @min-[40rem]:inline-flex @min-[56rem]:order-none")}
+            className={cx(tool, captions ? toolOn : toolIdle, "hidden min-w-[3.25rem] @min-[56rem]:inline-flex")}
           >
             <ClosedCaption size={20} aria-hidden="true" />
             Captions
           </button>
-          <div className="hidden shrink-0 @min-[40rem]:order-8 @min-[40rem]:block @min-[56rem]:order-none">
+          <div className="hidden shrink-0 @min-[56rem]:block">
             <SleepTimer sleep={sleep} onSleep={onSleep} />
           </div>
 
-          <div ref={moreRef} className="relative order-3 shrink-0 @min-[40rem]:hidden">
-            <button
-              type="button"
-              onClick={() => setMore((o) => !o)}
-              aria-haspopup="dialog"
-              aria-expanded={more}
-              title="More options"
-              className={cx(tool, more ? toolOn : toolIdle, "inline-flex min-w-11 px-1")}
-            >
-              <Ellipsis size={20} aria-hidden="true" />
-              More
-            </button>
-            {more && (
-              <div
-                role="dialog"
-                aria-label="More options"
-                className="absolute bottom-full right-0 z-50 mb-2 flex w-[min(19rem,calc(100vw-1.5rem))] animate-[shelf-panel-in_160ms_ease-out] flex-col gap-0.5 rounded-card border border-line bg-surface p-2 shadow-pop"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMore(false);
-                    onToggleConversation();
-                  }}
-                  aria-pressed={conversationOpen}
-                  className={cx(row, conversationOpen ? toolOn : "text-ink hover:bg-soft")}
-                >
-                  <MessageSquareText size={19} aria-hidden="true" className={conversationOpen ? undefined : "text-muted"} />
-                  <span className="flex-1">Chat with the teacher</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onCaptions(!captions)}
-                  aria-pressed={captions}
-                  className={cx(row, captions ? toolOn : "text-ink hover:bg-soft")}
-                >
-                  <ClosedCaption size={19} aria-hidden="true" className={captions ? undefined : "text-muted"} />
-                  <span className="flex-1">Captions</span>
-                  <span className={cx("text-sm", captions ? "font-semibold" : "text-muted")}>{captions ? "On" : "Off"}</span>
-                </button>
-                <SleepTimer sleep={sleep} onSleep={onSleep} variant="row" />
-                <div className="mx-1 my-1 h-px bg-line" aria-hidden="true" />
-                <p className="px-3 pb-1.5 pt-1 text-sm font-medium text-muted">Teacher explains in</p>
-                <LanguageMenu value={language} onChange={onLanguage} engine={engine} placement="above" />
-              </div>
-            )}
-          </div>
+          {moreMenu("relative order-3 shrink-0 @min-[40rem]:order-none @min-[56rem]:hidden")}
         </div>
       </div>
     </footer>
   );
 }
 
-function Chips({ replies, disabled, onReply }: { replies: string[]; disabled: boolean; onReply: (text: string) => void }) {
+function Chips({ replies, disabled, onReply, onShowBoard }: { replies: string[]; disabled: boolean; onReply: (text: string) => void; onShowBoard?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
 
@@ -405,7 +515,7 @@ function Chips({ replies, disabled, onReply }: { replies: string[]; disabled: bo
       el.removeEventListener("scroll", measure);
       observer.disconnect();
     };
-  }, [replies]);
+  }, [replies, onShowBoard]);
 
   const mask =
     edges.left || edges.right
@@ -416,8 +526,13 @@ function Chips({ replies, disabled, onReply }: { replies: string[]; disabled: bo
     <div
       ref={ref}
       style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-5 sm:justify-center-safe sm:px-5"
+      className="no-scrollbar -mx-3 flex shrink-0 gap-2 overflow-x-auto px-3 sm:-mx-5 sm:justify-center-safe sm:px-5"
     >
+      {onShowBoard && (
+        <button type="button" onClick={onShowBoard} className="min-h-11 shrink-0 rounded-full bg-[#173626] px-4 text-[0.95rem] font-semibold text-[#F4F1E6] hover:brightness-110">
+          Show the board
+        </button>
+      )}
       {replies.map((reply) => (
         <button
           key={reply}
@@ -429,6 +544,92 @@ function Chips({ replies, disabled, onReply }: { replies: string[]; disabled: bo
           {reply}
         </button>
       ))}
+    </div>
+  );
+}
+
+function ReplyCard({ reply, onRetry, onClose, onShowBoard }: { reply: DoubtReply; onRetry?: () => void; onClose?: () => void; onShowBoard?: () => void }) {
+  const failed = reply.status === "busy" || reply.status === "error";
+  if (reply.onBoard && reply.status !== "loading") {
+    return (
+      <div role="status" aria-live="polite" className="mx-auto mb-2 flex w-full max-w-xl items-center gap-2 rounded-xl border border-line bg-surface py-1 pl-4 pr-1 text-ink shadow-raise @min-[56rem]:max-w-none">
+        <p className="min-w-0 flex-1 py-1.5 text-sm font-semibold leading-snug sm:text-base">{failed ? "The tutor is busy. The board shows what could be worked out." : "Answer is on the board"}</p>
+        {onShowBoard && (
+          <button type="button" onClick={onShowBoard} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-semibold text-violet-strong hover:bg-soft">
+            Show the board
+          </button>
+        )}
+        {failed && onRetry && (
+          <button type="button" onClick={onRetry} aria-label="Try again" className="flex size-11 shrink-0 items-center justify-center rounded-lg text-violet-strong hover:bg-soft">
+            <RotateCw size={18} aria-hidden="true" />
+          </button>
+        )}
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Close answer" className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-soft">
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-live="polite" className="mx-auto mb-2 flex min-h-0 w-full max-w-xl flex-col rounded-xl border border-line bg-surface px-4 py-3 text-ink shadow-raise @min-[56rem]:max-w-none">
+      <div className="flex shrink-0 items-start gap-2">
+        <p className="line-clamp-1 min-w-0 flex-1 pt-2.5 text-sm font-semibold text-muted">You asked: {reply.question}</p>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Close answer" className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-soft">
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {reply.status === "loading" ? (
+        <p className="flex shrink-0 items-center gap-2 text-base text-muted">
+          <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          Working out an explanation…
+        </p>
+      ) : (
+        <p className="max-h-48 min-h-0 overflow-y-auto overflow-x-hidden whitespace-pre-line text-base">{reply.text}</p>
+      )}
+      {failed && onRetry && (
+        <button type="button" onClick={onRetry} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-4 text-base font-semibold text-violet-strong hover:bg-soft">
+          <RotateCw size={18} aria-hidden="true" />
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SlimReply({ reply, onRetry, onClose, onRead, onShowBoard }: { reply: DoubtReply; onRetry?: () => void; onClose?: () => void; onRead: () => void; onShowBoard?: () => void }) {
+  const failed = reply.status === "busy" || reply.status === "error";
+  const text =
+    reply.status === "loading" ? "Working out an explanation…" : failed ? (reply.onBoard ? "Tutor busy. See the board." : "The tutor is busy.") : reply.onBoard ? "Answer is on the board" : "Your answer is ready";
+  return (
+    <div role="status" aria-live="polite" className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-full border border-line bg-soft pl-3 text-ink">
+      {reply.status === "loading" && <LoaderCircle size={16} className="shrink-0 animate-spin text-muted motion-reduce:animate-none" aria-hidden="true" />}
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold" title={`You asked: ${reply.question}`}>
+        {text}
+      </p>
+      {failed && onRetry && (
+        <button type="button" onClick={onRetry} aria-label="Try again" className="flex size-11 shrink-0 items-center justify-center rounded-full text-violet-strong hover:bg-surface">
+          <RotateCw size={17} aria-hidden="true" />
+        </button>
+      )}
+      {reply.onBoard && onShowBoard && (
+        <button type="button" onClick={onShowBoard} className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-violet-strong hover:bg-surface">
+          Board
+        </button>
+      )}
+      {reply.status !== "loading" && !reply.onBoard && reply.text && (
+        <button type="button" onClick={onRead} className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-violet-strong hover:bg-surface">
+          Read
+        </button>
+      )}
+      {onClose && (
+        <button type="button" onClick={onClose} aria-label="Close answer" className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface">
+          <X size={17} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

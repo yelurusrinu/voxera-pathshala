@@ -110,7 +110,7 @@ export function BookSidebar({
         })}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 pt-3 [scrollbar-width:thin]" role="tabpanel">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-6 pt-3 [scrollbar-width:thin]" role="tabpanel">
         {tab === "contents" && (
           <ol ref={listRef} aria-label="Lessons" className="relative flex flex-col">
             {book.chapters.map((c, i) => {

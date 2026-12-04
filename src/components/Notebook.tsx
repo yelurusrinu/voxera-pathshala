@@ -23,11 +23,18 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { cleanLessonTitle, lessonNumber, ncertLessons } from "@/components/OriginalPages";
 import type { Book } from "@/lib/book/types";
-import { REVIEW_DAYS, type Bookmark, type Check, type CheckResult, type Doubt, type TestResult } from "@/lib/context/manager";
+import { type Bookmark, type Check, type CheckResult, type Doubt, type TestResult } from "@/lib/context/manager";
 import { ClassNotes } from "@/components/teacher/ClassNotes";
 import { MyNotes } from "@/components/notes/MyNotes";
 import { useNotes, type MyNote } from "@/lib/notes/store";
 import { sharePassage } from "@/lib/share";
+import { dueLabel, isDue } from "@/lib/dashboard";
+import { liveAttempts } from "@/lib/learn/attempt";
+import type { TestAttemptSummary } from "@/lib/learn/client";
+import { bookTests } from "@/lib/learn/records";
+import { Formulas } from "@/components/home/Formulas";
+import { stamp } from "@/lib/home/date";
+import { tidyQuote } from "@/lib/home/text";
 
 type Tab = "mine" | "summaries" | "characters" | "progress" | "doubts" | "tests" | "bookmarks";
 type Load<T> = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; value: T };
@@ -47,14 +54,8 @@ const STUDY_TABS: { value: Tab; label: string }[] = [
   { value: "bookmarks", label: "Saved" },
 ];
 
-const DAY = 24 * 60 * 60 * 1000;
-
-function dueLabel(c: Check, now: number): string | null {
-  if (c.due === undefined) return c.box !== undefined && c.box >= REVIEW_DAYS.length ? "Mastered" : null;
-  if (c.due <= now) return "Revise today";
-  const days = Math.ceil((c.due - now) / DAY);
-  return days === 1 ? "Revise tomorrow" : `Revise in ${days} days`;
-}
+const shortDate = stamp;
+const testName = (t: TestAttemptSummary) => (t.kind === "test" ? "Whole-book test" : `Lesson ${t.chapter ?? ""} quiz`);
 
 const RESULT_LABEL: Record<CheckResult, { text: string; tone: ChipTone }> = {
   understood: { text: "Understood", tone: "success" },
@@ -121,6 +122,29 @@ export function Notebook({
   const [tab, setTab] = useState<Tab>(book.kind === "textbook" ? "mine" : "summaries");
   const myNotes = useNotes(book.id);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState(false);
+  const [serverTests, setServerTests] = useState<TestAttemptSummary[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (!open || tab !== "tests") return;
+    let stop = false;
+    void bookTests(book.id).then((list) => !stop && setServerTests(list));
+    return () => {
+      stop = true;
+    };
+  }, [open, tab, book.id]);
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!open || !el) return;
+    const check = () => setFade(el.scrollWidth > el.clientWidth + 1 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, [open, book.kind]);
   useEffect(() => {
     if (open) tabsRef.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [tab, open]);
@@ -193,7 +217,7 @@ export function Notebook({
     fn();
     setOpen(false);
   };
-  const needsRevision = checks.some((c) => c.result !== "understood" || (c.due !== undefined && c.due <= now));
+  const needsRevision = checks.some((c) => isDue(c, now));
   const isTextbook = book.kind === "textbook";
 
   const fallbackHere = book.chapters.findIndex((c) => furthestRead >= c.firstChunk && furthestRead < c.lastChunk);
@@ -227,7 +251,7 @@ export function Notebook({
         />
 
         <div className="shrink-0 px-4 pt-3 sm:px-5">
-          <div ref={tabsRef} className="flex gap-1 overflow-x-auto rounded-[14px] bg-soft p-1 [scrollbar-width:none]" role="tablist" aria-label="Notebook sections">
+          <div ref={tabsRef} className={cx("flex snap-x snap-proximity gap-1 overflow-x-auto rounded-[14px] bg-soft p-1 [scrollbar-width:none]", fade && "[mask-image:linear-gradient(to_left,transparent,#000_36px)]")} role="tablist" aria-label="Notebook sections">
             {tabs.map((t) => {
               const count = t.value === "bookmarks" ? bookmarks.length : t.value === "doubts" ? doubts.length : t.value === "mine" ? myNotes.length : 0;
               const on = tab === t.value;
@@ -239,7 +263,7 @@ export function Notebook({
                   aria-selected={on}
                   onClick={() => showTab(t.value)}
                   className={cx(
-                    "inline-flex min-h-11 shrink-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[0.95rem] font-semibold transition-[background-color,color,box-shadow] duration-150",
+                    "inline-flex min-h-11 shrink-0 flex-auto snap-start items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[0.95rem] font-semibold transition-[background-color,color,box-shadow] duration-150",
                     on ? "bg-raised text-ink shadow-raise ring-1 ring-line/80" : "text-muted hover:bg-surface/60 hover:text-ink",
                   )}
                 >
@@ -255,10 +279,10 @@ export function Notebook({
               );
             })}
           </div>
-          {isTextbook && <p className="px-1 pt-3 text-[0.8125rem]! leading-5 text-muted">Quiz: quick questions on one lesson · Test: the whole book</p>}
+          {isTextbook && tab === "tests" && <p className="px-1 pt-3 text-[0.8125rem]! leading-5 text-muted">Quiz: quick questions on one lesson · Test: the whole book</p>}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-2 sm:px-5" aria-live="polite">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-2 sm:px-5" aria-live="polite">
           {isTextbook && (tab === "mine" || tab === "summaries") && hereIndex >= 0 && (
             <ClassNotes bookId={book.id} lesson={lessonNumber(book, hereIndex)} className="mb-3" />
           )}
@@ -531,29 +555,12 @@ export function Notebook({
                     Start test
                   </Button>
                 </Card>
-                {tests.length === 0 ? (
-                  <p className="px-1 text-[0.95rem] text-muted">Your test scores will show here.</p>
+                {serverTests === undefined ? (
+                  <p role="status" className="flex items-center gap-2 px-1 text-[0.95rem] text-muted">
+                    <Spinner size={16} /> Getting your scores…
+                  </p>
                 ) : (
-                  <div>
-                    <h3 className="font-display px-1 pb-1 text-lg font-semibold text-ink">Past scores</h3>
-                    <ul className="divide-y divide-line/70">
-                      {[...tests].reverse().map((t) => (
-                        <li key={t.at} className="flex min-h-12 items-center justify-between px-1 text-base text-ink">
-                          <span className="text-muted">
-                            {new Date(t.at).toLocaleDateString("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </span>
-                          <span className="font-display text-lg font-semibold tabular-nums">
-                            {t.score}
-                            <span className="text-base font-normal text-muted"> / {t.total}</span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <TestsList server={serverTests} local={tests} />
                 )}
               </div>
             )}
@@ -570,14 +577,9 @@ export function Notebook({
                       <div lang={book.lang} className="text-sm font-semibold text-violet-strong">
                         {cleanLessonTitle(book.chapters[d.chapter]?.title ?? "")}
                       </div>
-                      <p className="mt-1 text-[1.0625rem] leading-snug text-ink">&ldquo;{d.text}&rdquo;</p>
+                      <p className="mt-1 text-[1.0625rem] leading-snug text-ink">&ldquo;<Formulas text={tidyQuote(d.text)} />&rdquo;</p>
                       <div className="mt-1 text-xs text-muted">
-                        {new Date(d.at).toLocaleString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                        {stamp(d.at)}
                       </div>
                     </li>
                   ))}
@@ -587,7 +589,7 @@ export function Notebook({
             {tab === "bookmarks" &&
               (bookmarks.length === 0 ? (
                 <Hint icon={<BookmarkIcon size={22} aria-hidden="true" />} title="No saved lines yet">
-                  Say &ldquo;remember this line&rdquo; while listening, or tap a paragraph and choose Save.
+                  Say &ldquo;remember this line&rdquo; while listening, or tap a paragraph and choose Save line.
                 </Hint>
               ) : (
                 <ul className="divide-y divide-line/70">
@@ -671,7 +673,7 @@ export function SidePanel({
         aria-modal="true"
         aria-label={label}
         style={{ width: `min(${width}, 100vw)` }}
-        className="absolute inset-y-0 right-0 flex animate-[drawer-in-right_240ms_cubic-bezier(0.2,0.7,0.2,1)] flex-col overflow-hidden bg-surface shadow-pop sm:rounded-l-[22px]"
+        className="absolute inset-y-0 right-0 flex animate-[drawer-in-right_240ms_cubic-bezier(0.2,0.7,0.2,1)] flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-pop sm:rounded-l-[22px]"
       >
         {children}
       </div>
@@ -686,6 +688,54 @@ function Hint({ icon, title, children }: { icon: React.ReactNode; title: string;
       <span className="flex size-12 items-center justify-center rounded-full bg-violet-soft text-violet-strong">{icon}</span>
       <p className="font-display text-lg font-semibold text-ink">{title}</p>
       {children && <p className="max-w-xs text-[0.95rem] leading-relaxed text-muted">{children}</p>}
+    </div>
+  );
+}
+
+function TestsList({ server, local }: { server: TestAttemptSummary[] | null; local: TestResult[] }) {
+  const done = (server ?? []).filter((t) => t.status === "done").sort((a, b) => (b.finishedAt ?? b.startedAt).localeCompare(a.finishedAt ?? a.startedAt));
+  const open = liveAttempts(
+    (server ?? []).filter((t) => t.status === "in_progress"),
+    done,
+  );
+  const rows = server
+    ? done.map((t) => ({ key: t.id, name: testName(t), when: shortDate(t.finishedAt ?? t.startedAt), score: t.score ?? 0, total: t.total ?? 0 }))
+    : [...local].reverse().map((t) => ({ key: String(t.at), name: "Whole-book test", when: stamp(t.at), score: t.score, total: t.total }));
+  if (rows.length === 0 && open.length === 0) return <p className="px-1 text-[0.95rem] text-muted">Your test and quiz scores will show here.</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      {open.length > 0 && (
+        <div>
+          <h3 className="font-display px-1 pb-1 text-lg font-semibold text-ink">In progress</h3>
+          <ul className="divide-y divide-line/70">
+            {open.map((t) => (
+              <li key={t.id} className="flex min-h-12 items-center justify-between gap-3 px-1 text-base text-ink">
+                <span className="min-w-0 truncate">{testName(t)}</span>
+                <span className="shrink-0 text-sm text-muted">Started {shortDate(t.startedAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div>
+          <h3 className="font-display px-1 pb-1 text-lg font-semibold text-ink">Past scores</h3>
+          <ul className="divide-y divide-line/70">
+            {rows.map((t) => (
+              <li key={t.key} className="flex min-h-12 items-center justify-between gap-3 px-1 text-base text-ink">
+                <span className="min-w-0">
+                  <span className="block truncate">{t.name}</span>
+                  <span className="block text-sm text-muted">{t.when}</span>
+                </span>
+                <span className="font-display shrink-0 text-lg font-semibold tabular-nums">
+                  {t.score}
+                  <span className="text-base font-normal text-muted"> / {t.total}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

@@ -80,7 +80,7 @@ export function LanguageMenu({
           className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-muted"
         />
       </label>
-      <div role="listbox" aria-label="Languages" className="mt-2 min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
+      <div role="listbox" aria-label="Languages" className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
         {!query && (
           <Option selected={!value} onClick={() => choose("")}>
             <span>Any language</span>

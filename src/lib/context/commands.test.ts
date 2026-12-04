@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { asksToStart, isResetRequest, isStopRequest } from "./commands";
+import { BOARD_RULES, buildInstructions, initialContext } from "./manager";
+import { TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 
 describe("reset memory command", () => {
   it("recognises the ways people ask to start the book over", () => {
@@ -51,5 +53,16 @@ describe("stop command", () => {
     for (const text of ["Continue where we stopped", "why did the rabbit stop running", "wait, who is the Queen?", "Don't stop, keep reading the next part"]) {
       expect(isStopRequest(text), text).toBe(false);
     }
+  });
+});
+
+
+describe("whiteboard instructions", () => {
+  it("tells a textbook tutor to use the board for explanations and lists the tool", () => {
+    const book = { title: "Science", author: "NCERT", language: "English", kind: "textbook", chapters: [{ title: "Reactions" }] };
+    const text = buildInstructions(initialContext(), book as never);
+    expect(text).toContain(BOARD_RULES);
+    expect(BOARD_RULES).toMatch(/Every time you explain/);
+    expect(TOOL_DEFINITIONS.some((t) => t.name === "show_on_board")).toBe(true);
   });
 });

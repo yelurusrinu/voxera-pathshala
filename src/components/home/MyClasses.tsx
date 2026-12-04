@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Users } from "lucide-react";
+import { BookOpen, ChevronRight, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ShelfVolume } from "@/components/Bookshelf";
@@ -67,11 +67,13 @@ export function MyClasses({ books, refresh, onJoin }: { books: CatalogItem[]; re
                   >
                     <span aria-hidden className="flex shrink-0 -space-x-4">
                       {covers.length === 0 ? (
-                        <span className="block aspect-[5/7] w-14 rounded-[3px_6px_6px_3px] bg-soft" />
+                        <span className="flex aspect-[5/7] w-14 items-center justify-center rounded-[3px_6px_6px_3px] bg-violet-soft text-violet-strong">
+                          <BookOpen size={20} aria-hidden />
+                        </span>
                       ) : (
                         covers.map((b, i) => (
                           <span key={b.id} className="block w-14 shrink-0 rounded-[3px_6px_6px_3px] shadow-[0_6px_14px_-6px_rgb(var(--shade)/0.5)]" style={{ zIndex: 3 - i }}>
-                            <ShelfVolume book={b} className="rounded-[3px_6px_6px_3px] [&_.line-clamp-4]:hidden" />
+                            <ShelfVolume book={b} eager high className="rounded-[3px_6px_6px_3px] [&_.line-clamp-4]:text-[0.55rem] [&_.line-clamp-4]:leading-tight" />
                           </span>
                         ))
                       )}

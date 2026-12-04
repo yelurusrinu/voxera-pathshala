@@ -370,7 +370,7 @@ export function NcertLibraryDialog({
         aria-labelledby={titleId}
         aria-describedby={`${titleId}-hint`}
         tabIndex={-1}
-        className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-t-[22px] bg-bg text-ink shadow-pop animate-[sheet-in_260ms_cubic-bezier(0.2,0.7,0.2,1)] focus:outline-none sm:max-h-[min(90dvh,62rem)] sm:rounded-[22px]"
+        className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-t-[22px] bg-bg pb-[env(safe-area-inset-bottom)] sm:pb-0 text-ink shadow-pop animate-[sheet-in_260ms_cubic-bezier(0.2,0.7,0.2,1)] focus:outline-none sm:max-h-[min(90dvh,62rem)] sm:rounded-[22px]"
       >
         {view === "get" ? (
           <header className="shrink-0">
@@ -439,7 +439,7 @@ export function NcertLibraryDialog({
           </header>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 sm:px-7">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8 pt-6 sm:px-7">
           {view === "get" ? (
             <>
               <p className="mb-5 text-sm text-muted sm:hidden">

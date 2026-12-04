@@ -1,5 +1,6 @@
 "use client";
 
+import { readText } from "@/lib/home/serverProgress";
 import { Menu, Play, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogItem } from "@/lib/book/types";
@@ -132,7 +133,7 @@ export function Catalog({
     save(SIDEBAR_KEY, value ? "collapsed" : "open");
   };
 
-  const { percent: progress, started } = useReadProgress(books ?? NO_BOOKS);
+  const { percent: progress, started, reached } = useReadProgress(books ?? NO_BOOKS);
 
   const resume = useMemo(() => {
     const list = (books ?? []).filter((b) => started.has(b.id));
@@ -169,11 +170,12 @@ export function Catalog({
   }, []);
   const student = useSession().data?.user as { name?: string; grade?: number | null; medium?: string; role?: string } | undefined;
   const teacher = student?.role === "teacher";
-  const [savedGrade, setGradeState] = useState(() => loadSaved(GRADE_KEY, DEFAULT_GRADES, ""));
+  const [savedGrade] = useState(() => loadSaved(GRADE_KEY, DEFAULT_GRADES, ""));
+  const [pickedGrade, setGradeState] = useState("");
   const [savedMedium, setMediumState] = useState(() => loadSaved(MEDIUM_KEY, MEDIUMS.map((m) => m.value), ""));
   const accountGrade = student?.grade && student.grade >= 6 && student.grade <= 12 ? `Class ${student.grade}` : "";
   const accountMedium = MEDIUMS.find((m) => m.value === student?.medium)?.value ?? "";
-  const grade = savedGrade || accountGrade || "Class 10";
+  const grade = pickedGrade || accountGrade || savedGrade || "Class 10";
   const medium = savedMedium || accountMedium || "English";
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("All");
@@ -194,9 +196,11 @@ export function Catalog({
   }, [shelf]);
 
   const q = query.trim();
+  const [allClasses, setAllClasses] = useState(false);
+  const everywhere = allClasses && !!q;
   const inClass = useMemo(
-    () => shelf.filter((b) => b.grade === grade && (b.language === medium || LANGUAGE_SUBJECTS.has(b.subject ?? ""))),
-    [shelf, grade, medium],
+    () => shelf.filter((b) => (everywhere || b.grade === grade) && (b.language === medium || LANGUAGE_SUBJECTS.has(b.subject ?? ""))),
+    [shelf, grade, medium, everywhere],
   );
   const subjects = useMemo(
     () =>
@@ -251,10 +255,10 @@ export function Catalog({
     const byId = new Map(list.map((b) => [b.id, b]));
     const last = lastBookId();
     const order = [...(last ? [last] : []), ...readList(scoped(RECENT_KEY))];
-    const started = list
+    const touched = list
       .filter((b) => (progress.get(b.id) ?? 0) > 0)
       .sort((a, b) => (progress.get(b.id) ?? 0) - (progress.get(a.id) ?? 0));
-    const recentIds = [...new Set([...order.filter((id) => byId.has(id)), ...started.map((b) => b.id)])].slice(0, 5);
+    const recentIds = [...new Set([...order.filter((id) => byId.has(id)), ...touched.map((b) => b.id)])].slice(0, 5);
     const saved: SavedLine[] = list
       .flatMap((b) =>
         (readContext(b.id)?.bookmarks ?? []).map((m) => ({
@@ -268,11 +272,11 @@ export function Catalog({
       )
       .sort((a, b) => b.at - a.at);
     return {
-      recent: recentIds.map((id) => ({ book: byId.get(id)!, done: progress.get(id) ?? 0 })),
+      recent: recentIds.map((id) => ({ book: byId.get(id)!, done: progress.get(id) ?? 0, started: started.has(id) })),
       saved,
       listening,
     };
-  }, [books, shelf, progress, listening]);
+  }, [books, shelf, progress, started, listening]);
 
   const sidebarProps = {
     ...sidebar,
@@ -289,7 +293,7 @@ export function Catalog({
   const studentName = student?.name?.trim().split(/\s+/)[0] || null;
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-dvh">
       {wide && <HomeSidebar {...sidebarProps} collapsed={collapsed} onCollapse={setCollapsed} />}
       {!wide && (
         <Drawer open={drawer} onClose={closeDrawer} label="Menu">
@@ -297,9 +301,9 @@ export function Catalog({
         </Drawer>
       )}
       <JoinClassDialog open={joinOpen} onClose={closeJoin} onJoined={() => setClassRefresh((n) => n + 1)} />
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
         {!wide && (
-          <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-2 sm:px-8 sm:pt-4">
+          <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-8 sm:pt-4">
             <div className="flex min-w-0 items-center gap-1">
               <IconButton
                 label="Open menu"
@@ -336,7 +340,7 @@ export function Catalog({
               </p>
             </div>
             {resume ? (
-              <ContinueCard book={resume} done={progress.get(resume.id)} onOpen={open} />
+              <ContinueCard book={resume} done={progress.get(resume.id)} lesson={reached.get(resume.id)} onOpen={open} />
             ) : (
               loading && expectResume && <ContinueSkeleton />
             )}
@@ -357,7 +361,7 @@ export function Catalog({
 
           <section id="shelf" aria-labelledby="shelf-title" className="mt-8 scroll-mt-2 sm:mt-12">
             <h2 id="shelf-title" className="font-display text-xl font-semibold leading-tight text-ink sm:text-2xl">
-              All books
+              All NCERT books
             </h2>
             <p className="mb-3 mt-1 text-base text-muted sm:mb-4">Study on your own. Every NCERT book for every class, and you can download any of them.</p>
             <StickyTabs sticky={!wide}>
@@ -374,8 +378,9 @@ export function Catalog({
                     </>
                   ),
                 }))}
-                className="max-sm:justify-between max-sm:[&>.index-tab]:flex-1 max-sm:[&>.index-tab]:px-0 dark:[&>.index-tab:not([aria-checked=true])]:bg-[#241f1a] dark:[&>.index-tab:not([aria-checked=true])]:border-[#3a3026] dark:[&>.index-tab:not([aria-checked=true])]:text-[#c9bba6]"
+                className="max-sm:justify-between max-sm:gap-0.5 max-sm:[&>.index-tab]:min-w-0 max-sm:[&>.index-tab]:flex-1 max-sm:[&>.index-tab]:px-0 dark:[&>.index-tab:not([aria-checked=true])]:bg-[#241f1a] dark:[&>.index-tab:not([aria-checked=true])]:border-[#3a3026] dark:[&>.index-tab:not([aria-checked=true])]:text-[#c9bba6]"
               />
+              {subjects.length > 1 && <SubjectChips subjects={subjects} value={activeSubject} onChange={setSubject} hindi={medium === "Hindi"} />}
             </StickyTabs>
 
             <div className="mt-4 flex items-center gap-2 sm:mt-6 sm:gap-3">
@@ -388,7 +393,10 @@ export function Catalog({
                   id="find-book"
                   type="search"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setAllClasses(false);
+                  }}
                   placeholder="Find a book"
                   autoComplete="off"
                   className="min-h-12 w-full rounded-btn border border-line bg-surface pl-10 pr-11 text-base text-ink shadow-[inset_0_1px_2px_rgb(var(--shade)/0.05)] transition-colors placeholder:text-muted focus:border-violet focus:outline-none focus:ring-3 focus:ring-violet/20 [&::-webkit-search-cancel-button]:hidden"
@@ -398,7 +406,10 @@ export function Catalog({
                     label="Clear search"
                     icon={<X size={18} />}
                     size="sm"
-                    onClick={() => setQuery("")}
+                    onClick={() => {
+                      setQuery("");
+                      setAllClasses(false);
+                    }}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2"
                   />
                 )}
@@ -412,11 +423,9 @@ export function Catalog({
               />
             </div>
 
-            {subjects.length > 1 && <SubjectChips subjects={subjects} value={activeSubject} onChange={setSubject} hindi={medium === "Hindi"} />}
-
             {shown.length > 0 && (
               <p className="mt-6 text-sm text-muted sm:mt-8">
-                <span className="font-semibold text-ink">{grade}</span> · {medium} medium ·{" "}
+                <span className="font-semibold text-ink">{everywhere ? "All classes" : grade}</span> · {medium} medium ·{" "}
                 {activeSubject !== "All" ? `${activeSubject} · ` : ""}
                 {shown.length} {shown.length === 1 ? "book" : "books"}
                 {q ? ` matching “${q}”` : ""}
@@ -424,15 +433,20 @@ export function Catalog({
             )}
 
             <div className="mt-5 sm:mt-6">
-              {shown.length === 0 ? (
+              {loading ? (
+                <ShelfSkeleton />
+              ) : shown.length === 0 ? (
                 <EmptyState
-                  title={q ? `No ${grade} book matches “${q}”` : `No ${mediumName} books for ${grade}`}
+                  title={q ? `No ${everywhere ? "book" : grade + " book"} matches “${q}”` : `No ${mediumName} books for ${grade}`}
                   message={q ? "Check the spelling or try a subject name." : "Try the other book language."}
                   action={
                     q ? (
-                      <Button variant="secondary" onClick={() => setQuery("")}>
-                        Clear search
-                      </Button>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {!everywhere && <Button onClick={() => setAllClasses(true)}>Search all classes</Button>}
+                        <Button variant="secondary" onClick={() => setQuery("")}>
+                          Clear search
+                        </Button>
+                      </div>
                     ) : (
                       <Button variant="secondary" onClick={() => setMedium(medium === "English" ? "Hindi" : "English")}>
                         Show {medium === "English" ? "हिन्दी" : "English"} books
@@ -457,28 +471,42 @@ export function Catalog({
   );
 }
 
+function ShelfSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading books" className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-2">
+          <span className="skeleton block aspect-[5/7] w-full rounded-[3px_6px_6px_3px]" />
+          <span className="skeleton block h-3 w-3/4 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SubjectChips({ subjects, value, onChange, hindi }: { subjects: string[]; value: string; onChange: (name: string) => void; hindi: boolean }) {
   const row = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState(false);
+  const [more, setMore] = useState(false);
   useEffect(() => {
     const el = row.current;
     if (!el) return;
-    const check = () => setOverflow(el.scrollWidth > el.clientWidth + 1);
+    const check = () => setMore(el.scrollWidth > el.clientWidth + 1 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
     const ro = new ResizeObserver(check);
     ro.observe(el);
+    el.addEventListener("scroll", check, { passive: true });
     check();
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", check);
+    };
   }, [subjects]);
   return (
-    <div className="-mx-4 mt-4 sm:mx-0 sm:mt-5">
+    <div className="relative -mx-4 mt-4 sm:mx-0 sm:mt-5">
       <div
         ref={row}
         role="radiogroup"
         aria-label="Subject"
-        className={cx(
-          "no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 sm:px-0",
-          overflow && "pr-10 [mask-image:linear-gradient(to_left,transparent,#000_48px)] sm:pr-12",
-        )}
+        className="no-scrollbar flex snap-x snap-proximity scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:px-0"
       >
         {["All", ...subjects].map((name) => {
           const on = name === value;
@@ -490,7 +518,7 @@ function SubjectChips({ subjects, value, onChange, hindi }: { subjects: string[]
               aria-checked={on}
               onClick={() => onChange(name)}
               className={cx(
-                "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-[0.95rem] font-semibold whitespace-nowrap transition-colors",
+                "inline-flex min-h-11 shrink-0 snap-start items-center rounded-full border px-4 text-[0.95rem] font-semibold whitespace-nowrap transition-colors",
                 on ? "border-ink bg-ink text-bg" : "border-line bg-surface text-muted hover:border-ink/40 hover:text-ink",
               )}
             >
@@ -499,6 +527,7 @@ function SubjectChips({ subjects, value, onChange, hindi }: { subjects: string[]
           );
         })}
       </div>
+      {more && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-bg via-bg/80 to-transparent" />}
     </div>
   );
 }
@@ -520,8 +549,8 @@ function StickyTabs({ sticky, children }: { sticky: boolean; children: React.Rea
       <div
         className={cx(
           "-mx-4 px-4 sm:mx-0 sm:px-0",
-          sticky && "sticky top-0 z-20 -mt-px border-b border-transparent pb-2 pt-1 transition-[box-shadow,background-color,border-color] duration-200 sm:-mx-8 sm:px-8",
-          sticky && stuck && "border-line bg-bg shadow-[0_6px_12px_-10px_rgb(60_40_10/0.25)] dark:shadow-[0_6px_12px_-8px_rgb(0_0_0/0.6)]",
+          sticky && "sticky top-0 z-20 -mt-px border-b bg-bg pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] transition-shadow duration-200 sm:-mx-8 sm:px-8",
+          sticky && (stuck ? "border-line shadow-[0_6px_12px_-10px_rgb(60_40_10/0.25)] dark:shadow-[0_6px_12px_-8px_rgb(0_0_0/0.6)]" : "border-transparent"),
         )}
       >
         {children}
@@ -569,16 +598,17 @@ function ContinueSkeleton() {
   );
 }
 
-function ContinueCard({ book, done, onOpen }: { book: CatalogItem; done?: number; onOpen: (id: string) => void }) {
+function ContinueCard({ book, done, lesson: serverLesson, onOpen }: { book: CatalogItem; done?: number; lesson?: number; onOpen: (id: string) => void }) {
   const total = totalLessons(book);
   const title = plainTitle(book);
-  const lesson = useLessonReached(book);
+  const localLesson = useLessonReached(book);
+  const lesson = serverLesson ?? localLesson;
   const reached = lesson && total ? Math.min(lesson, total) : null;
   return (
     <section aria-label="Continue reading" className={CONTINUE_SHELL}>
       <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-violet-soft/70 to-transparent" />
       <button type="button" onClick={() => onOpen(book.id)} tabIndex={-1} aria-label={`Continue ${title}`} className="relative w-10 shrink-0 sm:w-14">
-        <ShelfVolume book={book} className="rounded-[3px_6px_6px_3px] [&_.line-clamp-4]:hidden shadow-[inset_3px_0_0_rgb(0_0_0/0.12),0_6px_14px_-6px_rgb(var(--shade)/0.5)]" />
+        <ShelfVolume book={book} eager className="rounded-[3px_6px_6px_3px] [&_.line-clamp-4]:text-[0.55rem] [&_.line-clamp-4]:leading-tight shadow-[inset_3px_0_0_rgb(0_0_0/0.12),0_6px_14px_-6px_rgb(var(--shade)/0.5)]" />
       </button>
       <div className="relative min-w-0 flex-1">
         <p className="text-xs font-semibold uppercase tracking-[0.08em] text-violet-strong max-sm:hidden">Continue reading</p>
@@ -589,18 +619,18 @@ function ContinueCard({ book, done, onOpen }: { book: CatalogItem; done?: number
           <span aria-hidden className="skeleton my-1 block h-3.5 w-2/3 rounded-full" />
         ) : (
           <p className="truncate text-sm text-muted">
-            Lesson {reached} of {total} · {done}% read
+            Lesson {reached} of {total} · {readText(done)}
           </p>
         )}
         <div
           role="progressbar"
-          aria-label={`${title}: ${done ?? 0}% read`}
+          aria-label={`${title}: ${readText(done ?? 0)}`}
           aria-valuenow={done ?? 0}
           aria-valuemin={0}
           aria-valuemax={100}
           className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-soft"
         >
-          <div className="h-full rounded-full bg-violet" style={{ width: `${done ?? 0}%` }} />
+          <div className="h-full rounded-full bg-violet" style={{ width: `${Math.max(done ?? 0, done ? 3 : 0)}%` }} />
         </div>
       </div>
       <Button icon={<Play size={16} aria-hidden className="max-sm:hidden" />} onClick={() => onOpen(book.id)} aria-label={`Continue ${title}`} className="relative max-sm:px-3.5">

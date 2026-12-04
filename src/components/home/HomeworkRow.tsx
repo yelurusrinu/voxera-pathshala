@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Check, ChevronRight, Circle, Presentation } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Circle, ClipboardCheck, Presentation } from "lucide-react";
 import { cx, Spinner } from "@/components/ui";
 import { useNcertJobs } from "@/components/NcertLibrary";
 import { findNcertBook } from "@/lib/ncert/catalog";
@@ -15,7 +15,7 @@ export function HomeworkRow({ a, now, preparing, onOpen }: { a: Assignment; now:
   const busy = preparing && !failed;
   const total = findNcertBook(code)?.chapters;
   const due = a.done ? { text: "Done", tone: "none" as const } : dueLabel(a.dueAt, now);
-  const Icon = a.kind === "teach" ? Presentation : BookOpen;
+  const Icon = a.kind === "teach" ? Presentation : a.kind === "quiz" ? ClipboardCheck : BookOpen;
   return (
     <li>
       <button
@@ -41,7 +41,7 @@ export function HomeworkRow({ a, now, preparing, onOpen }: { a: Assignment; now:
               <Spinner size={14} />
               <span className="truncate">
                 Getting the book ready
-                {job?.state === "running" && total ? ` · lesson ${job.chapter} of ${total}` : ""}
+                {job?.state === "running" && total ? ` · chapter ${job.chapter} of ${total}` : ""}
               </span>
             </span>
           ) : failed ? (
@@ -49,10 +49,12 @@ export function HomeworkRow({ a, now, preparing, onOpen }: { a: Assignment; now:
               The book could not be downloaded. <span className="font-semibold underline">Try again</span>
             </span>
           ) : (
-            <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
-              <Icon size={14} aria-hidden className="shrink-0" />
-              <span>{a.kind === "teach" ? "Teach me" : a.kind === "quiz" ? "Quiz" : "Read"} · lesson {a.lesson}</span>
-              {due.text && <span className={cx("shrink-0 font-medium", TONE[due.tone])}>· {due.text}</span>}
+            <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Icon size={14} aria-hidden className="shrink-0" />
+                {a.kind === "teach" ? "Worked examples" : a.kind === "quiz" ? "Quiz" : "Read"} · Chapter {a.lesson}
+              </span>
+              {due.text && <span className={cx("whitespace-nowrap rounded-full bg-soft px-2 py-0.5 text-xs font-semibold", TONE[due.tone])}>{due.text}</span>}
             </span>
           )}
         </span>

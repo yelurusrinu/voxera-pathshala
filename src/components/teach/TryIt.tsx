@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Lightbulb } from "lucide-react";
-import { useState, type FormEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { Button } from "@/components/ui";
 import { Chem } from "./Tex";
 import { checkAnswer } from "@/lib/teach/check";
@@ -23,6 +23,12 @@ export function TryIt({
   const [value, setValue] = useState("");
   const [tries, setTries] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!feedback) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    feedbackRef.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [feedback, tries]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -62,7 +68,7 @@ export function TryIt({
         </Button>
       </div>
       {feedback && (
-        <p role="status" className="mt-2 flex gap-1.5 text-[0.9375rem] text-ink">
+        <p ref={feedbackRef} role="status" className="mt-2 flex scroll-mb-16 gap-1.5 text-[0.9375rem] text-ink">
           <Lightbulb size={18} aria-hidden className="mt-0.5 shrink-0 text-warn" />
           <span>{feedback}</span>
         </p>

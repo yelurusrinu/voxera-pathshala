@@ -87,7 +87,7 @@ export function NoteComposer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full max-w-lg animate-[fade-up_180ms_ease-out] flex-col overflow-y-auto rounded-t-[22px] bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-pop sm:rounded-[22px] sm:p-6"
+        className="relative flex max-h-[92dvh] w-full max-w-lg animate-[fade-up_180ms_ease-out] flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[22px] bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-pop sm:rounded-[22px] sm:p-6"
       >
         <h2 id={titleId} className="font-display text-xl font-semibold leading-tight text-ink">
           {editing ? "Edit your note" : "Add a note"}
@@ -122,7 +122,7 @@ export function NoteComposer({
         />
         <div className="mt-1 flex items-center justify-between gap-3 text-[0.8125rem] text-muted">
           <span role={problem ? "alert" : undefined} className={cx(problem && "font-medium text-danger")}>
-            {problem ?? "Ctrl or Cmd + Enter to save"}
+            {problem ?? <span className="hidden [@media(pointer:fine)]:inline">Ctrl or Cmd + Enter to save</span>}
           </span>
           {text.length > MAX_TEXT - 500 && <span className="tabular-nums">{MAX_TEXT - text.length} left</span>}
         </div>

@@ -8,9 +8,14 @@ export function createAttemptTracker(bookId: string, book: { ncert?: { chapterFi
   let latest: Drill | null = null;
   const key = `attempt:${bookId}`;
 
-  const push = async (d: Drill) => {
-    const target = await id;
-    if (target) await updateAttempt(target, { answers: packAnswers(d), status: finishedDrill(d) ? "done" : "in_progress", score: scoreOf(d), total: d.items.length });
+  let chain: Promise<unknown> = Promise.resolve();
+  const push = (d: Drill) => {
+    const send = async () => {
+      const target = await id;
+      if (target) await updateAttempt(target, { answers: packAnswers(d), status: finishedDrill(d) ? "done" : "in_progress", score: scoreOf(d), total: d.items.length });
+    };
+    chain = chain.then(send, send);
+    return chain;
   };
 
   return {

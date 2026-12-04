@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Fraunces, Noto_Sans_Devanagari, Noto_Sans_Telugu } from "next/font/google";
+import { DevLayoutCheck } from "@/components/DevLayoutCheck";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -35,6 +36,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fbf6ec" },
     { media: "(prefers-color-scheme: dark)", color: "#12161c" },
@@ -52,7 +54,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="h-full bg-bg text-ink">{children}</body>
+      <body className="h-full bg-bg text-ink">
+        {children}
+        <DevLayoutCheck />
+      </body>
     </html>
   );
 }

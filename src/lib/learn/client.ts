@@ -90,6 +90,8 @@ export interface JoinedClass {
   grade: number;
   subject: string | null;
   books: string[];
+  archived: boolean;
+  endsOn: string | null;
   latestAnnouncementAt: string | null;
 }
 

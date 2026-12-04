@@ -22,6 +22,24 @@ export function parseTeachCommand(heard: string): TeachCommand | null {
   return PATTERNS.find(([, re]) => re.test(said))?.[0] ?? null;
 }
 
+export type BoardCommand = "show" | "why" | "next" | "repeat" | "try";
+
+const SHOW = /^(?:(?:can\s+you\s+)?(?:show|put|write)\s+(?:it|that|this|them)?\s*(?:on|in)\s+(?:the\s+)?board|write\s+(?:it|that|this)(?:\s+down)?|show\s+me(?:\s+(?:on\s+the\s+board|the\s+steps))?|use\s+the\s+board|बोर्ड\s+पर\s+(?:लिखो|दिखाओ|लिखिए)|लिख\s*कर\s+(?:दिखाओ|समझाओ)|బోర్డు\s*(?:మీద|పై)\s*(?:రాయి|చూపించు))$/i;
+
+export function parseBoardCommand(heard: string): BoardCommand | null {
+  const said = heard
+    .toLowerCase()
+    .replace(/[.!?,।"“”]+/g, " ")
+    .replace(/\b(?:please|teacher|ma'?am|sir|now)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!said || said.split(" ").length > 7) return null;
+  if (SHOW.test(said)) return "show";
+  const teach = parseTeachCommand(said);
+  if (teach === "hint") return "why";
+  return teach === "back" ? null : teach;
+}
+
 export interface StepNoteInput {
   unitTitle: string;
   stepLabel: string;

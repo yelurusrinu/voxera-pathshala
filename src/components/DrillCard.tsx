@@ -2,7 +2,8 @@
 
 import { ArrowUp, BookOpen, Check as CheckIcon, CircleAlert, ClipboardCheck, Layers, MessageCircleQuestion, Mic, Pause, PencilLine, RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { whyAddsSomething } from "@/lib/teach/why";
 import { Button, cx, Spinner } from "@/components/ui";
 import type { CheckResult, Drill, DrillItem } from "@/lib/context/manager";
 
@@ -51,12 +52,12 @@ function Feedback({ item, result, answer }: { item: DrillItem; result: CheckResu
       </div>
       <div className="mt-2 flex flex-col gap-1 text-ink">
         {answer && result !== "understood" && <div className="text-muted">You said: {answer}</div>}
-        {right && (
+        {right && result !== "understood" && (
           <div>
             <span className="font-semibold">Right answer:</span> {right}
           </div>
         )}
-        {item.a && (
+        {item.a && whyAddsSomething(right, item.a) && (
           <div>
             <span className="font-semibold">Why:</span> {item.a}
           </div>
@@ -101,7 +102,7 @@ function TypedAnswer({ onText, onSkip }: { onText: (text: string) => void; onSki
   );
 }
 
-function TestDoubt({ onAsk, silent }: { onAsk: (text: string) => void; silent: boolean }) {
+function TestDoubt({ onAsk, silent, answer }: { onAsk: (text: string) => void; silent: boolean; answer?: string | null }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -152,12 +153,17 @@ function TestDoubt({ onAsk, silent }: { onAsk: (text: string) => void; silent: b
       <p className="mt-1.5 text-sm text-muted" aria-live="polite">
         {silent
           ? sent
-            ? "Saved in your Doubts. Ask your tutor about it in the lesson after this quiz."
-            : "Your doubt is saved in Doubts so you can ask about it after the quiz."
+            ? "Saved in your Doubts. Here is the idea, without the answer."
+            : "Your doubt is saved in Doubts. You get the idea behind it, not the answer."
           : sent
             ? "The teacher will explain the idea, without giving the answer."
             : "The teacher explains the idea but will not give you the answer."}
       </p>
+      {sent && answer && (
+        <p className="mt-2 whitespace-pre-line rounded-xl bg-soft px-4 py-3 text-base text-ink" aria-live="polite">
+          {answer}
+        </p>
+      )}
     </form>
   );
 }
@@ -171,7 +177,9 @@ export function DrillCard({
   onAgain,
   onPause,
   onDoubt,
+  explanation,
   onGoToLesson,
+  lessonTitle,
   voice,
   spoken,
 }: {
@@ -183,7 +191,9 @@ export function DrillCard({
   onAgain: () => void;
   onPause?: () => void;
   onDoubt?: (text: string) => void;
+  explanation?: string | null;
   onGoToLesson?: (chapter: number) => void;
+  lessonTitle?: string;
   voice: "off" | "thinking" | "speaking" | "listening";
   spoken: string;
 }) {
@@ -209,12 +219,17 @@ export function DrillCard({
   if (reached && revealedFor < drill.next) setRevealedFor(drill.next);
   const showQuestion = reached || revealedFor >= drill.next;
   const showFeedback = voice !== "thinking";
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const step = drill.next;
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [step, active]);
   const pausable = active && !!onPause && (drill.kind === "quiz" || drill.kind === "test");
 
   return (
     <section
       aria-label={KIND_LABEL[drill.kind]}
-      className="fixed inset-x-3 bottom-28 z-40 mx-auto flex max-h-[66vh] max-w-xl animate-fade-up flex-col overflow-hidden rounded-[22px] border border-line/70 bg-surface shadow-pop sm:bottom-32"
+      className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] top-[calc(3.75rem+env(safe-area-inset-top))] z-[45] mx-auto flex max-w-xl animate-fade-up flex-col overflow-hidden rounded-[22px] border border-line/70 bg-surface shadow-pop sm:top-auto sm:max-h-[70dvh]"
     >
       <header className="border-b border-line/70 px-4 pb-3 pt-3 sm:px-5">
         <div className="flex items-center gap-3">
@@ -223,7 +238,7 @@ export function DrillCard({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-violet-strong">{KIND_LABEL[drill.kind]}</div>
-            <div className="font-display truncate text-lg font-semibold leading-tight text-ink">{drill.title}</div>
+            <div className="font-display line-clamp-2 text-lg font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{lessonTitle && (drill.kind === "quiz" || drill.kind === "cards") ? `${drill.kind === "cards" ? "Flashcards" : "Lesson quiz"} · ${lessonTitle}` : drill.title}</div>
           </div>
           {pausable ? (
             <Button variant="secondary" onClick={onPause} icon={<Pause size={18} aria-hidden="true" />} title="Save your answers and come back later" className="-mr-1 px-3">
@@ -261,12 +276,12 @@ export function DrillCard({
             })}
           </ol>
           <span className="shrink-0 text-sm font-semibold tabular-nums text-muted" aria-live="polite">
-            {active ? `Question ${drill.next + 1} of ${drill.items.length}` : `Score ${score} / ${marked || drill.items.length}`}
+            {active ? `${drill.kind === "cards" ? "Card" : "Question"} ${drill.next + 1} of ${drill.items.length}` : `Score ${score} / ${marked || drill.items.length}`}
           </span>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5" aria-live="polite">
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-5" aria-live="polite">
         {active && last && showFeedback && (
           <div className="mb-4">
             <Feedback item={last} result={results[lastIndex] ?? null} answer={answers[lastIndex] ?? null} />
@@ -338,7 +353,7 @@ export function DrillCard({
                 <Mic size={18} aria-hidden="true" className="text-violet-strong" /> Say your answer aloud.
               </p>
             )}
-            {onDoubt && drill.kind !== "revise" && <TestDoubt key={drill.next} onAsk={onDoubt} silent={voice === "off"} />}
+            {onDoubt && drill.kind !== "revise" && <TestDoubt key={drill.next} onAsk={onDoubt} silent={voice === "off"} answer={voice === "off" ? explanation : null} />}
           </div>
         )}
 
@@ -400,12 +415,12 @@ export function DrillCard({
                           {i + 1}. {item.q ?? item.idea}
                         </div>
                         {answers[i] && <div className="mt-1 text-muted">You said: {answers[i]}</div>}
-                        {correctText(item) && (
+                        {correctText(item) && r !== "understood" && (
                           <div className="mt-1 text-ink">
                             <span className="font-semibold">Right answer:</span> {correctText(item)}
                           </div>
                         )}
-                        {item.a && (
+                        {item.a && whyAddsSomething(correctText(item), item.a) && (
                           <div className="mt-1 text-ink">
                             <span className="font-semibold">Why:</span> {item.a}
                           </div>

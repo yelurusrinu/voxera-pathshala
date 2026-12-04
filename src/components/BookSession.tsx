@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, GraduationCap, ListOrdered, Maximize2, MoreHorizontal, NotebookPen, X } from "lucide-react";
+import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, FileText, GraduationCap, ListOrdered, Maximize2, Minimize2, MoreHorizontal, NotebookPen, Pause, Play, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BookSidebar } from "@/components/BookSidebar";
 import { Drawer, useMedia } from "@/components/Drawer";
@@ -19,6 +19,8 @@ import { DrillCard } from "@/components/DrillCard";
 import type { AttemptRow } from "@/lib/learn/attempt";
 import { recordProgress } from "@/lib/learn/records";
 import { TeachingBoard } from "@/components/teach/TeachingBoard";
+import { Whiteboard } from "@/components/board/Whiteboard";
+import { chooseBoardLayout, chromeFor, compactHeaderSlots, layoutIssues, showSidebar, stageMinHeight } from "@/lib/teach/boardLayout";
 import { findNcertBook } from "@/lib/ncert/catalog";
 import { TEACH_SUBJECTS } from "@/lib/teach/types";
 import { TranslationPanel } from "@/components/TranslationPanel";
@@ -89,11 +91,24 @@ const STATS_TICK_S = 15;
 
 // SearchPanel, Notebook and SettingsMenu hide their trigger labels on phones; these selectors
 // depend on their `div > button > span` trigger markup and must change with it.
-const PHONE_TOOLBAR = cx(
-  "max-sm:ml-0 max-sm:basis-full max-sm:gap-0.5 max-sm:*:flex-1",
-  "max-sm:[&>div>button]:w-full max-sm:[&>div>button]:flex-col max-sm:[&>div>button]:gap-0.5 max-sm:[&>div>button]:px-1 max-sm:[&>div>button]:py-1 max-sm:[&>div>button]:text-xs",
-  "max-sm:[&>div>button>span]:not-sr-only max-sm:[&>div>button>span]:inline",
+const FOLD_PANEL = cx(
+  "absolute right-1.5 top-full z-30 mt-1 grid w-[min(21rem,calc(100vw-0.75rem))] grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1.5 shadow-pop *:min-w-0",
+  "[&>button]:w-full [&>button]:justify-start [&>div>button]:w-full [&>div>button]:justify-start",
+  "[&>div>button>span]:not-sr-only [&>div>button>span]:inline",
 );
+
+function overflowing(): string {
+  const out: string[] = [];
+  for (const el of Array.from(document.body.querySelectorAll<HTMLElement>("*"))) {
+    if (el.getBoundingClientRect().right <= window.innerWidth + 0.5) continue;
+    out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`);
+    if (out.length >= 3) break;
+  }
+  return out.join(" | ");
+}
+
+// Popovers of the chosen tool live inside the toolbar, so it is hidden visually rather than unmounted.
+const TOOL_PICKED = "invisible absolute [&_.fixed]:visible [&_[role=dialog]]:visible";
 
 function quickReplies(language: string | null, reading: boolean, started: boolean, study = false): string[] {
   if (reading) return study ? ["Explain simply", "Give an everyday example", "Continue reading"] : ["Explain that", "Continue reading", "Recap so far"];
@@ -119,6 +134,7 @@ interface SessionProps {
   initialTeach?: string;
   initialQuiz?: boolean;
   resume?: AttemptRow;
+  onLesson?: (lesson: number) => void;
 }
 
 export function BookSession({ bookId, onExit, ...rest }: SessionProps & { bookId: string; openAt?: number }) {
@@ -148,7 +164,7 @@ export function BookSession({ bookId, onExit, ...rest }: SessionProps & { bookId
 
   if (failed) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
         <p className="font-display text-2xl font-semibold text-ink">This book could not be opened.</p>
         <p className="text-base text-muted">Check your internet connection, then try again.</p>
         <Button variant="secondary" onClick={onExit} icon={<ArrowLeft size={18} aria-hidden />} className="mt-2">
@@ -176,12 +192,19 @@ function Session({
   initialTeach,
   initialQuiz,
   resume,
+  onLesson,
 }: SessionProps & { book: Book; openAt?: number }) {
   const v = useVoxera(book, engine, language || null);
   const wideLayout = useMedia(WIDE);
   const [sidebar, setSidebarState] = useState(loadSidebar);
   const [sideDrawer, setSideDrawer] = useState(false);
-  const [moreTools, setMoreTools] = useState(false);
+  const [moreTools, setMoreToolsState] = useState(false);
+  const [toolPicked, setToolPicked] = useState(false);
+  const setMoreTools = (next: boolean | ((open: boolean) => boolean)) => {
+    setToolPicked(false);
+    setMoreToolsState(next);
+  };
+  const [resumeOffer, setResumeOffer] = useState<number | null>(null);
   const closeSideDrawer = useCallback(() => setSideDrawer(false), []);
   const wanted = initialLesson !== undefined && openAt === undefined ? initialLesson : undefined;
   const initialPos =
@@ -234,6 +257,83 @@ function Session({
   const ncertBook = book.ncert ? { ...book, ncert: book.ncert } : null;
   const teachable = Boolean(book.ncert && TEACH_SUBJECTS.includes(findNcertBook(book.ncert.code)?.subject ?? ""));
   const [teaching, setTeaching] = useState(() => Boolean(initialTeach && teachable));
+  const teachOpen = teaching && teachable;
+  const { boardHold } = v;
+  useEffect(() => boardHold(teachOpen), [boardHold, teachOpen]);
+  const boardOpen = v.board.open && Boolean(v.board.board) && !teachOpen;
+  const fullAnswer = v.board.board?.source === "doubt" && v.doubtReply?.onBoard ? v.doubtReply.text : null;
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [boardBig, setBoardBig] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      setStage((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const layout = chooseBoardLayout(stage, boardBig);
+  const iconActions = layout.compact || stage.width * (1 - layout.pagePct / 100) < 560 || layout.direction === "column";
+  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+  useEffect(() => {
+    const read = () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      setViewport((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
+  const sidebarShown = sidebar && showSidebar(viewport.width, { boardOpen, chatOpen: drawer, teachOpen });
+  const chrome = chromeFor(viewport, boardOpen);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const fold = chrome.compactHeader || viewport.width < 640;
+  const slots = compactHeaderSlots(viewport.width);
+  const checkLayout = useRef(() => {});
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    let frame = 0;
+    checkLayout.current = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const issues = layoutIssues({
+          viewport: window.innerWidth,
+          docWidth: document.documentElement.scrollWidth,
+          rootWidth: rootRef.current?.scrollWidth ?? 0,
+          rootClient: rootRef.current?.clientWidth,
+          stage: stageRef.current ? stageRef.current.clientHeight : null,
+        });
+        if (issues.length > 0) console.warn(`[reader layout] ${issues.join("; ")}`, overflowing());
+      });
+    };
+    const ro = new ResizeObserver(() => checkLayout.current());
+    if (rootRef.current) ro.observe(rootRef.current);
+    if (stageRef.current) ro.observe(stageRef.current);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, []);
+  useEffect(() => checkLayout.current(), [boardOpen, chrome.compactHeader, fold, v.doubtReply?.status, drawer, sidebarShown, viewport]);
+  const boardFromChunk = v.boardFrom?.chunk;
+  const { showPassage: showBoardPassage } = v;
+  useEffect(() => {
+    if (boardFromChunk !== undefined && boardOpen) showBoardPassage(boardFromChunk);
+  }, [boardFromChunk, boardOpen, showBoardPassage]);
+  const typedDoubt = (text: string) => {
+    if (teachOpen) {
+      setTeaching(false);
+      boardHold(false);
+    }
+    if (v.status === "idle" && book.kind === "textbook" && (text.trim().split(/\s+/).length >= 3 || text.includes("?"))) void v.explainTyped(text);
+    else v.sendText(text, { detect: true });
+  };
   const [composer, setComposer] = useState<NoteDraft | null>(null);
   const [undo, setUndo] = useState<MyNote | null>(null);
   const [jumpTo, setJumpTo] = useState<{ chapter: number; page: number; id: number } | null>(null);
@@ -395,7 +495,7 @@ function Session({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    v.sendText(draft, { detect: true });
+    typedDoubt(draft);
     setDraft("");
   };
 
@@ -421,6 +521,7 @@ function Session({
   useEffect(() => {
     if (book.ncert) recordProgress(book.id, lessonNo, 1, false);
   }, [book, lessonNo]);
+  useEffect(() => onLesson?.(lessonNo), [onLesson, lessonNo]);
   useEffect(() => {
     if (!book.ncert || furthestRead < 0) return;
     book.chapters.forEach((c, i) => {
@@ -445,6 +546,24 @@ function Session({
         beginDrill("quiz", chapter, items);
       } catch {
         setQuizNote("Could not prepare this quiz right now. Please try again in a moment.");
+      }
+    },
+    [beginDrill, book],
+  );
+  const startCards = useCallback(
+    async (chapter: number) => {
+      if (book.notes?.[chapter]?.words?.length && beginDrill("cards", chapter)) return;
+      setQuizNote("Getting your flashcards ready…");
+      try {
+        const notes = await fetchNotes(book, chapter);
+        const words = notes.words.map((w) => ({ idea: w.term, chapter, term: w.term, q: w.term, a: w.meaning }));
+        const asked = notes.quiz.map((x) => ({ idea: x.q, chapter, term: x.q, q: x.q, a: x.a }));
+        const items = words.length ? words : asked;
+        if (!items.length) throw new Error("empty");
+        setQuizNote(null);
+        beginDrill("cards", chapter, items);
+      } catch {
+        setQuizNote("Could not prepare flashcards for this lesson right now. Please try again in a moment.");
       }
     },
     [beginDrill, book],
@@ -489,15 +608,29 @@ function Session({
     v.endDrill();
     pickLesson(Math.max(0, chapter));
   };
-  const lessonsOpen = wideLayout ? sidebar : sideDrawer;
+  const chipReply = (text: string) => {
+    if (v.status !== "idle" || book.kind !== "textbook") return v.sendText(text, { detect: true });
+    if (text === "Explain simply") return void v.explainTyped("Explain this part of the lesson simply.");
+    if (text === "Give an everyday example") return void v.explainTyped("Give an everyday example for this part of the lesson.");
+    if (text === "Quiz me") return void startQuiz(shownChapter);
+    if (text === "Revise my weak topics") return v.beginDrill("revise", 0);
+    if (text === "Continue where we stopped") {
+      v.showPassage(v.ctx.position);
+      setResumeOffer(v.ctx.position);
+      return;
+    }
+    v.sendText(text, { detect: true });
+  };
+  const lessonsOpen = wideLayout ? sidebarShown : sideDrawer;
+  const menuReplies = v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0, book.kind === "textbook");
   const { teachSay, teachNote, teachListen } = v;
   const teachVoice = useMemo(() => ({ live, say: teachSay, note: teachNote, listen: teachListen }), [live, teachSay, teachNote, teachListen]);
   const teachLang = (v.ctx.language ?? book.language) === "Hindi" ? "hi" : "en";
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="relative z-20 border-b border-line/70 bg-surface/95 backdrop-blur-sm">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 py-1.5 sm:gap-x-3 sm:px-4 sm:py-2 lg:px-5">
+    <div ref={rootRef} className="flex h-dvh min-w-0 flex-col overflow-x-clip">
+      <header className="relative z-20 shrink-0 border-b border-line/70 bg-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+        <div className={cx("flex min-w-0 items-center gap-x-2 gap-y-1 px-1.5 sm:gap-x-3 sm:px-4 lg:px-5", chrome.compactHeader ? "flex-nowrap py-0.5" : "flex-wrap py-1.5 sm:py-2")}>
           <Button
             variant="ghost"
             onClick={onExit}
@@ -509,11 +642,11 @@ function Session({
             <span className="max-sm:sr-only">Back</span>
           </Button>
           <span aria-hidden className="h-8 w-px bg-line max-sm:hidden" />
-          <div className="min-w-0 flex-1 sm:basis-48">
-            <h1 lang={book.lang} className="font-display truncate text-[1.0625rem] font-semibold leading-tight text-ink sm:text-xl">
+          <div className={cx("min-w-0 flex-1 sm:basis-48", chrome.compactHeader && ncertBook && !slots.title && "invisible")}>
+            <h1 lang={book.lang} className={cx("font-display truncate font-semibold leading-tight text-ink", chrome.compactHeader ? "text-base" : "text-[1.0625rem] sm:text-xl")}>
               {book.title}
             </h1>
-            {lesson && (
+            {lesson && !chrome.compactHeader && (
               <p className="mt-0.5 truncate text-[0.8125rem] text-muted sm:text-sm">
                 <span className="font-semibold text-violet-strong">
                   Lesson {lessonNo} of {lessonTotal}
@@ -527,20 +660,69 @@ function Session({
               </p>
             )}
           </div>
+          {chrome.compactHeader && ncertBook && (
+            <>
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-expanded={lessonsOpen}
+                aria-label={`Lesson ${lessonNo} of ${lessonTotal}. Show all lessons`}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold text-ink hover:bg-soft"
+              >
+                <ListOrdered size={18} aria-hidden className="text-violet-strong" />
+                Lesson {lessonNo}
+                <ChevronDown size={16} aria-hidden className="text-muted" />
+              </button>
+              <SegmentedTabs
+                label="Show the book as"
+                value={view}
+                onChange={setView}
+                className="shrink-0 [&_[aria-checked=true]]:text-violet-strong [&_[aria-checked=true]]:ring-violet/35"
+                options={[
+                  { value: "book", label: "Book", title: "The original NCERT pages" },
+                  { value: "text", label: "Text", title: "Plain text that highlights each word as it is read" },
+                ]}
+              />
+              {teachable && slots.teachInRow && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setTeaching((t) => !t)}
+                  aria-pressed={teaching}
+                  title="A teacher's board that explains this lesson step by step"
+                  icon={<GraduationCap size={18} aria-hidden />}
+                  className={cx("shrink-0 whitespace-nowrap px-2.5", teaching ? "bg-violet-soft text-violet-strong hover:bg-violet-soft" : "text-muted hover:text-ink")}
+                >
+                  Teach me
+                </Button>
+              )}
+            </>
+          )}
+          {fold && (
           <Button
             variant="ghost"
-            onClick={() => setMoreTools((o) => !o)}
-            aria-expanded={moreTools}
-            aria-label={moreTools ? "Hide tools" : "More tools: Search, Notes, Settings"}
-            title={moreTools ? "Hide tools" : "Search, Notes and Settings"}
-            icon={moreTools ? <X size={20} aria-hidden /> : <MoreHorizontal size={22} aria-hidden />}
-            className={cx("w-11 px-0 text-muted hover:text-ink sm:hidden", moreTools && "bg-violet-soft text-violet-strong")}
-          />
+            onClick={() => setMoreTools((o) => !o || toolPicked)}
+            aria-expanded={moreTools && !toolPicked}
+            aria-label={moreTools && !toolPicked ? "Hide reading tools" : "Reading tools: Search, Notes, Settings"}
+            title="Reading tools: Search, Notes and Settings"
+            icon={moreTools && !toolPicked ? <X size={20} aria-hidden /> : <MoreHorizontal size={22} aria-hidden />}
+            className={cx("shrink-0 px-2.5 text-muted hover:text-ink max-sm:w-11 max-sm:px-0", moreTools && !toolPicked && "bg-violet-soft text-violet-strong")}
+          >
+            <span className="max-sm:sr-only">Tools</span>
+          </Button>
+          )}
 
           <div
             role="toolbar"
             aria-label="Reading tools"
-            className={cx("ml-auto flex shrink-0 items-center gap-0.5", moreTools ? PHONE_TOOLBAR : "max-sm:hidden")}
+            onClickCapture={(e) => {
+              const target = e.target as HTMLElement;
+              if (moreTools && fold && target.closest("button") && !target.closest("[role=dialog]")) setToolPicked(true);
+            }}
+            className={cx(
+              "ml-auto flex shrink-0 items-center gap-0.5",
+              fold ? (moreTools ? FOLD_PANEL : "hidden") : "",
+              moreTools && toolPicked && fold && TOOL_PICKED,
+            )}
           >
             <Button
               variant="ghost"
@@ -548,10 +730,45 @@ function Session({
               title="List of lessons"
               aria-expanded={lessonsOpen}
               icon={<ListOrdered size={20} aria-hidden />}
-              className={cx("px-2.5 max-sm:hidden sm:px-3", lessonsOpen && "bg-violet-soft text-violet-strong hover:bg-violet-soft hover:text-violet-strong")}
+              className={cx("px-2.5 max-sm:hidden sm:px-3", chrome.compactHeader && "hidden", lessonsOpen && "bg-violet-soft text-violet-strong hover:bg-violet-soft hover:text-violet-strong")}
             >
               Lessons
             </Button>
+            {chrome.compactHeader && teachable && !slots.teachInRow && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setTeaching((t) => !t);
+                  setMoreTools(false);
+                }}
+                aria-pressed={teaching}
+                title="A teacher's board that explains this lesson step by step"
+                icon={<GraduationCap size={20} aria-hidden />}
+                className={cx("px-2.5 sm:px-3", teaching && "bg-violet-soft text-violet-strong hover:bg-violet-soft")}
+              >
+                Teach me
+              </Button>
+            )}
+            {chrome.compactHeader && showBook && (
+              <Button variant="ghost" onClick={() => setPagesFor(follow.chapter)} title="Show the pages full screen" icon={<Maximize2 size={20} aria-hidden />} className="px-2.5 sm:px-3">
+                Full screen
+              </Button>
+            )}
+            {chrome.compactHeader &&
+              !v.ctx.drill &&
+              menuReplies.map((text) => (
+                <Button
+                  key={text}
+                  variant="ghost"
+                  onClick={() => {
+                    setMoreTools(false);
+                    chipReply(text);
+                  }}
+                  className="px-2.5 text-left"
+                >
+                  {text}
+                </Button>
+              ))}
             <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} />
             <div>
               <button
@@ -580,7 +797,7 @@ function Session({
               onDeleteBookmark={v.deleteBookmark}
               onNotes={setNotesFor}
               onQuiz={(chapter) => void startQuiz(chapter)}
-              onCards={(chapter) => v.beginDrill("cards", chapter)}
+              onCards={(chapter) => void startCards(chapter)}
               onTest={() => void startTest()}
               onRevise={() => v.beginDrill("revise", 0)}
               doubts={v.ctx.doubts ?? []}
@@ -627,7 +844,7 @@ function Session({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {wideLayout && sidebar && (
+        {wideLayout && sidebarShown && (
           <aside aria-label="Lessons" className="w-[19rem] shrink-0 border-r border-line/70 bg-surface">
             <BookSidebar
                 book={book}
@@ -662,31 +879,31 @@ function Session({
           </Drawer>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          {ncertBook && (
-            <div className="flex items-center gap-2 px-2 py-2 sm:gap-3 sm:px-4 lg:px-5">
+          {ncertBook && !chrome.compactHeader && (
+            <div className="flex min-w-0 items-center gap-1.5 px-2 py-2 sm:gap-3 sm:px-4 lg:px-5">
               <button
                 type="button"
                 onClick={toggleSidebar}
                 aria-expanded={lessonsOpen}
                 aria-label={`Lesson ${lessonNo} of ${lessonTotal}: ${lesson ? cleanLessonTitle(lesson.title) : ""}. Show all lessons`}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[22px] border border-line/80 bg-surface py-1 pl-3 pr-2.5 text-left shadow-raise transition-colors hover:border-violet/50 sm:hidden"
+                className={cx("flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[22px] border border-line/80 bg-surface py-1 pl-3 pr-2.5 text-left shadow-raise transition-colors hover:border-violet/50 sm:hidden", teachable && "max-[480px]:min-w-fit")}
               >
-                <ListOrdered size={18} aria-hidden className="shrink-0 text-violet-strong" />
+                <ListOrdered size={18} aria-hidden className={cx("shrink-0 text-violet-strong", teachable && "max-[480px]:hidden")} />
                 <span lang={book.lang} className={cx("line-clamp-2 min-w-0 flex-1 text-[0.875rem] font-semibold leading-tight text-ink", teachable && "max-[480px]:hidden")}>
                   {lesson ? cleanLessonTitle(lesson.title) : "Lessons"}
                 </span>
-                {teachable && <span className="min-w-0 flex-1 whitespace-nowrap text-[0.875rem] font-semibold text-ink min-[481px]:hidden">Lesson {lessonNo}</span>}
+                {teachable && <span className="flex-1 whitespace-nowrap text-[0.875rem] font-semibold text-ink min-[481px]:hidden">Lesson {lessonNo}</span>}
                 <ChevronDown size={18} aria-hidden className="shrink-0 text-muted" />
               </button>
-              <LessonPicker book={book} chapter={shownChapter} onChapter={pickLesson} className="min-w-0 flex-1 max-sm:hidden sm:max-w-lg" />
+              <LessonPicker book={book} chapter={shownChapter} onChapter={pickLesson} className="min-w-0 flex-1 max-sm:hidden max-lg:[&>button]:hidden" />
               <SegmentedTabs
                 label="Show the book as"
                 value={view}
                 onChange={setView}
                 className="ml-auto shrink-0 [&_[aria-checked=true]]:text-violet-strong [&_[aria-checked=true]]:ring-violet/35"
                 options={[
-                  { value: "book", label: "Book", title: "The original NCERT pages", icon: <BookOpen size={16} aria-hidden className="max-sm:hidden" /> },
-                  { value: "text", label: "Text", title: "Plain text that highlights each word as it is read", icon: <AlignLeft size={16} aria-hidden className="max-sm:hidden" /> },
+                  { value: "book", label: "Book", title: "The original NCERT pages", icon: <BookOpen size={16} aria-hidden className="max-lg:hidden" /> },
+                  { value: "text", label: "Text", title: "Plain text that highlights each word as it is read", icon: <AlignLeft size={16} aria-hidden className="max-lg:hidden" /> },
                 ]}
               />
               {teachable && (
@@ -696,24 +913,44 @@ function Session({
                   aria-pressed={teaching}
                   title="A teacher's board that explains this lesson step by step"
                   icon={<GraduationCap size={18} aria-hidden />}
-                  className={cx("shrink-0 px-2.5 sm:px-3", teaching ? "bg-violet-soft text-violet-strong hover:bg-violet-soft" : "text-muted hover:text-ink")}
+                  className={cx("shrink-0 whitespace-nowrap px-2.5 max-[400px]:w-11 max-[400px]:px-0 sm:px-3", teaching ? "bg-violet-soft text-violet-strong hover:bg-violet-soft" : "text-muted hover:text-ink")}
                 >
-                  Teach me
+                  <span className="max-[400px]:sr-only">Teach me</span>
                 </Button>
               )}
-              {showBook && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setPagesFor(follow.chapter)}
-                  title="Show the pages full screen"
-                  aria-label="Full screen"
-                  icon={<Maximize2 size={18} aria-hidden />}
-                  className="shrink-0 px-2.5 text-muted hover:text-ink max-sm:hidden sm:px-3"
-                >
-                  Full screen
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                onClick={() => setPagesFor(follow.chapter)}
+                title="Show the pages full screen"
+                aria-label="Full screen"
+                aria-hidden={!showBook || undefined}
+                tabIndex={showBook ? undefined : -1}
+                disabled={!showBook}
+                icon={<Maximize2 size={18} aria-hidden />}
+                className={cx("shrink-0 px-2.5 text-muted hover:text-ink max-sm:hidden max-lg:w-11 max-lg:px-0 lg:px-3", !showBook && "invisible")}
+              >
+                <span className="max-lg:sr-only">Full screen</span>
+              </Button>
             </div>
+          )}
+          {resumeOffer !== null && (
+            <p role="status" className="mx-2 mb-2 flex items-center gap-2 rounded-btn bg-soft py-1 pl-3 pr-1 text-sm text-ink sm:mx-4 lg:mx-5">
+              <span className="min-w-0 flex-1 truncate">This is where you stopped.</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setResumeOffer(null);
+                  v.askAboutPassage(resumeOffer, "read", 0);
+                }}
+                className="shrink-0"
+              >
+                Read aloud
+              </Button>
+              <button type="button" onClick={() => setResumeOffer(null)} aria-label="Dismiss" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface/60">
+                <X size={16} aria-hidden />
+              </button>
+            </p>
           )}
           {startNotice && (
             <p role="status" className="mx-2 mb-2 flex items-center gap-2 rounded-btn bg-soft py-1 pl-3 pr-1 text-sm text-ink sm:mx-4 lg:mx-5">
@@ -723,18 +960,23 @@ function Session({
               </button>
             </p>
           )}
-          <div className="flex min-h-0 flex-1">
-          <div className={cx("flex min-h-0 min-w-0 flex-1 flex-col", teaching && teachable && "max-lg:hidden")}>
+          <div ref={stageRef} style={{ minHeight: stageMinHeight(boardOpen, layout.direction) }} className={cx("flex min-w-0 flex-1", boardOpen && layout.direction === "column" && "flex-col")}>
+          <div
+            className={cx("relative flex min-h-0 min-w-0 flex-col overflow-hidden", boardOpen ? "flex-none" : "flex-1", teachOpen && "max-lg:hidden")}
+            style={boardOpen ? { flexBasis: `${layout.pagePct}%` } : undefined}
+          >
           {showBook && ncertBook ? (
             <ChapterPdf
               book={ncertBook}
               chapter={follow.chapter}
               className="min-h-0 flex-1"
               onPage={onPdfPage}
+              fitColumn={boardOpen}
+              hideBar={chrome.hidePageBar || chrome.compactHeader || Boolean(v.ctx.drill)}
               scrollTo={jumpTo && jumpTo.chapter === follow.chapter ? jumpTo : undefined}
             />
           ) : (
-          <div className={cx("min-h-0 flex-1 px-3 pb-3 sm:px-6 lg:px-20", !ncertBook && "pt-3")}>
+          <div className={cx("min-h-0 flex-1 px-3 sm:px-6 lg:px-20", chrome.compactHeader ? "pb-1" : "pb-3", !ncertBook && "pt-3")}>
             <BookPages
               book={book}
               cited={v.cited}
@@ -754,13 +996,49 @@ function Session({
           </div>
           )}
           </div>
+          {boardOpen && (
+            <div className={cx("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-line/70", layout.direction === "column" ? "border-t" : "border-l", layout.compact ? "gap-1 p-1.5" : "gap-2 p-2 sm:p-3")}>
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  {!layout.compact && <p className="min-w-0 truncate text-sm font-semibold text-muted">On the board{v.board.board ? ` · ${v.board.board.title}` : ""}</p>}
+                  {v.boardFrom && (
+                    <button
+                      type="button"
+                      onClick={() => v.showPassage(v.boardFrom!.chunk)}
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-violet-soft px-3 text-sm font-semibold text-violet-strong hover:brightness-95"
+                    >
+                      {v.boardFrom.page ? `From page ${v.boardFrom.page}` : `From passage ${v.boardFrom.chunk + 1}`}
+                    </button>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {layout.direction === "column" && (
+                    <BoardAction compact={iconActions} label={boardBig ? "Bigger page" : "Bigger board"} pressed={boardBig} onClick={() => setBoardBig((x) => !x)} icon={boardBig ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />} />
+                  )}
+                  {v.board.board?.source === "doubt" && v.status === "idle" && v.board.shown < v.board.board.lines.length && (
+                    <BoardAction compact={iconActions} label={v.boardPaused ? "Play" : "Pause"} pressed={v.boardPaused} onClick={() => v.setBoardPaused((p) => !p)} icon={v.boardPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />} />
+                  )}
+                  {fullAnswer && (
+                    <BoardAction compact={iconActions} label={showAnswer ? "Hide full answer" : "Read full answer"} pressed={showAnswer} onClick={() => setShowAnswer((x) => !x)} icon={<FileText size={18} aria-hidden="true" />} />
+                  )}
+                  <BoardAction compact={iconActions} label="Close board" onClick={v.boardClose} icon={<X size={18} aria-hidden="true" />} />
+                </div>
+              </div>
+              {fullAnswer && showAnswer && (
+                <p className="max-h-[35%] shrink-0 overflow-y-auto overflow-x-hidden whitespace-pre-line rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink">{fullAnswer}</p>
+              )}
+              <div className="flex min-h-0 flex-1 flex-col">
+                <Whiteboard embedded hideHeaderClose state={v.board} onNext={v.boardNext} onRepeat={v.boardRepeat} onWhy={v.boardWhy} onTry={v.boardTry} onClose={v.boardClose} />
+              </div>
+            </div>
+          )}
           {teaching && teachable && book.ncert && (
             <aside aria-label="Teach me" className="flex min-h-0 w-full flex-col lg:w-[30rem] lg:shrink-0 lg:border-l lg:border-line/70">
               <TeachingBoard code={book.ncert.code} lesson={lessonNo} lang={teachLang} voice={teachVoice} initialUnit={initialTeach} onClose={() => setTeaching(false)} />
             </aside>
           )}
           </div>
-          {reading && v.speaking && !(teaching && teachable && !wideLayout) && (
+          {reading && v.speaking && !chrome.compactDock && !((teachOpen || boardOpen) && !wideLayout) && (
             <div className="mx-2 mb-2 flex items-center gap-2 rounded-btn bg-speak px-3 py-1.5 shadow-raise sm:mx-4 sm:px-4 lg:mx-5">
               <p lang={book.lang} className="line-clamp-2 min-w-0 flex-1 text-sm text-speak-ink sm:text-base">
                 <span className="mr-1.5 font-semibold">Reading:</span>
@@ -792,8 +1070,12 @@ function Session({
               setCaptionsFrom(on && lastEntry ? { id: lastEntry.id, offset: lastEntry.text.length } : null);
             }}
             message={v.error ?? v.notice}
+            reply={boardOpen && v.doubtReply?.onBoard && v.doubtReply.status !== "loading" && v.doubtReply.status !== "busy" ? null : v.doubtReply}
+            onRetryReply={v.retryDoubt}
+            onCloseReply={v.closeDoubtReply}
             isError={Boolean(v.error)}
-            replies={teaching && teachable && !wideLayout ? [] : v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0, book.kind === "textbook")}
+            compact={chrome.compactDock || (boardOpen && layout.compact) || Boolean(v.ctx.drill)}
+            replies={!chrome.chips || (!wideLayout && (teachOpen || boardOpen || Boolean(v.ctx.drill))) || (boardOpen && layout.compact) ? [] : menuReplies}
             onDismissMessage={v.dismissMessage}
             language={v.ctx.language ?? ""}
             getLevel={v.getLevel}
@@ -803,7 +1085,8 @@ function Session({
             onEnd={v.stop}
             sleep={v.sleep}
             onSleep={v.setSleep}
-            onReply={(text) => v.sendText(text, { detect: true })}
+            onReply={chipReply}
+            onAsk={typedDoubt}
             onLanguage={(value) => {
               onLanguage(value);
               v.setLanguage(value || null);
@@ -811,6 +1094,7 @@ function Session({
             hasHistory={v.entries.length > 0}
             conversationOpen={drawer}
             onToggleConversation={() => setDrawer(!drawer)}
+            onShowBoard={v.board.board && !boardOpen && !teachOpen && !v.ctx.drill ? v.boardShow : undefined}
           />
         </div>
 
@@ -829,10 +1113,10 @@ function Session({
             drawer ? "translate-y-0 lg:w-[25rem] lg:border-l lg:border-line/70" : "pointer-events-none translate-y-full lg:w-0"
           }`}
         >
-          <div className="flex h-full flex-col lg:w-[25rem]">
+          <div className="flex h-full flex-col pb-[env(safe-area-inset-bottom)] lg:w-[25rem] lg:pb-0">
             <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line lg:hidden" />
             <SheetHeader title="Chat with the teacher" hint="Everything you and the teacher said" onClose={() => setDrawer(false)} />
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-5">
               <Transcript
                 entries={v.entries}
                 onOpenPassage={(chunk) => {
@@ -876,7 +1160,12 @@ function Session({
           onClose={v.endDrill}
           onPause={v.pauseDrill}
           onDoubt={v.askTestDoubt}
+          explanation={v.explaining ? "Working out an explanation…" : v.explained}
           onGoToLesson={goToLesson}
+          lessonTitle={(() => {
+            const c = book.chapters[v.ctx.drill?.items[0]?.chapter ?? -1];
+            return c ? cleanLessonTitle(c.title) : undefined;
+          })()}
           voice={v.status === "idle" ? "off" : v.status === "connecting" ? "thinking" : v.status}
           spoken={[...v.entries].reverse().find((e) => e.role === "assistant")?.text ?? ""}
           onAgain={() => {
@@ -886,7 +1175,7 @@ function Session({
         />
       )}
       {quizNote && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[max(5rem,env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
           <div role="status" className="pointer-events-auto rounded-btn bg-ink px-4 py-3 text-[0.95rem] font-medium text-bg shadow-pop">
             {quizNote}
           </div>
@@ -942,8 +1231,8 @@ function Session({
 
 function BookSkeleton({ onExit }: { onExit: () => void }) {
   return (
-    <div className="flex h-full flex-col" aria-busy="true" aria-label="Opening the book">
-      <header className="flex items-center gap-3 border-b border-line/70 bg-surface px-2 py-2 sm:px-4 lg:px-5">
+    <div className="flex h-dvh flex-col" aria-busy="true" aria-label="Opening the book">
+      <header className="flex items-center gap-3 border-b border-line/70 bg-surface px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 lg:px-5">
         <Button variant="ghost" onClick={onExit} title="Back to books" icon={<ArrowLeft size={20} aria-hidden />} className="px-2.5 text-muted hover:text-ink sm:px-3">
           Back
         </Button>
@@ -969,5 +1258,21 @@ function BookSkeleton({ onExit }: { onExit: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function BoardAction({ label, icon, onClick, pressed, compact }: { label: string; icon: React.ReactNode; onClick: () => void; pressed?: boolean; compact: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={pressed}
+      aria-label={compact ? label : undefined}
+      title={label}
+      className={cx("inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-ink hover:bg-soft", !compact && "px-3")}
+    >
+      {icon}
+      {!compact && <span>{label}</span>}
+    </button>
   );
 }

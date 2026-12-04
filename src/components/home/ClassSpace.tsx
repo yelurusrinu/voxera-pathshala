@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, Megaphone, NotebookPen, Presentation, TrendingUp } from
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ShelfVolume, plainTitle } from "@/components/Bookshelf";
+import { stamp } from "@/lib/home/date";
 import { MyProgress } from "@/components/home/MyProgress";
 import { HomeworkRow } from "@/components/home/HomeworkRow";
 import { LogoMark } from "@/components/Logo";
@@ -19,10 +20,7 @@ import { ncertShelf } from "@/lib/ncert/shelf";
 
 type Loaded<T> = { state: "loading" } | { state: "error" } | { state: "ready"; list: T[] };
 
-const when = (iso: string) => {
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? "" : new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-};
+const when = stamp;
 
 export function ClassSpace({
   classId,
@@ -44,6 +42,7 @@ export function ClassSpace({
   const homework = useMemo(() => sortHomework((space?.assignments ?? []) as Assignment[]), [space]);
   const announcements = useMemo(() => [...(space?.announcements ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [space]);
   const notes = space?.notes ?? [];
+  const ended = Boolean((mine as { archived?: boolean } | undefined)?.archived);
 
   useEffect(() => {
     let stop = false;
@@ -86,7 +85,7 @@ export function ClassSpace({
   };
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="h-dvh min-w-0 overflow-y-auto overflow-x-hidden">
       <header className="mx-auto flex max-w-[1000px] items-center justify-between gap-2 px-3 pb-1 pt-2 sm:px-8 sm:pt-4">
         <Link href="/library" className="-ml-1 inline-flex min-h-11 items-center gap-2 rounded-btn px-2 text-base font-semibold text-ink transition-colors hover:bg-soft">
           <ArrowLeft size={20} aria-hidden /> My library
@@ -105,7 +104,7 @@ export function ClassSpace({
         )}
         {data.state === "error" && (
           <p role="alert" className="mt-6 rounded-card border border-danger-line bg-danger-soft px-4 py-3 text-base text-danger">
-            Your class could not load right now. Check your internet and try again.
+            Your class could not load right now. It may also have ended. Check your internet and try again, or go back to your library.
           </p>
         )}
         {data.state === "ready" && !mine && (
@@ -132,12 +131,18 @@ export function ClassSpace({
               </p>
             </div>
 
+            {ended && (
+              <p role="status" className="mt-4 rounded-card border border-warn-line bg-warn-soft px-4 py-3 text-base text-ink">
+                <span className="font-semibold">This class has ended.</span> You can still read the homework, notes and announcements below. Your own progress stays with you.
+              </p>
+            )}
+
             <section aria-labelledby="class-books" className="mt-6">
               <h2 id="class-books" className="font-display text-xl font-semibold text-ink">
                 {classBooks.length === 1 ? "Class book" : "Class books"}
               </h2>
               <p className="mt-1 flex items-start gap-2 text-base text-muted">
-                <Eye size={18} aria-hidden className="mt-0.5 shrink-0" /> Your teacher can see your progress in this book.
+                <Eye size={18} aria-hidden className="mt-0.5 shrink-0" /> Your teacher can see your progress in {classBooks.length === 1 ? "this book" : "these books"}.
               </p>
               {classBooks.length === 0 ? (
                 <p className="mt-3 text-base text-muted">Your teacher has not added a book yet.</p>
@@ -155,7 +160,7 @@ export function ClassSpace({
                           className="group block w-full text-left"
                         >
                           <span className="block rounded-xl shadow-card transition-transform group-hover:-translate-y-0.5">
-                            <ShelfVolume book={b} />
+                            <ShelfVolume book={b} eager high />
                           </span>
                           <span className="mt-2 block text-base font-semibold leading-snug text-ink">{plainTitle(b)}</span>
                           <span className="block text-sm font-medium text-violet-strong">
@@ -181,7 +186,7 @@ export function ClassSpace({
               </h2>
               <Card className="mt-3 p-2 sm:p-3">
                 {homework.length === 0 ? (
-                  <p className="px-2 py-3 text-base text-ink">No homework right now. Enjoy your reading.</p>
+                  <p className="px-2 py-3 text-base text-ink">{ended ? "No homework was set." : "No homework right now. Enjoy your reading."}</p>
                 ) : (
                   <ul className="flex flex-col">
                     {homework.map((a) => (
@@ -190,7 +195,7 @@ export function ClassSpace({
                         a={a}
                         now={now}
                         preparing={preparing === a.bookId}
-                        onOpen={() => openBook(a.bookId, { lesson: a.lesson, teach: a.kind === "teach" ? (a.unitId ?? "0") : undefined, quiz: a.kind === "quiz" })}
+                        onOpen={() => openBook(a.bookId, ended ? { lesson: a.lesson } : { lesson: a.lesson, teach: a.kind === "teach" ? (a.unitId ?? "0") : undefined, quiz: a.kind === "quiz" })}
                       />
                     ))}
                   </ul>

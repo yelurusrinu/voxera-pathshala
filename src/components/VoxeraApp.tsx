@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BookSession } from "@/components/BookSession";
 import { Catalog } from "@/components/Catalog";
 import { ClassSpace } from "@/components/home/ClassSpace";
@@ -11,11 +11,60 @@ import type { Provider } from "@/lib/voice/types";
 import { parseDeepLink, type OpenAt } from "@/lib/home/classes";
 import { loadLanguage, saveLanguage } from "@/lib/languages";
 
+type Opened = { id: string; chunk?: number } & OpenAt;
+
+function readerUrl(id: string, lesson?: number): string {
+  const q = new URLSearchParams({ book: id });
+  if (lesson) q.set("lesson", String(lesson));
+  return `${window.location.pathname}?${q}`;
+}
+
 export function VoxeraApp({ classId }: { classId?: string }) {
   const [books, setBooks] = useState<CatalogItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [opened, setOpened] = useState<({ id: string; chunk?: number } & OpenAt) | null>(null);
-  const [link, setLink] = useState(() => parseDeepLink(window.location.search));
+  const [opened, setOpened] = useState<Opened | null>(() => {
+    const start = classId ? parseDeepLink(window.location.search) : null;
+    return start ? { id: start.book, lesson: start.lesson, teach: start.teach } : null;
+  });
+  const [link, setLink] = useState(() => (classId ? null : parseDeepLink(window.location.search)));
+  const pushed = useRef(false);
+  const open = useCallback((id: string, chunk?: number, at?: OpenAt) => {
+    setOpened({ id, chunk, ...at });
+    window.history.pushState(null, "", readerUrl(id, at?.lesson));
+    pushed.current = true;
+  }, []);
+  const firstOpen = useRef(opened);
+  useEffect(() => {
+    const start = firstOpen.current;
+    if (!start || pushed.current) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    window.history.pushState(null, "", readerUrl(start.id, start.lesson));
+    pushed.current = true;
+  }, []);
+  useEffect(() => {
+    const onPop = () => {
+      const at = parseDeepLink(window.location.search);
+      pushed.current = Boolean(at);
+      setOpened((cur) => (!at ? null : cur?.id === at.book ? cur : { id: at.book, lesson: at.lesson }));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const openedId = opened?.id;
+  const onLesson = useCallback(
+    (lesson: number) => {
+      if (openedId && parseDeepLink(window.location.search)?.book === openedId) window.history.replaceState(null, "", readerUrl(openedId, lesson));
+    },
+    [openedId],
+  );
+  const exitReader = useCallback(() => {
+    if (pushed.current && parseDeepLink(window.location.search)) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+    setOpened(null);
+  }, []);
   const linkUsed = useCallback(() => {
     setLink(null);
     window.history.replaceState(null, "", window.location.pathname);
@@ -79,13 +128,14 @@ export function VoxeraApp({ classId }: { classId?: string }) {
         onEngine={changeEngine}
         language={language}
         onLanguage={changeLanguage}
-        onExit={() => setOpened(null)}
+        onExit={exitReader}
+        onLesson={onLesson}
       />
     );
   }
 
   if (classId) {
-    return <ClassSpace classId={classId} books={books} onOpen={(id, chunk, at) => setOpened({ id, chunk, ...at })} onBooksChanged={reloadBooks} />;
+    return <ClassSpace classId={classId} books={books} onOpen={open} onBooksChanged={reloadBooks} />;
   }
 
   return (
@@ -95,7 +145,7 @@ export function VoxeraApp({ classId }: { classId?: string }) {
       language={language}
       engine={engine}
       onLanguage={changeLanguage}
-      onOpen={(id, chunk, at) => setOpened({ id, chunk, ...at })}
+      onOpen={open}
       link={link}
       onLinkUsed={linkUsed}
       onBooksChanged={reloadBooks}

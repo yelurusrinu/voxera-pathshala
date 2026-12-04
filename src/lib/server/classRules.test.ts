@@ -9,6 +9,9 @@ import {
   parseAssignmentPatch,
   parseClassInput,
   parseClassPatch,
+  parseEndsOn,
+  classEnded,
+  dayText,
   parseNoteInput,
   assertTeacher,
   parseBookIds,
@@ -90,7 +93,7 @@ describe("assignment input", () => {
   it("accepts an NCERT book of the class grade", () => {
     const a = parseAssignmentInput({ bookId: "ncert-fecu1", lesson: 2, kind: "quiz", dueAt: "2026-12-10" }, 6, now);
     expect(a).toMatchObject({ bookId: "ncert-fecu1", lesson: 2, kind: "quiz", unitId: null });
-    expect(a.title).toBe("Quiz on chapter 2 of Curiosity");
+    expect(a.title).toBe("Quiz on Chapter 2 (Curiosity)");
     expect(a.dueAt?.toISOString()).toBe("2026-12-10T00:00:00.000Z");
   });
 
@@ -161,5 +164,22 @@ describe("join rate limit", () => {
     expect(hit("u2")).toBe(true);
     t = 60_001;
     expect(hit("u1")).toBe(true);
+  });
+});
+
+describe("ending a class", () => {
+  it("accepts a real end date or null and nothing else", () => {
+    expect(parseClassPatch({ endsOn: "2027-03-31" })).toEqual({ endsOn: "2027-03-31" });
+    expect(parseClassPatch({ endsOn: null })).toEqual({ endsOn: null });
+    expect(parseEndsOn("")).toBeNull();
+    for (const bad of ["2027-02-30", "31-03-2027", "2027-3-1", 20270331, "1999-01-01", "2027-03-31'; drop"]) expect(() => parseEndsOn(bad)).toThrow();
+  });
+  it("a class has ended when archived or after its end date, not on it", () => {
+    const today = new Date(2027, 2, 31, 15);
+    expect(classEnded({ archived: true, ends_on: null }, today)).toBe(true);
+    expect(classEnded({ archived: false, ends_on: null }, today)).toBe(false);
+    expect(classEnded({ archived: false, ends_on: "2027-03-31" }, today)).toBe(false);
+    expect(classEnded({ archived: false, ends_on: new Date(2027, 2, 30) }, today)).toBe(true);
+    expect(dayText(new Date(2027, 0, 5))).toBe("2027-01-05");
   });
 });

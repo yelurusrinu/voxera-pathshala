@@ -11,7 +11,7 @@ export interface FormulaPart {
 const CANDIDATE = /(?<![A-Za-z])(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+(?![A-Za-z0-9])/g;
 const ATOM = /[A-Z][a-z]?/g;
 
-function isFormula(token: string): boolean {
+export function isFormula(token: string): boolean {
   if (!/[A-Za-z)]\d/.test(token)) return false;
   const atoms = token.match(ATOM) ?? [];
   if (!atoms.every((a) => ELEMENTS.has(a))) return false;

@@ -1,7 +1,7 @@
 "use client";
 
-import { Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Languages, Lightbulb, Play, Share2, Sparkles, StickyNote, WholeWord, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Bookmark, ChevronLeft, ChevronRight, Languages, Lightbulb, MapPin, Play, Share2, Sparkles, StickyNote, WholeWord, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_LAYOUT,
   HEADING_LINES,
@@ -15,8 +15,7 @@ import { segmentItem } from "@/lib/book/segments";
 import { cleanLessonTitle } from "@/components/OriginalPages";
 import { sentenceSpans, spanAt, type Span } from "@/lib/book/sentences";
 import type { Book } from "@/lib/book/types";
-
-const WIDE = "(min-width: 1024px)";
+import { textPageFit } from "@/lib/teach/boardLayout";
 
 const FONT_SIZE = 18;
 // Measured in Chrome for Georgia at 16px over three books: at 7.5px per character one line
@@ -26,6 +25,13 @@ const LINE_HEIGHT = 32;
 const PAGE_PAD_X_WIDE = 44;
 const PAGE_PAD_X_NARROW = 20;
 const PAGE_CHROME_Y = 92;
+const SHORT_CHROME_Y = 60;
+const MAX_LINE_CHARS = 70;
+const SHORT_BOX = 420;
+const MAX_TRIM = 6;
+const SPREAD_MIN = 900;
+const NARROW_COLUMN = 360;
+const MIN_LINE_CHARS = 35;
 const READING_FONT = 'Georgia, "Iowan Old Style", var(--font-devanagari), var(--font-telugu), serif';
 
 export type PassageAction = "read" | "explain" | "simplify";
@@ -65,17 +71,6 @@ function caretOffset(el: HTMLElement, x: number, y: number): number | null {
   return range.toString().length;
 }
 
-function useWide() {
-  return useSyncExternalStore(
-    (notify) => {
-      const mq = window.matchMedia(WIDE);
-      mq.addEventListener("change", notify);
-      return () => mq.removeEventListener("change", notify);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-}
 
 function splitTitle(title: string): { kicker: string | null; name: string } {
   const colon = title.indexOf(": ");
@@ -120,29 +115,47 @@ export function BookPages({
   onExtra: (chunkIndex: number, action: PassageExtra, offset: number) => void;
   storyMode?: boolean;
 }) {
-  const wide = useWide();
   const spreadRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState<PageLayout>(DEFAULT_LAYOUT);
+  const [box, setBox] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     const el = spreadRef.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      const pageWidth = (wide ? width / 2 : width) - (wide ? PAGE_PAD_X_WIDE : PAGE_PAD_X_NARROW) * 2;
-      const next = {
-        charsPerLine: Math.max(20, Math.floor(pageWidth / (CHAR_WIDTH * scale))),
-        lines: Math.max(9, Math.floor((height - PAGE_CHROME_Y) / (LINE_HEIGHT * scale))),
-      };
-      setLayout((prev) =>
-        prev.charsPerLine === next.charsPerLine && prev.lines === next.lines ? prev : next,
-      );
+      const width = Math.round(entry.contentRect.width);
+      const height = Math.round(entry.contentRect.height);
+      setBox((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [wide, scale]);
+  }, []);
+
+  const short = box.height > 0 && box.height < SHORT_BOX;
+  const wide = box.width >= SPREAD_MIN || (short && box.width >= 640);
+  const padX = wide ? PAGE_PAD_X_WIDE : PAGE_PAD_X_NARROW;
+  const pageWidth = (wide ? box.width / 2 : box.width) - padX * 2;
+  const fit = box.width > 0 && pageWidth + PAGE_PAD_X_NARROW * 2 < NARROW_COLUMN ? Math.max(0.75, Math.min(1, pageWidth / (MIN_LINE_CHARS * CHAR_WIDTH * scale))) : 1;
+  const [room, setRoom] = useState(0);
+  const avail = room > 0 ? room : box.height - (short ? SHORT_CHROME_Y : PAGE_CHROME_Y);
+  const fitKey = `${box.width}:${avail}:${scale * fit}`;
+  const [trim, setTrim] = useState({ key: "", n: 0 });
+  const fitted = textPageFit({ room: avail, lineHeight: LINE_HEIGHT, scale: scale * fit, trim: trim.key === fitKey ? trim.n : 0 });
+  const textScale = fitted.scale;
+  const charsPerLine = Math.max(20, Math.min(MAX_LINE_CHARS, Math.floor(pageWidth / (CHAR_WIDTH * textScale))));
+  const measure = Math.ceil(MAX_LINE_CHARS * CHAR_WIDTH * textScale);
+  const lines = fitted.lines;
+  const layout = useMemo<PageLayout>(() => (box.width > 0 ? { charsPerLine, lines } : DEFAULT_LAYOUT), [box.width, charsPerLine, lines]);
 
   const pages = useMemo(() => paginate(book, layout), [book, layout]);
+  const spans = useMemo(() => {
+    const m = new Map<number, { first: number; count: number }>();
+    for (const p of pages) {
+      const e = m.get(p.chapterIndex);
+      if (e) e.count += 1;
+      else m.set(p.chapterIndex, { first: p.number, count: 1 });
+    }
+    return m;
+  }, [pages]);
   const [view, setView] = useState(() => ({ pages, index: pageOfChunk(pages, startChunk ?? position) }));
   const [seenFocus, setSeenFocus] = useState(focus);
   const speakingKey = speaking ? speakingKeyOf(speaking) : null;
@@ -262,6 +275,25 @@ export function BookPages({
     return () => window.removeEventListener("keydown", onKey);
   }, [step, wide]);
 
+  const selecting = selected !== null;
+  useLayoutEffect(() => {
+    const boxes = Array.from(spreadRef.current?.querySelectorAll<HTMLElement>("[data-page-scroll]") ?? []);
+    if (selecting || boxes.length === 0) return;
+    const first = boxes[0];
+    const measured = first.clientHeight - (parseFloat(getComputedStyle(first).paddingTop) || 0);
+    if (Math.abs(measured - room) >= 1) {
+      setRoom(measured);
+      return;
+    }
+    const over = Math.max(...boxes.map((el) => el.scrollHeight - el.clientHeight));
+    if (over <= 1) return;
+    const add = Math.ceil(over / (LINE_HEIGHT * textScale));
+    setTrim((t) => {
+      const n = t.key === fitKey ? t.n : 0;
+      return n >= MAX_TRIM ? t : { key: fitKey, n: Math.min(MAX_TRIM, n + add) };
+    });
+  }, [pages, left, room, fitKey, textScale, selecting, box.height, short]);
+
   const current = pages[left];
   const second = wide ? pages[left + 1] : undefined;
   const visibleChapter = second?.startsChapter ? second.chapterIndex : current.chapterIndex;
@@ -275,7 +307,7 @@ export function BookPages({
     citedSet,
     position,
     readingCount,
-    scale,
+    scale: textScale,
     selected,
     fromRange,
     speaking,
@@ -287,7 +319,10 @@ export function BookPages({
     onAsk,
     onExtra,
     storyMode,
-    total: pages.length,
+    spans,
+    short,
+    padX,
+    measure,
   };
 
   return (
@@ -358,15 +393,21 @@ function PageView({
   speaking,
   gutter,
   ending,
-  total,
+  spans,
+  short,
+  padX,
+  measure,
   onSelect,
   onMarkRead,
   onAsk,
   onExtra,
   storyMode = false,
 }: {
+  short: boolean;
+  padX: number;
+  measure: number;
   ending: Ending;
-  total: number;
+  spans: Map<number, { first: number; count: number }>;
   page: Page;
   book: Book;
   citedSet: Set<number>;
@@ -390,6 +431,8 @@ function PageView({
         ? "linear-gradient(to right, rgb(var(--shade) / 0.08), transparent 9%)"
         : undefined;
   const { kicker, name } = splitTitle(page.chapterTitle);
+  const span = spans.get(page.chapterIndex);
+  const counter = `${book.kind === "textbook" ? `Lesson ${book.ncert?.chapterFiles[page.chapterIndex] ?? page.chapterIndex + 1}` : `Chapter ${page.chapterIndex + 1}`} · ${span ? `${page.number - span.first + 1} of ${span.count}` : page.number}`;
   const selectedHere = selected?.key.startsWith(`${page.number}:`) ? selected : null;
   const act = (run: () => void) => {
     run();
@@ -421,7 +464,14 @@ function PageView({
 
   const selectedKey = selectedHere?.key;
   useEffect(() => {
-    if (selectedKey) scrollRef.current?.querySelector<HTMLElement>("[data-selected]")?.scrollIntoView({ block: "nearest" });
+    const box = scrollRef.current;
+    const mark = selectedKey ? box?.querySelector<HTMLElement>("[data-selected]") : null;
+    if (!box || !mark) return;
+    const top = mark.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const bottom = top + mark.offsetHeight;
+    if (bottom > box.scrollTop + 24 && top < box.scrollTop + box.clientHeight - 24) return;
+    const head = parseFloat(getComputedStyle(box).paddingTop) || 0;
+    box.scrollTo({ top: Math.max(0, top - head) });
   }, [selectedKey]);
 
   return (
@@ -430,10 +480,15 @@ function PageView({
       className={`flex min-w-0 flex-1 flex-col ${gutter === "left" ? "border-l border-paper-line" : ""}`}
       style={{ backgroundImage: shade }}
     >
-      <div className="h-10 truncate px-5 pt-3.5 text-center text-[0.8125rem] italic text-muted lg:px-11" style={{ fontFamily: READING_FONT }}>
+      <div className={`truncate px-5 text-center italic text-muted lg:px-11 ${short ? "h-7 pt-1.5 text-xs" : "h-10 pt-3.5 text-[0.8125rem]"}`} style={{ fontFamily: READING_FONT }}>
         {page.startsChapter ? book.title : cleanLessonTitle(name)}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 [scrollbar-width:none] lg:px-11">
+      <div
+        ref={scrollRef}
+        data-page-scroll
+        className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] ${short ? "pt-1" : "pt-2"}`}
+        style={{ paddingInline: `max(${padX}px, calc((100% - ${measure}px) / 2))` }}
+      >
         {page.startsChapter && (
           <div
             className="flex flex-col items-center justify-center text-center"
@@ -539,11 +594,11 @@ function PageView({
             </>
           )}
           <ToolbarButton label="Mark my place here" onClick={() => act(() => onMarkRead(selectedHere.chunk))}>
-            <Bookmark size={16} aria-hidden /> My place
+            <MapPin size={16} aria-hidden /> My place
           </ToolbarButton>
           {(
             [
-              ["save", BookmarkPlus, "Save line", "Save this line"],
+              ["save", Bookmark, "Save line", "Save this line"],
               ["note", StickyNote, "Add note", "Write a note about this line"],
               ["word", WholeWord, "Meaning", "Meaning of the tapped word"],
               ["translate", Languages, "Translate", "Show in my language"],
@@ -561,21 +616,17 @@ function PageView({
           </ToolbarButton>
         </div>
       )}
-      <div className={`h-11 items-center justify-center text-[0.8125rem] tabular-nums text-muted ${selectedHere ? "hidden" : "flex"}`}>
+      <div className={`${short ? "h-7" : "h-11"} items-center justify-center text-[0.8125rem] tabular-nums text-muted ${selectedHere ? "hidden" : "flex"}`}>
         {ending ? (
           <span className="flex items-center gap-2">
             <span className="font-semibold text-violet-strong">
               {ending === "book" ? (book.lang === "te" ? "సమాప్తం" : "The end") : endOfPart(book)}
             </span>
             <span aria-hidden>·</span>
-            <span>
-              Page {page.number} of {total}
-            </span>
+            <span>{counter}</span>
           </span>
         ) : (
-          <span>
-            Page {page.number} of {total}
-          </span>
+          <span>{counter}</span>
         )}
       </div>
     </article>

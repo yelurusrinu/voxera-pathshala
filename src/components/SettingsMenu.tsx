@@ -135,7 +135,7 @@ export function SettingsMenu({
       <SidePanel open={open} onClose={close} label="Settings" width="27rem">
           <SheetHeader title="Settings" hint="Reading, voice, teaching" icon={<Settings2 size={20} aria-hidden />} onClose={close} />
 
-          <div className="min-h-0 flex-1 divide-y divide-line/70 overflow-y-auto px-4 sm:px-5">
+          <div className="min-h-0 flex-1 divide-y divide-line/70 overflow-y-auto overflow-x-hidden px-4 sm:px-5">
             <Section title="Reading" icon={<BookOpenText size={18} aria-hidden />}>
               <Option label="Text size" hint="Changes the Text view and captions. Use Smaller / Bigger on the page to zoom the book.">
                 <Choices

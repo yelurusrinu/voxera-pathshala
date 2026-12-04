@@ -1,5 +1,7 @@
 import type { SpeechLang } from "./speech";
-import type { Unit } from "./types";
+import { plainEquation } from "./chem";
+import { isFormula } from "./formula";
+import type { TryIt, Unit } from "./types";
 import { stepNote } from "./voice";
 
 export interface BoardState {
@@ -111,6 +113,7 @@ export interface Segment {
 }
 
 const WORD = /^(?:[A-Za-z]{2,}|[aAI]|i\.e\.|e\.g\.)[,.;:!?]*$/;
+const MATH_SIGNAL = /[=^*/<>≤≥√]|\s[-+−×]\s|\d\s*[-+−×]\s*\d|\d[a-zA-Z]|[a-zA-Z]\d|\\[a-zA-Z]|^[a-zA-Z]$/;
 const MATH_WORDS = new Set(["sin", "cos", "tan", "log", "LHS", "RHS"]);
 
 function merge(parts: Segment[]): Segment[] {
@@ -131,8 +134,8 @@ export function splitProse(line: string): Segment[] {
   if (/\$[^$]+\$/.test(line)) return merge(line.split(/\$([^$]+)\$/).map((text, i) => ({ math: i % 2 === 1, text })));
   if (/\\text\{/.test(line)) return merge(line.split(/\\text\{([^{}]*)\}/).map((text, i) => ({ math: i % 2 === 0, text: i % 2 === 0 ? text : ` ${text} ` })));
   const stripped = line.replace(/\\[a-zA-Z]+/g, " ");
-  if (!/\p{L}{3,}\s+\p{L}{3,}/u.test(stripped)) return [{ math: true, text: line }];
-  const parts: Segment[] = [];
+  if (!/\p{L}{3,}\s+(?:[aAI]\s+)?\p{L}{3,}/u.test(stripped)) return [{ math: MATH_SIGNAL.test(line), text: line }];
+  const parts: (Segment & { num?: boolean })[] = [];
   for (const token of line.split(/(\s+)/)) {
     if (/^\s+$/.test(token)) {
       parts.push({ math: parts[parts.length - 1]?.math ?? false, text: token });
@@ -140,9 +143,126 @@ export function splitProse(line: string): Segment[] {
     }
     const word = WORD.test(token) && !MATH_WORDS.has(token.replace(/[,.;:!?]+$/, ""));
     const punct = /[,.;:!?]+$/.exec(token)?.[0] ?? "";
-    if (!word && punct && token.length > punct.length) {
-      parts.push({ math: true, text: token.slice(0, -punct.length) }, { math: false, text: punct });
-    } else parts.push({ math: !word, text: token });
+    const core = punct ? token.slice(0, -punct.length) : token;
+    const num = /^\d+(?:\.\d+)?$/.test(core);
+    if (!word && punct && core) parts.push({ math: true, text: core, num }, { math: false, text: punct });
+    else parts.push({ math: !word, text: token, num });
   }
-  return merge(parts);
+  const near = (i: number, step: number) => {
+    for (let k = i + step; k >= 0 && k < parts.length; k += step) if (parts[k].text.trim() && !parts[k].num) return parts[k].math;
+    return false;
+  };
+  parts.forEach((p, i) => {
+    if (p.num) p.math = near(i, -1) || near(i, 1);
+  });
+  return merge(parts.map(({ math, text }) => ({ math, text })));
+}
+
+const NUMBER = /^-?\d+(?:\.\d+)?$/;
+const CANDIDATE = /(?<![A-Za-z])(?:[A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*)+(?![A-Za-z0-9])/g;
+const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+
+export function showsAnswer(show: string, tryIt: TryIt): boolean {
+  const answer = tryIt.answer.trim().replace(/^[a-z]\s*=\s*/i, "");
+  if (!NUMBER.test(answer)) return false;
+  const formula = plainEquation(tryIt.prompt).match(CANDIDATE)?.find(isFormula);
+  const tail = formula ? `\\s*${escape(formula)}(?![A-Za-z0-9])` : "(?![\\d.])";
+  return new RegExp(`(?<![\\w.^])${escape(answer)}${tail}`).test(plainEquation(show));
+}
+
+export function alignTries(units: Unit[]): Unit[] {
+  return units.map((u) => {
+    if (u.kind !== "worked_example") return u;
+    let steps = u.steps;
+    u.steps.forEach((step, i) => {
+      const tryIt = step.tryIt;
+      if (!tryIt) return;
+      const at = steps.findIndex((s) => showsAnswer(s.show, tryIt));
+      if (at < 0 || at === i || steps[at].tryIt) return;
+      steps = steps.map((s, k) => (k === at ? { ...s, tryIt } : k === i ? { ...s, tryIt: undefined } : s));
+    });
+    return steps === u.steps ? u : { ...u, steps };
+  });
+}
+
+export function nextLabel(units: Unit[], s: BoardState): string {
+  const u = units[s.unit];
+  if (u?.kind === "worked_example" && s.step < u.steps.length) {
+    if (isWaiting(units, s)) return "Show me";
+    if (s.step < 0) return "Start example";
+    return s.step === u.steps.length - 1 ? "Final answer" : "Next step";
+  }
+  return atEnd(units, s) ? "Done" : "Next";
+}
+
+export function stepCounter(units: Unit[], s: BoardState): string | null {
+  const u = units[s.unit];
+  if (u?.kind !== "worked_example" || !u.steps.length) return null;
+  if (s.step < 0) return `${u.steps.length} steps`;
+  return s.step >= u.steps.length ? "Final answer" : `Step ${s.step + 1} of ${u.steps.length}`;
+}
+
+export function laterTry(unit: Unit, index: number): boolean {
+  return unit.steps.slice(index + 1).some((s) => s.tryIt);
+}
+
+const KIND_WORDS = /^(?:idea|ideas|definition|definitions|formula|formulas|example|examples|equation|equations|activity|figure|exercise|exercises|practice)$/i;
+const STOP = /^(?:and|or|of|the|a|an|for|with|in|on|to|by|from|is|are|its|their|how|what|why)$/i;
+const CHIP_MAX = 22;
+
+function phrase(title: string, strict: boolean): string {
+  const out: string[] = [];
+  for (const raw of title.split(/\s+/)) {
+    const w = raw.replace(/^[("']+|[)"',:;.!?]+$/g, "");
+    if (!w || KIND_WORDS.test(w)) continue;
+    if (STOP.test(w)) {
+      if (strict && out.length >= 2) break;
+      continue;
+    }
+    const word = out.length && /^[A-Z][a-z]+$/.test(w) ? w.toLowerCase() : w;
+    if ([...out, word].join(" ").length > CHIP_MAX) break;
+    out.push(word);
+    if (strict && (out.length >= 3 || /[,:;)]$/.test(raw))) break;
+  }
+  return out.join(" ") || title.slice(0, CHIP_MAX);
+}
+
+function chipLabel(u: Unit): string {
+  const t = u.title.trim();
+  const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
+    [/^Example\s+(\d+(?:\s*\([ivx]+\))?)/i, (m) => `Example ${m[1]}`],
+    [/^Activity\s+([\d.]*\d)/i, (m) => `Activity ${m[1]}`],
+    [/^Fig(?:ure)?\.?\s+([\d.]*\d)/i, (m) => `Fig ${m[1]}`],
+    [/^Exercise\s+([\d.]*\d)\s*,?\s*Q(?:uestion)?\.?\s*(\d+)/i, (m) => `Ex ${m[1]} Q${m[2]}`],
+    [/^End[- ]of[- ]Chapter\s+Exercises?\s*(?:Q(?:uestion)?\.?\s*)?(\d+)/i, (m) => `Ex ${m[1]}`],
+    [/^Exercise\s+([\d.]*\d)/i, (m) => `Ex ${m[1]}`],
+    [/^In[- ]text\s+Questions?\s*(?:\(?\s*)?(?:on\s+)?Page\s+(\d+)/i, (m) => `Q p.${m[1]}`],
+  ];
+  for (const [re, label] of patterns) {
+    const m = re.exec(t);
+    if (m) return label(m);
+  }
+  return phrase(t, true);
+}
+
+const PATTERNED = /^(?:Example|Activity|Ex|Fig|Q p\.)\s?\S/;
+
+function counts(labels: string[]): Map<string, number> {
+  const total = new Map<string, number>();
+  for (const l of labels) total.set(l, (total.get(l) ?? 0) + 1);
+  return total;
+}
+
+export function chipLabels(units: Unit[]): string[] {
+  let labels = units.map(chipLabel);
+  const first = counts(labels);
+  labels = labels.map((l, i) => ((first.get(l) ?? 0) > 1 && !PATTERNED.test(l) ? phrase(units[i].title.trim(), false) : l));
+  const total = counts(labels);
+  const seen = new Map<string, number>();
+  return labels.map((l) => {
+    if ((total.get(l) ?? 0) < 2) return l;
+    const n = (seen.get(l) ?? 0) + 1;
+    seen.set(l, n);
+    return `${l} (${n})`;
+  });
 }

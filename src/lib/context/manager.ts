@@ -78,6 +78,12 @@ export interface Doubt {
   at: number;
 }
 
+export interface Student {
+  firstName: string;
+  grade: number | null;
+  medium: string | null;
+}
+
 export interface ContextState extends ReadingState {
   turns: Turn[];
   summary: string;
@@ -94,6 +100,7 @@ export interface ContextState extends ReadingState {
   kids: boolean;
   bookmarks: Bookmark[];
   learner: string | null;
+  student?: Student | null;
   checks: Check[];
   drill?: Drill | null;
   doubts?: Doubt[];
@@ -247,6 +254,16 @@ export function applyHeardLanguage(state: ContextState, text: string): ContextSt
 }
 
 export const MAX_CHECKS = 100;
+
+export function setStudent(state: ContextState, profile: { name?: string | null; grade?: number | null; medium?: string | null } | null): ContextState {
+  if (!profile) return state;
+  const firstName = profile.name?.trim().split(/\s+/)[0] ?? "";
+  const student: Student = { firstName, grade: profile.grade ?? null, medium: profile.medium ?? null };
+  const same = state.student && state.student.firstName === firstName && state.student.grade === student.grade && state.student.medium === student.medium;
+  if (same) return state;
+  const learner = state.learner ?? (student.grade ? `Class ${student.grade}` : null);
+  return { ...state, student, learner };
+}
 
 export function setLearner(state: ContextState, learner: string): ContextState {
   const trimmed = learner.trim().slice(0, 60);
@@ -415,7 +432,6 @@ export function jumpTo(state: ContextState, chunkIndex: number): ContextState {
     position: chunkIndex,
     lastBlockSize: 0,
     resumeOffset: null,
-    furthestRead: Math.max(state.furthestRead, chunkIndex - 1),
   };
 }
 
@@ -630,6 +646,15 @@ export function buildStateNote(state: ContextState, book: BookBrief): string {
   return `Current settings and position, replacing any earlier ones:\n${stateLines(state, book).join("\n")}`;
 }
 
+export const BOARD_RULES = [
+  "Whiteboard:",
+  "- Every time you explain (a passage, a simpler version, a doubt, a recap, a worked example), call show_on_board first: 2 to 5 short key-point lines (kind text), plus math or chem lines for any formula, equation or reaction. Then say each line's say text as that line appears, one line at a time. Plain reading aloud of the book needs no board.",
+  "- Also call it when the listener says show it on the board or write it.",
+  "- Keep lines short: one step per line, at most eight lines. Work every number out carefully first; never put a number or equation on the board you have not checked. If you show an unbalanced skeletal equation first, put the word unbalanced in its say.",
+  "- If the result says a line was wrong and removed, say you made a slip, give the correct step, and call show_on_board again with the fixed lines.",
+  "- When the listener says why, explain the reason for the line being spoken in two short sentences. When they say let me try, ask them to work out the next line themselves and wait.",
+].join("\n");
+
 export function buildInstructions(state: ContextState, book: BookBrief): string {
   const study = book.kind === "textbook";
   const parts: string[] = [
@@ -666,6 +691,7 @@ export function buildInstructions(state: ContextState, book: BookBrief): string 
       "- When the listener explicitly asks you to use a particular language from now on, or asks for a simpler or deeper level as a lasting preference, call set_explanation_style so it is remembered. Do not announce the call.",
       "- When the listener asks you to remember, save or bookmark a line or moment, call save_bookmark and confirm in a few words.",
     ].join("\n"),
+    ...(study ? [BOARD_RULES] : []),
     `Chapters: ${book.chapters.map((c, i) => `${i + 1}. ${c.title}`).join("; ")}.`,
     ...stateLines(state, book),
   ];
@@ -732,6 +758,19 @@ function recapMaterial(state: ContextState, book: BookBrief): string {
     .join("\n");
 }
 
+function studyGreeting(state: ContextState, book: BookBrief, language: string): string {
+  const student = state.student as Student;
+  const fresh = state.furthestRead < 0;
+  const lang = !state.language && student.medium && student.medium !== book.language ? `Speak in ${student.medium}.` : language;
+  const chapter = book.chapters[fresh ? 0 : currentLesson(state, book)] ?? book.chapters[0];
+  const title = chapter?.title ?? book.title;
+  const offer = fresh
+    ? `"Namaste ${student.firstName}! Ready to begin ${title}? I can start from Chapter 1, or explain anything first."`
+    : `"Namaste ${student.firstName}! Ready for ${title}? I can start reading from where you stopped, or explain anything first."`;
+  const place = fresh ? "" : ` ${describePlace(state, book)} Mention the page only if you know it; otherwise say where they stopped in a few words.`;
+  return `Greet ${student.firstName} in one warm, short sentence like this, translated if you speak another language: ${offer} Never ask which class or exam: you already know the learner${state.learner ? ` (${state.learner})` : ""}.${place} Call offer_choices with two short replies, "Start reading" and "Explain something first", then do not read yet; wait for their answer. When they choose to start, call read_passage with from=next. ${lang}\n\n${VOICE_STYLE}`;
+}
+
 export function buildGreeting(state: ContextState, book: BookBrief, now = Date.now()): string {
   const language = state.language
     ? state.language === book.language
@@ -741,6 +780,8 @@ export function buildGreeting(state: ContextState, book: BookBrief, now = Date.n
   const hello = `Use a greeting from the language you are speaking: in English say "Hello" or "Hi", not "Namaste".`;
   const kind = returnKind(state, now);
   const study = book.kind === "textbook";
+
+  if (study && state.student?.firstName) return studyGreeting(state, book, language);
 
   if (study && !state.learner) {
     return `Greet the listener in one short sentence, name the textbook, "${book.title}", and ask which class they are in or which exam they are preparing for, so you can explain at the right level. ${hello} Call offer_choices with short replies such as Class 6, Class 10, College, Competitive exam. Do not read yet; wait for their answer. When they answer, say in a few words that you will explain at that level, then call read_passage with from=next. ${language}\n\n${VOICE_STYLE}`;

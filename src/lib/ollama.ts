@@ -8,6 +8,18 @@ export async function complete(prompt: string): Promise<string> {
     if (!out) throw new Error("Gemini returned no text.");
     return out;
   }
+  return localComplete(prompt);
+}
+
+export async function localReachable(ms = 2000): Promise<boolean> {
+  try {
+    return (await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(ms) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function localComplete(prompt: string, signal?: AbortSignal): Promise<string> {
   const res = await fetch(`${OLLAMA_URL}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -19,6 +31,7 @@ export async function complete(prompt: string): Promise<string> {
       keep_alive: "30m",
       options: { num_ctx: LOCAL_LLM_CTX },
     }),
+    signal,
   });
   const data = (await res.json().catch(() => null)) as { response?: string; error?: string } | null;
   if (!res.ok || !data) throw new Error(data?.error || `Ollama returned ${res.status}.`);

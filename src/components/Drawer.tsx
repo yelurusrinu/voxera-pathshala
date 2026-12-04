@@ -81,7 +81,7 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`absolute inset-y-0 flex w-[min(22rem,88vw)] flex-col overflow-hidden bg-surface shadow-pop ${
+        className={`absolute inset-y-0 flex w-[min(22rem,88vw)] flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-pop ${
           side === "left"
             ? "left-0 animate-[drawer-in_240ms_cubic-bezier(0.2,0.7,0.2,1)] rounded-r-[22px]"
             : "right-0 animate-[drawer-in-right_240ms_cubic-bezier(0.2,0.7,0.2,1)] rounded-l-[22px]"

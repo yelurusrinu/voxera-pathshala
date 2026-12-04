@@ -72,7 +72,7 @@ export function ChapterMenu({
           <p className="px-2 pb-2 pt-1 text-sm text-muted">
             {finished} of {count} lessons finished
           </p>
-          <ul ref={listRef} role="listbox" aria-label="Lessons" className="max-h-[min(60vh,28rem)] overflow-y-auto">
+          <ul ref={listRef} role="listbox" aria-label="Lessons" className="max-h-[min(60dvh,28rem)] overflow-y-auto overflow-x-hidden">
             {chapters.map((c, i) => {
               const selected = c.index === current;
               return (

@@ -5,17 +5,9 @@ import "katex/dist/katex.min.css";
 import { createContext, useContext, useMemo } from "react";
 import { cx } from "@/components/ui";
 import { splitProse } from "@/lib/teach/board";
-import { plainEquation } from "@/lib/teach/chem";
 import { formulaParts } from "@/lib/teach/formula";
 
-export function chemTex(eq: string): string {
-  const body = plainEquation(eq)
-    .replace(/\s*\(\d+\.\d+\)\s*$/, "")
-    .replace(/([A-Za-z)])(\d+)/g, "$1_{$2}")
-    .replace(/\s*-{1,2}([^->]+?)-{1,2}>\s*/g, (_m, on: string) => ` \\xrightarrow{\\text{${on.trim()}}} `)
-    .replace(/\s*(?:→|⟶|->)\s*/g, " \\rightarrow ");
-  return `\\mathrm{${body}}`;
-}
+export { chemTex } from "@/lib/teach/chem";
 
 const render = (tex: string, displayMode: boolean) =>
   katex.renderToString(tex, { throwOnError: false, displayMode, strict: "ignore", output: "htmlAndMathml" });

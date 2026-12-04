@@ -14,6 +14,8 @@ export default function Page() {
       footer={
         <>
           Already have a teacher account? <AuthLink href="/teacher/login">Log in</AuthLink>
+          <br />
+          Student? <AuthLink href="/login">Log in here</AuthLink>
         </>
       }
     >

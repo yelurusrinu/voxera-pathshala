@@ -48,7 +48,7 @@ function forModel(p: Passage) {
 
 export function searchBook(
   { book, index }: Deps,
-  args: { query: string; scope: "read_so_far" | "whole_book"; chapter?: number },
+  args: { query: string; scope: "read_so_far" | "whole_book"; chapter?: number; limit?: number },
   state: ReadingState,
 ): ToolOutcome {
   const bounded = state.spoilerGuard || args.scope === "read_so_far";
@@ -64,7 +64,7 @@ export function searchBook(
   }
 
   const passages = search(index, args.query, {
-    limit: 4,
+    limit: typeof args.limit === "number" ? Math.max(1, Math.min(20, Math.floor(args.limit))) : 4,
     maxChunkIndex: bounded ? state.furthestRead : undefined,
     chapterIndex: args.chapter ? args.chapter - 1 : undefined,
   });

@@ -1,5 +1,5 @@
 import type { DrillItem } from "@/lib/context/manager";
-import type { AttemptAnswer, AttemptRow } from "./attempt";
+import { liveAttempts, type AttemptAnswer, type AttemptRow } from "./attempt";
 import * as api from "./client";
 
 export type { Announcement, ClassNote, ClassSpace, Doubt as DoubtRow, JoinedClass, LearnSummary as Summary, MyAssignment, ProgressRecord as ProgressRow } from "./client";
@@ -86,13 +86,13 @@ export function toAttempt(t: api.TestAttempt): AttemptRow {
 }
 
 export async function inProgressAttempts(bookId?: string): Promise<AttemptRow[] | null> {
-  const tests = await safe(() => api.listTests({ status: "in_progress", bookId }));
-  if (!tests) return null;
-  return tests
-    .map(toAttempt)
-    .filter((t) => t.status === "in_progress" && t.items.length > 0)
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const [open, done] = await Promise.all([safe(() => api.listTests({ status: "in_progress", bookId })), safe(() => api.listTests({ status: "done", bookId }))]);
+  if (!open) return null;
+  const rows = open.map(toAttempt).filter((t) => t.status === "in_progress" && t.items.length > 0);
+  return liveAttempts(rows, (done ?? []).map(toAttempt));
 }
+
+export const bookTests = (bookId: string) => safe(() => api.listTests({ bookId }));
 
 export const learnSummary = (bookId?: string) => safe(() => api.getSummary(bookId));
 export const fetchJoinedClasses = () => safe(api.listMyClasses);

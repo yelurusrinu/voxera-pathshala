@@ -16,7 +16,10 @@ import {
   parseClassPatch,
   parseNoteInput,
   parseNoteText,
+  classEnded,
   createLimiter,
+  dayText,
+  ENDED_SQL,
   validId,
   type AssignmentKind,
 } from "./classRules";
@@ -44,6 +47,7 @@ interface ClassRow {
   code: string;
   created_at: Date;
   archived: boolean;
+  ends_on: Date | string | null;
   book_ids: string[];
   students?: number;
 }
@@ -76,7 +80,8 @@ export const toClass = (r: ClassRow) => ({
   grade: r.grade,
   subject: r.subject,
   code: r.code,
-  archived: r.archived,
+  archived: classEnded(r),
+  endsOn: dayText(r.ends_on),
   books: r.book_ids ?? [],
   createdAt: r.created_at.toISOString(),
   ...(r.students !== undefined ? { students: Number(r.students), studentCount: Number(r.students) } : {}),
@@ -118,13 +123,19 @@ async function ownedClass(user: User, classId: string, run: Tx = query, lock = f
   return row;
 }
 
+async function openClass(user: User, classId: string, run: Tx = query, lock = false): Promise<ClassRow> {
+  const cls = await ownedClass(user, classId, run, lock);
+  if (classEnded(cls)) throw new HttpError(409, "ended", "This class has ended. Reopen it to make changes.");
+  return cls;
+}
+
 export async function createClass(user: User, body: unknown) {
   assertTeacher(user);
   const input = parseClassInput(body);
   return transaction(async (tx) => {
     await tx("select pg_advisory_xact_lock(hashtext($1))", [`classes:${user.id}`]);
     const [{ active, total }] = await tx<{ active: number; total: number }>(
-      "select count(*) filter (where not archived)::int as active, count(*)::int as total from classes where teacher_id = $1",
+      `select count(*) filter (where not ${ENDED_SQL})::int as active, count(*)::int as total from classes c where teacher_id = $1`,
       [user.id],
     );
     if (active >= LIMITS.activeClassesPerTeacher) throw full(`You can have up to ${LIMITS.activeClassesPerTeacher} classes. Archive an old class first.`);
@@ -149,15 +160,15 @@ export async function listClasses(user: User) {
     user.role === "teacher"
       ? await query<ClassRow>(
           `select c.*, (select count(*) from class_members m where m.class_id = c.id)::int as students
-           from classes c where c.teacher_id = $1 order by c.archived, c.created_at desc`,
+           from classes c where c.teacher_id = $1 order by ${ENDED_SQL}, c.created_at desc`,
           [user.id],
         )
       : [];
-  const joined = await query<{ id: string; name: string; grade: number; subject: string | null; book_ids: string[]; teacher_name: string; latest: Date | null }>(
-    `select c.id, c.name, c.grade, c.subject, c.book_ids, u.name as teacher_name,
+  const joined = await query<{ id: string; name: string; grade: number; subject: string | null; book_ids: string[]; teacher_name: string; latest: Date | null; archived: boolean; ends_on: Date | null }>(
+    `select c.id, c.name, c.grade, c.subject, c.book_ids, c.archived, c.ends_on, u.name as teacher_name,
        (select max(a.created_at) from announcements a where a.class_id = c.id) as latest
      from class_members m join classes c on c.id = m.class_id join "user" u on u.id = c.teacher_id
-     where m.user_id = $1 and not c.archived order by m.joined_at desc`,
+     where m.user_id = $1 order by ${ENDED_SQL}, m.joined_at desc`,
     [user.id],
   );
   return {
@@ -169,6 +180,8 @@ export async function listClasses(user: User) {
       subject: r.subject,
       teacherName: r.teacher_name,
       books: r.book_ids ?? [],
+      archived: classEnded(r),
+      endsOn: dayText(r.ends_on),
       latestAnnouncementAt: r.latest?.toISOString() ?? null,
     })),
   };
@@ -204,8 +217,8 @@ async function joinByCode(user: User, body: unknown) {
       `select c.*, u.name as teacher_name from classes c join "user" u on u.id = c.teacher_id where c.code = $1 for update of c`,
       [code],
     );
-    if (!cls || cls.archived) throw missing;
-    const shape = { id: cls.id, name: cls.name, grade: cls.grade, subject: cls.subject, teacherName: cls.teacher_name, books: cls.book_ids ?? [] };
+    if (!cls || classEnded(cls)) throw missing;
+    const shape = { id: cls.id, name: cls.name, grade: cls.grade, subject: cls.subject, teacherName: cls.teacher_name, books: cls.book_ids ?? [], archived: false, endsOn: dayText(cls.ends_on) };
     const [already] = await tx("select 1 from class_members where class_id = $1 and user_id = $2", [cls.id, user.id]);
     if (already) return shape;
     const [{ n }] = await tx<{ n: number }>("select count(*)::int as n from class_members where class_id = $1", [cls.id]);
@@ -258,7 +271,7 @@ async function memberClass(user: User, classId: string) {
   if (!validId(classId)) throw noClass();
   const [row] = await query<ClassRow & { teacher_name: string }>(
     `select c.*, u.name as teacher_name from classes c join class_members m on m.class_id = c.id and m.user_id = $2
-     join "user" u on u.id = c.teacher_id where c.id = $1 and not c.archived`,
+     join "user" u on u.id = c.teacher_id where c.id = $1`,
     [classId, user.id],
   );
   if (!row) throw noClass();
@@ -280,7 +293,7 @@ async function classSpace(user: User, classId: string) {
     announcementRows(classId),
   ]);
   return {
-    class: { id: cls.id, name: cls.name, grade: cls.grade, subject: cls.subject, teacherName: cls.teacher_name, books: cls.book_ids ?? [] },
+    class: { id: cls.id, name: cls.name, grade: cls.grade, subject: cls.subject, teacherName: cls.teacher_name, books: cls.book_ids ?? [], archived: classEnded(cls), endsOn: dayText(cls.ends_on) },
     assignments,
     notes: notes.map(toNote),
     announcements,
@@ -292,13 +305,15 @@ export async function updateClass(user: User, classId: string, body: unknown) {
   return transaction(async (tx) => {
     const cls = await ownedClass(user, classId, tx, true);
     const bookIds = patch.bookIds === undefined ? null : parseBookIds(patch.bookIds, cls.grade);
-    if (patch.archived === false && cls.archived) {
-      const [{ active }] = await tx<{ active: number }>("select count(*)::int as active from classes where teacher_id = $1 and not archived", [user.id]);
+    const reopening = classEnded(cls) && !classEnded({ archived: patch.archived ?? cls.archived, ends_on: patch.endsOn !== undefined ? patch.endsOn : cls.ends_on });
+    if (reopening) {
+      const [{ active }] = await tx<{ active: number }>(`select count(*)::int as active from classes c where teacher_id = $1 and not ${ENDED_SQL}`, [user.id]);
       if (active >= LIMITS.activeClassesPerTeacher) throw full(`You can have up to ${LIMITS.activeClassesPerTeacher} classes. Archive another class first.`);
     }
     const [row] = await tx<ClassRow>(
-      "update classes set name = coalesce($2, name), archived = coalesce($3, archived), book_ids = coalesce($4, book_ids) where id = $1 returning *",
-      [classId, patch.name ?? null, patch.archived ?? null, bookIds],
+      `update classes set name = coalesce($2, name), archived = coalesce($3, archived), book_ids = coalesce($4, book_ids),
+         ends_on = case when $5::boolean then $6::date else ends_on end where id = $1 returning *`,
+      [classId, patch.name ?? null, patch.archived ?? null, bookIds, patch.endsOn !== undefined, patch.endsOn ?? null],
     );
     if (bookIds) await syncClassBooks(tx, classId, bookIds);
     return toClass(row);
@@ -309,7 +324,7 @@ const noAssignment = () => new HttpError(404, "not_found", "We could not find th
 
 export async function createAssignment(user: User, classId: string, body: unknown) {
   return transaction(async (tx) => {
-    const cls = await ownedClass(user, classId, tx, true);
+    const cls = await openClass(user, classId, tx, true);
     const input = parseAssignmentInput(body, cls.grade, Date.now(), cls.book_ids ?? []);
     const [{ n }] = await tx<{ n: number }>("select count(*)::int as n from assignments where class_id = $1", [classId]);
     if (n >= LIMITS.assignmentsPerClass) throw full(`A class can have up to ${LIMITS.assignmentsPerClass} pieces of homework. Delete some old ones first.`);
@@ -322,7 +337,7 @@ export async function createAssignment(user: User, classId: string, body: unknow
 }
 
 export async function updateAssignment(user: User, classId: string, body: unknown) {
-  await ownedClass(user, classId);
+  await openClass(user, classId);
   const id = (body as { id?: unknown } | null)?.id;
   if (!validId(id)) throw noAssignment();
   const patch = parseAssignmentPatch(body);
@@ -336,7 +351,7 @@ export async function updateAssignment(user: User, classId: string, body: unknow
 }
 
 export async function deleteAssignment(user: User, classId: string, id: unknown) {
-  await ownedClass(user, classId);
+  await openClass(user, classId);
   if (!validId(id)) throw noAssignment();
   const rows = await query("delete from assignments where id = $1 and class_id = $2 returning 1", [id, classId]);
   if (!rows.length) throw noAssignment();
@@ -470,7 +485,7 @@ export async function myAssignments(user: User, classId?: string) {
     `select a.*, c.name as class_name from assignments a
      join classes c on c.id = a.class_id
      join class_members m on m.class_id = c.id and m.user_id = $1
-     where not c.archived and ($2::text is null or c.id = $2) order by a.due_at asc nulls last, a.created_at desc limit 300`,
+     where ($2::text is null and not ${ENDED_SQL} or c.id = $2) order by a.due_at asc nulls last, a.created_at desc limit 300`,
     [user.id, classId ?? null],
   );
   const books = new Set(rows.map((r) => r.book_id));
@@ -512,7 +527,7 @@ export async function listAnnouncements(user: User, classId: string) {
 export async function createAnnouncement(user: User, classId: string, body: unknown) {
   const text = parseAnnouncement(body);
   return transaction(async (tx) => {
-    await ownedClass(user, classId, tx, true);
+    await openClass(user, classId, tx, true);
     const [{ n }] = await tx<{ n: number }>("select count(*)::int as n from announcements where class_id = $1", [classId]);
     if (n >= ANNOUNCEMENTS_PER_CLASS) throw full(`A class can have up to ${ANNOUNCEMENTS_PER_CLASS} announcements. Delete some old ones first.`);
     const [row] = await tx<{ id: string; text: string; created_at: Date }>(
@@ -524,7 +539,7 @@ export async function createAnnouncement(user: User, classId: string, body: unkn
 }
 
 export async function deleteAnnouncement(user: User, classId: string, id: unknown) {
-  await ownedClass(user, classId);
+  await openClass(user, classId);
   const missing = new HttpError(404, "not_found", "We could not find that announcement.");
   if (!validId(id)) throw missing;
   const rows = await query("delete from announcements where id = $1 and class_id = $2 returning 1", [id, classId]);
@@ -568,7 +583,7 @@ export async function classNotes(user: User, classId: string) {
 
 export async function createNote(user: User, classId: string, body: unknown) {
   return transaction(async (tx) => {
-    const cls = await ownedClass(user, classId, tx, true);
+    const cls = await openClass(user, classId, tx, true);
     const input = parseNoteInput(body, cls.book_ids ?? []);
     const [{ n }] = await tx<{ n: number }>("select count(*)::int as n from class_notes where class_id = $1", [classId]);
     if (n >= LIMITS.notesPerClass) throw full(`A class can have up to ${LIMITS.notesPerClass} notes. Delete some old ones first.`);
@@ -581,7 +596,7 @@ export async function createNote(user: User, classId: string, body: unknown) {
 }
 
 export async function updateNote(user: User, classId: string, body: unknown) {
-  await ownedClass(user, classId);
+  await openClass(user, classId);
   const id = (body as { id?: unknown } | null)?.id;
   if (!validId(id)) throw noNote();
   const text = parseNoteText((body as { text?: unknown }).text);
@@ -594,7 +609,7 @@ export async function updateNote(user: User, classId: string, body: unknown) {
 }
 
 export async function deleteNote(user: User, classId: string, id: unknown) {
-  await ownedClass(user, classId);
+  await openClass(user, classId);
   if (!validId(id)) throw noNote();
   const rows = await query("delete from class_notes where id = $1 and class_id = $2 returning 1", [id, classId]);
   if (!rows.length) throw noNote();
@@ -611,7 +626,7 @@ export async function notesForLesson(user: User, bookId: unknown, lesson: unknow
      join classes c on c.id = n.class_id
      join class_members m on m.class_id = c.id and m.user_id = $1
      join "user" u on u.id = c.teacher_id
-     where n.book_id = $2 and n.lesson = $3 and not c.archived
+     where n.book_id = $2 and n.lesson = $3
      order by n.updated_at desc limit 50`,
     [user.id, bookId, n],
   );

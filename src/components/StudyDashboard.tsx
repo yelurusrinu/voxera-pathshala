@@ -1,5 +1,6 @@
 "use client";
 
+import { readText } from "@/lib/home/serverProgress";
 import { CalendarClock, Flame, HelpCircle, MessageCircle, Share2, Target } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { CatalogItem } from "@/lib/book/types";
@@ -97,8 +98,8 @@ export function StudyDashboard({ books, onOpen }: { books: CatalogItem[]; onOpen
         </dl>
       )}
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-14">
-        <div>
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-14">
+        <div className="min-w-0">
           <h3 className="font-display text-xl font-semibold text-ink">Your books</h3>
           <ul className="mt-3 divide-y divide-line/80 border-y border-line/80">
             {data.units.map((u) => (
@@ -110,9 +111,9 @@ export function StudyDashboard({ books, onOpen }: { books: CatalogItem[]; onOpen
                 >
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate text-base font-semibold text-ink group-hover:text-violet-strong">{u.title}</span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{u.percent}%</span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{u.percent > 0 && u.percent < 1 ? "Just started" : `${Math.round(u.percent)}%`}</span>
                   </span>
-                  <ProgressBar label={`${u.title}: ${u.percent}% read`} value={u.percent} size="sm" className="mt-2" />
+                  <ProgressBar label={`${u.title}: ${readText(u.percent)}`} value={u.percent} size="sm" className="mt-2" />
                   <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
                     {u.subject && <span>{u.subject}</span>}
                     <span>{u.answered > 0 ? `${u.understood} of ${u.answered} right` : "No quiz yet"}</span>
@@ -129,8 +130,8 @@ export function StudyDashboard({ books, onOpen }: { books: CatalogItem[]; onOpen
           </ul>
         </div>
 
-        <div>
-          <h3 className="font-display text-xl font-semibold text-ink">Revise today</h3>
+        <div className="min-w-0">
+          <h3 className="font-display text-xl font-semibold text-ink">Ideas to revise</h3>
           {data.due.length === 0 ? (
             <p className="mt-3 text-base text-ink">Nothing to revise today. Take a quiz to keep it that way.</p>
           ) : (

@@ -98,3 +98,22 @@ export const resumeLabel = (row: AttemptRow, title?: string) => {
   const done = row.answers.filter((a) => a?.r).length;
   return `${row.kind === "test" ? "Whole-book test" : (title ?? "Lesson quiz")} · ${done} of ${row.items.length} answered`;
 };
+
+type Done = { bookId: string; chapter: number | null; startedAt: string; finishedAt?: string | null };
+type Open = Done & { answers?: ({ r?: unknown } | null)[] };
+
+const STALE_MS = 24 * 60 * 60 * 1000;
+
+export function liveAttempts<T extends Open>(open: T[], done: Done[], now = Date.now()): T[] {
+  const seen = new Set<string>();
+  return [...open]
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .filter((t) => {
+      const key = `${t.bookId}:${t.chapter ?? "book"}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const empty = !(t.answers ?? []).some((a) => a && a.r);
+      if (empty && now - Date.parse(t.startedAt) > STALE_MS) return false;
+      return !done.some((d) => d.bookId === t.bookId && d.chapter === t.chapter && (d.startedAt >= t.startedAt || (d.finishedAt ?? d.startedAt) >= t.startedAt));
+    });
+}

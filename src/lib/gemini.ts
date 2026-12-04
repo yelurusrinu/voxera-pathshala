@@ -7,7 +7,7 @@ export interface GeminiResponse {
 
 const RETRIES = 3;
 
-export async function generate(model: string, body: unknown, retries = RETRIES): Promise<GeminiResponse> {
+export async function generate(model: string, body: unknown, retries = RETRIES, signal?: AbortSignal): Promise<GeminiResponse> {
   const key = geminiKey();
   if (!key) throw new Error("GEMINI_API_KEY is not set.");
   for (let attempt = 0; ; attempt++) {
@@ -15,6 +15,7 @@ export async function generate(model: string, body: unknown, retries = RETRIES):
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal,
     });
     const data = await res.json().catch(() => null);
     if (res.ok && data) return data as GeminiResponse;

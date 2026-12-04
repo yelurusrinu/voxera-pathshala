@@ -1,5 +1,5 @@
 import type { CatalogItem } from "@/lib/book/types";
-import type { Check, ContextState, Doubt, TestResult } from "@/lib/context/manager";
+import { REVIEW_DAYS, type Check, type ContextState, type Doubt, type TestResult } from "@/lib/context/manager";
 
 export interface UnitSummary {
   id: string;
@@ -29,7 +29,16 @@ export interface Dashboard {
   doubts: (Doubt & { bookTitle: string })[];
 }
 
-const isDue = (c: Check, now: number) => (c.due !== undefined && c.due <= now) || c.result !== "understood";
+const DAY = 24 * 60 * 60 * 1000;
+
+export const isDue = (c: Check, now: number) => (c.due !== undefined && c.due <= now) || c.result !== "understood";
+
+export function dueLabel(c: Check, now: number): string | null {
+  if (isDue(c, now)) return "Revise today";
+  if (c.due === undefined) return c.box !== undefined && c.box >= REVIEW_DAYS.length ? "Mastered" : null;
+  const days = Math.ceil((c.due - now) / DAY);
+  return days === 1 ? "Revise tomorrow" : `Revise in ${days} days`;
+}
 
 export function buildDashboard(
   books: CatalogItem[],

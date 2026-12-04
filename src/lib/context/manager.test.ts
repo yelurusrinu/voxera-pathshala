@@ -429,3 +429,12 @@ describe("telling a Telugu book in English", () => {
   });
 });
 
+describe("jumps do not count as reading", () => {
+  it("jumpTo moves the position but never furthestRead, so no lesson becomes finished", () => {
+    const s = jumpTo({ ...initialContext(), furthestRead: 2 }, 12);
+    expect(s.position).toBe(12);
+    expect(s.furthestRead).toBe(2);
+    const chapter = { firstChunk: 0, lastChunk: 9 };
+    expect(chapter.lastChunk <= s.furthestRead).toBe(false);
+  });
+});

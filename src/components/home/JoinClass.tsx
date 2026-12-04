@@ -62,9 +62,10 @@ function Dialog({ onClose, onJoined }: { onClose: () => void; onJoined: () => vo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md overflow-hidden rounded-t-card bg-bg shadow-lift sm:rounded-card">
-        <SheetHeader title="Join a class" hint="Use the code your teacher gave you" icon={<Users size={20} aria-hidden />} titleId={titleId} onClose={onClose} />
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[90dvh] w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-card bg-bg pb-[env(safe-area-inset-bottom)] shadow-lift sm:rounded-card sm:pb-0">
+        <SheetHeader title="Join a class" icon={<Users size={20} aria-hidden />} titleId={titleId} onClose={onClose} />
+        {!joined && <p className="px-4 pt-3 text-base text-muted sm:px-5">Use the code your teacher gave you.</p>}
         {joined ? (
           <div className="flex flex-col items-start gap-4 px-4 py-6 sm:px-5">
             <p role="status" className="flex items-start gap-3 text-lg text-ink">

@@ -8,6 +8,7 @@ export interface TeacherClass {
   code: string;
   archived: boolean;
   createdAt: string;
+  endsOn: string | null;
   students: number;
   bookIds: string[];
 }
@@ -98,8 +99,16 @@ export interface ChapterProgress {
   updatedAt: string | null;
 }
 
+export interface TeachDone {
+  bookId: string;
+  chapter: number;
+  unitId: string;
+  doneAt: string | null;
+}
+
 export interface StudentDetail {
   student: Student;
+  teachDone: TeachDone[];
   progress: ChapterProgress[];
   tests: TestAttempt[];
   doubts: Doubt[];
@@ -132,7 +141,10 @@ export async function api<T>(url: string, init?: { method?: string; body?: unkno
   });
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => null)) as (T & { error?: string; code?: string }) | null;
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? "Something went wrong. Please try again.", data?.code ?? "");
+  if (!res.ok) {
+    const message = data?.code === "ended" ? "This class has ended. Reopen it to make changes." : (data?.error ?? "Something went wrong. Please try again.");
+    throw new ApiError(res.status, message, data?.code ?? "");
+  }
   return data as T;
 }
 
@@ -154,6 +166,7 @@ export function toClass(raw: Raw): TeacherClass {
     code: str(raw.code),
     archived: raw.archived === true,
     createdAt: str(raw.createdAt),
+    endsOn: str(raw.endsOn) || null,
     students: num(raw.studentCount) ?? 0,
     bookIds: Array.isArray(ids) ? ids.filter((b): b is string => typeof b === "string") : [],
   };
@@ -237,7 +250,7 @@ export async function fetchClass(id: string): Promise<{ class: TeacherClass; stu
   return { class: { ...cls, students: students.length || cls.students }, students, assignments: d.assignments ?? [] };
 }
 
-export async function patchClass(id: string, body: { name?: string; archived?: boolean; bookIds?: string[] }): Promise<TeacherClass> {
+export async function patchClass(id: string, body: { name?: string; archived?: boolean; endsOn?: string | null; bookIds?: string[] }): Promise<TeacherClass> {
   const d = await api<{ class: Raw }>(classBase(id), { method: "PATCH", body });
   return toClass(d.class);
 }
@@ -273,6 +286,7 @@ export async function fetchStudent(classId: string, userId: string): Promise<Stu
     })),
     tests: list(d.tests).map(toTest),
     doubts: list(d.doubts).map(toDoubt),
+    teachDone: list(d.teachDone).map((t) => ({ bookId: str(t.bookId), chapter: num(t.chapter) ?? 0, unitId: str(t.unitId), doneAt: str(t.doneAt) || null })),
   };
 }
 

@@ -7,12 +7,14 @@ import { useCallback, useState, type FormEvent } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import type { ReadingState } from "@/lib/book/tools";
 import type { Passage } from "@/lib/book/types";
+import { snippet } from "@/lib/home/snippet";
 
 type Result = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "done"; passages: Passage[]; limited: boolean };
 
 export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string; reading: ReadingState; onOpenPassage: (chunkIndex: number) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [asked, setAsked] = useState("");
   const [result, setResult] = useState<Result>({ status: "idle" });
   const close = useCallback(() => setOpen(false), []);
   const ref = useDismiss<HTMLDivElement>(open, close);
@@ -21,6 +23,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
+    setAsked(q);
     setResult({ status: "loading" });
     try {
       const res = await fetch("/api/tools", {
@@ -29,7 +32,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
         body: JSON.stringify({
           bookId,
           name: "search_book",
-          args: { query: q, scope: "whole_book" },
+          args: { query: q, scope: "whole_book", limit: 20 },
           state: {
             position: reading.position,
             lastBlockSize: reading.lastBlockSize,
@@ -65,6 +68,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
         <span className="hidden sm:inline">Search</span>
       </button>
 
+      {open && <div aria-hidden onClick={close} className="fixed inset-0 z-40 bg-black/40" />}
       {open && (
         <div
           role="dialog"
@@ -91,7 +95,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
             </Button>
           </form>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2 sm:px-5" aria-live="polite">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-2 sm:px-5" aria-live="polite">
             {result.status === "idle" && (
               <div className="flex flex-col items-center gap-2 px-4 py-7 text-center">
                 <span className="flex size-12 items-center justify-center rounded-full bg-violet-soft text-violet-strong">
@@ -123,7 +127,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
                   <span className="font-semibold text-ink">
                     {result.passages.length} {result.passages.length === 1 ? "match" : "matches"}
                   </span>
-                  . Tap one to open it.
+                  . Tap one to open it.{result.passages.length >= 20 && " Showing the best 20. Try a more specific word to narrow it down."}
                 </p>
                 <ul className="divide-y divide-line/70">
                   {result.passages.map((p) => (
@@ -138,7 +142,15 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold text-violet-strong">{cleanLessonTitle(p.chapterTitle)}</span>
-                          <span className="mt-1 line-clamp-3 font-serif text-base leading-snug text-ink">{p.text}</span>
+                          <span className="mt-1 line-clamp-3 font-serif text-base leading-snug text-ink">{snippet(p.text, asked).map((piece, i) =>
+                              piece.hit ? (
+                                <mark key={i} className="rounded-sm bg-violet-soft px-0.5 font-semibold text-violet-strong">
+                                  {piece.text}
+                                </mark>
+                              ) : (
+                                piece.text
+                              ),
+                            )}</span>
                         </span>
                         <ArrowRight
                           size={18}

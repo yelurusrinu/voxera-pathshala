@@ -65,7 +65,7 @@ export function ThemeCycleButton() {
       className={barButton}
     >
       <Icon size={18} aria-hidden="true" className={barButtonIcon} />
-      <span aria-hidden="true">{label}</span>
+      <span aria-hidden="true" className="max-sm:hidden">{label}</span>
     </button>
   );
 }

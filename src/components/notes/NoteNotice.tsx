@@ -14,7 +14,7 @@ export function NoteNotice() {
   }, [message]);
   if (!message) return null;
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 bottom-[max(5rem,env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
       <div role="alert" className="pointer-events-auto rounded-btn bg-ink px-4 py-3 text-[0.95rem] font-medium text-bg shadow-pop">
         {message}
       </div>

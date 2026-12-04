@@ -11,7 +11,7 @@ export function UndoToast({ message, onUndo, onDone }: { message: string; onUndo
   }, [onDone]);
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 bottom-[max(5rem,env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
       <div
         role="status"
         className="pointer-events-auto flex animate-[fade-up_160ms_ease-out] items-center gap-2 rounded-btn bg-ink py-1 pl-4 pr-1 text-[0.95rem] font-medium text-bg shadow-pop"

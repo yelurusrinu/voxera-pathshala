@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BadgeCheck, CircleHelp, GraduationCap, Lightbulb, RotateCcw, WifiOff } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, BookOpen, CircleHelp, FlaskConical, GraduationCap, Hand, Lightbulb, ListOrdered, PencilLine, RotateCcw, Sigma, WifiOff, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Button, Chip, cx, ProgressBar, SheetHeader, Spinner } from "@/components/ui";
-import { atomTable } from "@/lib/teach/chem";
+import { atomTable, chemEquationTex } from "@/lib/teach/chem";
 import { checkAnswer } from "@/lib/teach/check";
 import type { SpeechLang } from "@/lib/teach/speech";
 import type { TeachPlan, TeachResponse, Unit } from "@/lib/teach/types";
-import { atEnd, boardNote, initialBoard, isWaiting, reduceBoard, stepView, type BoardAction, type BoardState } from "@/lib/teach/board";
+import { alignTries, atEnd, boardNote, chipLabels, initialBoard, laterTry, nextLabel, reduceBoard, stepCounter, stepView, type BoardAction, type BoardState } from "@/lib/teach/board";
 import { parseTeachCommand, type TeachCommand } from "@/lib/teach/voice";
 import { markTeachDone, isMathsBook, unitId } from "@/lib/teach/done";
 import { ncertBookId } from "@/lib/ncert/catalog";
@@ -34,13 +34,28 @@ const KIND_LABEL: Record<Unit["kind"], string> = {
   exercise: "Practice",
 };
 
-type Load = { state: "loading" } | { state: "preparing"; polls: number } | { state: "error"; message: string } | { state: "ready"; plan: TeachPlan };
+const KIND_ICON: Record<Unit["kind"], LucideIcon> = {
+  idea: Lightbulb,
+  definition: BookOpen,
+  formula: Sigma,
+  worked_example: ListOrdered,
+  equation: FlaskConical,
+  figure_activity: Hand,
+  exercise: PencilLine,
+};
 
-function shortTitle(u: Unit): string {
-  const m = /^(Example|Activity|Exercise)\s+([\d.]+(?:\s*\([ivx]+\))?)/i.exec(u.title);
-  if (m) return `${m[1] === "Exercise" ? "Ex" : m[1]} ${m[2]}`;
-  return u.title.length > 22 ? `${u.title.slice(0, 20)}…` : u.title;
+const lastUnitKey = (plan: TeachPlan) => `teach-unit:${plan.bookId}:${plan.lesson}`;
+
+function lastUnit(plan: TeachPlan): number {
+  try {
+    const n = Number(sessionStorage.getItem(lastUnitKey(plan)));
+    return Number.isInteger(n) && n > 0 && n < plan.units.length ? n : 0;
+  } catch {
+    return 0;
+  }
 }
+
+type Load = { state: "loading" } | { state: "preparing"; polls: number } | { state: "error"; message: string } | { state: "ready"; plan: TeachPlan };
 
 export function TeachingBoard({ code, lesson, lang, voice, onClose, initialUnit }: { code: string; lesson: number; lang: SpeechLang; voice: TeachVoice; onClose: () => void; initialUnit?: string }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -134,16 +149,19 @@ const smooth = (): ScrollBehavior =>
 function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: SpeechLang; voice: TeachVoice; initialUnit?: string }) {
   const [s, setS] = useState<BoardState>(() => {
     const at = initialUnit === undefined ? -1 : plan.units.findIndex((_, i) => unitId(i) === initialUnit);
-    return at > 0 ? { ...initialBoard, unit: at } : initialBoard;
+    if (at > 0) return { ...initialBoard, unit: at };
+    const saved = initialUnit === undefined ? lastUnit(plan) : 0;
+    return saved > 0 ? { ...initialBoard, unit: saved } : initialBoard;
   });
   const tryInput = useRef<HTMLInputElement>(null);
   const focusRef = useRef<HTMLElement | null>(null);
   const chips = useRef<(HTMLButtonElement | null)[]>([]);
   const plain = plan.source === "offline";
-  const units = plan.units;
+  const units = useMemo(() => alignTries(plan.units), [plan.units]);
+  const labels = useMemo(() => chipLabels(units), [units]);
+  const counter = stepCounter(units, s);
   const unit = units[s.unit];
   const worked = unit.kind === "worked_example";
-  const waiting = isWaiting(units, s);
   const finished = worked && s.step >= unit.steps.length;
   useEffect(() => {
     if (finished) markTeachDone(ncertBookId(plan.bookId), plan.lesson, unitId(s.unit));
@@ -183,6 +201,12 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
   }, [listen]);
 
   useEffect(() => {
+    try {
+      sessionStorage.setItem(lastUnitKey(plan), String(s.unit));
+    } catch {}
+  }, [plan, s.unit]);
+
+  useEffect(() => {
     chips.current[s.unit]?.scrollIntoView({ behavior: smooth(), block: "nearest", inline: "nearest" });
   }, [s.unit]);
 
@@ -194,12 +218,11 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
     if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
   }, [s.nav]);
 
-  const nextLabel = worked && waiting ? "Show me" : worked && s.step < unit.steps.length ? (s.step < 0 ? "Start" : "Next step") : "Next";
 
   return (
     <ChemContext.Provider value={!isMathsBook(plan.bookId)}>
     <div className="flex min-h-0 flex-1 flex-col">
-      <nav aria-label="Lesson parts" className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-b border-line/70 px-3 py-2 sm:px-4">
+      <nav aria-label="Lesson parts" className="no-scrollbar flex shrink-0 scroll-px-4 gap-1.5 overflow-x-auto border-b border-line/70 px-3 py-2 sm:px-4">
         {units.map((u, i) => (
           <button
             key={i}
@@ -209,18 +232,23 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
             type="button"
             onClick={() => run({ type: "unit", index: i }, "button", u.title)}
             aria-current={i === s.unit ? "step" : undefined}
+            aria-label={`${KIND_LABEL[u.kind]}: ${u.title}`}
             title={u.title}
             className={cx(
-              "min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold",
+              "inline-flex min-h-9 shrink-0 scroll-mx-4 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold",
               i === s.unit ? "bg-accent-fill text-on-accent" : "bg-soft text-muted hover:text-ink",
             )}
           >
-            {shortTitle(u)}
+            {(() => {
+              const Icon = KIND_ICON[u.kind];
+              return <Icon size={14} aria-hidden className="shrink-0 opacity-80" />;
+            })()}
+            {labels[i]}
           </button>
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 sm:px-5">
         {plain && (
           <p className="mb-3 rounded-btn bg-soft px-3 py-2 text-sm text-muted">
             Quick version: these are the book&apos;s own lines without the teacher&apos;s explanations. Ask the teacher if a line is unclear.
@@ -229,13 +257,18 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone="accent">{KIND_LABEL[unit.kind]}</Chip>
           {unit.page !== undefined && <span className="text-sm text-muted">Book page {unit.page}</span>}
+          {counter && (
+            <span aria-live="polite" className="ml-auto text-sm font-semibold text-violet-strong">
+              {counter}
+            </span>
+          )}
         </div>
         <h2
           ref={(el) => {
             if (!worked || s.step < 0) focusRef.current = el;
           }}
           tabIndex={-1}
-          className="font-display mt-2 scroll-mt-4 text-xl font-semibold leading-snug text-ink outline-none"
+          className="font-display mt-1.5 scroll-mt-4 text-xl font-semibold leading-snug text-ink outline-none"
         >
           {unit.title}
         </h2>
@@ -271,14 +304,19 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
         <Button variant="ghost" onClick={() => run(null, "button", "Repeat that")} aria-label="Repeat" title="Say it again" icon={<RotateCcw size={18} aria-hidden />}>
           <span className="max-[400px]:sr-only">Repeat</span>
         </Button>
-        <Button variant="primary" onClick={() => run({ type: "next" }, "button", waiting ? "Show me" : "Next step")} disabled={atEnd(units, s)} iconEnd={<ArrowRight size={18} aria-hidden />}>
-          {nextLabel}
+        <Button variant="primary" onClick={() => run({ type: "next" }, "button", nextLabel(units, s))} disabled={atEnd(units, s)} iconEnd={<ArrowRight size={18} aria-hidden />}>
+          {nextLabel(units, s)}
         </Button>
       </div>
       {voice.live && <p className="px-4 pb-2 text-center text-xs text-muted">Say “next step”, “why”, “repeat” or “let me try”.</p>}
     </div>
     </ChemContext.Provider>
   );
+}
+
+function Show({ tex, plain, className }: { tex: string; plain: boolean; className?: string }) {
+  const chem = useMemo(() => chemEquationTex(tex), [tex]);
+  return <Tex tex={chem ?? tex} block plain={plain && !chem} className={className} />;
 }
 
 function Lines({ say, show, plain }: { say: string[]; show: string[]; plain: boolean }) {
@@ -292,7 +330,7 @@ function Lines({ say, show, plain }: { say: string[]; show: string[]; plain: boo
       {show.length > 0 && (
         <div className="mt-3 rounded-card bg-paper px-3 py-2 text-page-ink">
           {show.map((t, i) => (
-            <Tex key={i} tex={t} block plain={plain} />
+            <Show key={i} tex={t} plain={plain} />
           ))}
         </div>
       )}
@@ -325,8 +363,8 @@ function Worked({
   const shown = unit.steps.slice(0, Math.max(0, Math.min(step + 1, unit.steps.length)));
   const done = step >= unit.steps.length;
   return (
-    <div className="mt-3">
-      <div className="rounded-card bg-soft p-3 sm:p-4">
+    <div className="mt-2">
+      <div className="rounded-card bg-soft p-3">
         <p className="text-sm font-semibold text-violet-strong">Question</p>
         <p className="mt-1 text-[1.0625rem] leading-relaxed text-ink"><Chem text={unit.question ?? ""} /></p>
         {(unit.known.length > 0 || unit.find) && (
@@ -346,9 +384,9 @@ function Worked({
           </dl>
         )}
       </div>
-      {step < 0 && <p className="mt-3 text-muted">Read the question, then tap Start. We will go one step at a time.</p>}
+      {step < 0 && <p className="mt-2 text-muted">Read the question, then tap Start. We will go one step at a time.</p>}
 
-      <ol className="mt-3 grid gap-3">
+      <ol className="mt-2 grid gap-2">
         {shown.map((s, i) => {
           const isCurrent = i === step;
           const hidden = stepView(units, state, i) === "prompt";
@@ -360,7 +398,7 @@ function Worked({
               }}
               tabIndex={isCurrent ? -1 : undefined}
               aria-label={`Step ${i + 1} of ${unit.steps.length}`}
-              className={cx("scroll-mb-4 rounded-card border p-3 outline-none sm:p-4", isCurrent ? "border-violet/50 bg-surface shadow-raise" : "border-line/70 opacity-90")}
+              className={cx("scroll-mb-4 rounded-card border px-3 py-2.5 outline-none", isCurrent ? "border-violet/50 bg-surface shadow-raise" : "border-line/70 opacity-90")}
             >
               <p className="text-sm font-semibold text-muted">
                 Step {i + 1} of {unit.steps.length}
@@ -376,9 +414,9 @@ function Worked({
                 </>
               ) : (
                 <>
-                  {s.show && <Tex tex={s.show} block plain={plain} className="mt-1 text-[1.125rem] text-ink" />}
+                  {s.show && <Show tex={s.show} plain={plain} className="mt-1 text-[1.125rem] text-ink" />}
                   {s.tryIt && state.solved.includes(i) && <p className="mt-1 font-semibold text-success">Yes! You got it.</p>}
-                  {s.tryIt && state.skipped.includes(i) && <p className="mt-1 text-sm font-semibold text-muted">Here is the step. Try the next one yourself!</p>}
+                  {s.tryIt && state.skipped.includes(i) && <p className="mt-1 text-sm font-semibold text-muted">Here is the step.{laterTry(unit, i) && " Try the next one yourself!"}</p>}
                   <p className="mt-1 text-[1.0625rem] leading-relaxed text-ink"><Chem text={s.say} /></p>
                   {isCurrent && s.why && (
                     <>
@@ -401,10 +439,10 @@ function Worked({
             focusRef.current = el;
           }}
           tabIndex={-1}
-          className="mt-4 scroll-mb-4 rounded-card bg-success-soft p-3 outline-none sm:p-4"
+          className="mt-3 scroll-mb-4 rounded-card bg-success-soft p-3 outline-none"
         >
-          <p className="font-semibold text-success">Answer</p>
-          {unit.finalAnswer && <Tex tex={unit.finalAnswer} block plain={plain} className="mt-1 text-ink" />}
+          <p className="font-semibold text-success">Final answer</p>
+          {unit.finalAnswer && <Show tex={unit.finalAnswer} plain={plain} className="mt-1 text-ink" />}
           {unit.check && (
             <p className="mt-2 text-ink">
               <span className="font-semibold">Check it: </span>
@@ -477,7 +515,7 @@ function Plain({ unit, plain, hints, solution, onHint, onSolution }: { unit: Uni
               </Button>
             )}
             {unit.solution.length > 0 && !solution && (
-              <Button variant="ghost" size="sm" onClick={onSolution}>
+              <Button variant="secondary" size="sm" onClick={onSolution} icon={<BookOpen size={16} aria-hidden />}>
                 Show the solution
               </Button>
             )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { dateOnly } from "@/lib/home/date";
 import { Printer, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -60,12 +61,12 @@ export function RevisionSheet({ book, notes, onClose }: { book: Book; notes: MyN
       .filter((s) => s.points.length > 0 || s.notes.length > 0);
   }, [book, notes, keenOnly]);
 
-  const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const date = dateOnly(new Date().toISOString());
 
   return createPortal(
-    <div className="revision-root fixed inset-0 z-[65] overflow-y-auto bg-bg">
+    <div className="revision-root fixed inset-0 z-[65] overflow-y-auto overflow-x-hidden bg-bg pb-[env(safe-area-inset-bottom)]">
       <style>{PRINT_CSS}</style>
-      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line/80 bg-surface/95 px-3 py-2 backdrop-blur-sm sm:px-5">
+      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line/80 bg-surface px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5">
         <Button variant="ghost" onClick={onClose} icon={<X size={18} aria-hidden />} className="-ml-1 text-muted hover:text-ink">
           Close
         </Button>

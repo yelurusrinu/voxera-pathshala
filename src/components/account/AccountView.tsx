@@ -6,7 +6,16 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { ArrowLeft, GraduationCap, LogOut } from "lucide-react";
 import { ClassSelect, MediumPicker } from "@/components/auth/AuthForms";
 import { Logo } from "@/components/Logo";
-import { Button, Card, EmptyState, ProgressBar, Spinner, TextField, cx } from "@/components/ui";
+import { useConfirm } from "@/components/site/ConfirmDialog";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ProgressBar,
+  Spinner,
+  TextField,
+  cx,
+} from "@/components/ui";
 import { logOut } from "@/lib/cloudSync";
 
 type Medium = "English" | "Hindi";
@@ -40,7 +49,7 @@ const USAGE_LABELS: Record<string, string> = {
   tool: "Study tools",
 };
 
-export function AccountView() {
+export function AccountView({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [usage, setUsage] = useState<Usage>({});
@@ -49,7 +58,12 @@ export function AccountView() {
   const load = () => {
     fetch("/api/account")
       .then(async (res) => {
-        if (res.status === 401) return router.replace("/login?next=/account");
+        if (res.status === 401)
+          return router.replace(
+            embedded
+              ? "/teacher/login?next=/teacher/account"
+              : "/login?next=/account",
+          );
         if (!res.ok) throw new Error();
         const body = (await res.json()) as { user: User; usage: Usage };
         setUser(body.user);
@@ -61,22 +75,34 @@ export function AccountView() {
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-line/60">
-        <div className="mx-auto flex h-16 max-w-[720px] items-center justify-between gap-3 px-4 sm:px-6">
-          <Link
-            href={user?.role === "teacher" ? "/teacher" : "/library"}
-            className="inline-flex min-h-11 items-center gap-2 rounded-btn pr-2 font-semibold text-ink hover:text-violet-strong"
-          >
-            <ArrowLeft size={20} aria-hidden="true" /> {user?.role === "teacher" ? "My classes" : "My library"}
-          </Link>
-          <Logo tagline={false} size={28} />
-        </div>
-      </header>
-      <main className="mx-auto max-w-[720px] px-4 py-8 sm:px-6 sm:py-12">
+    <div className={embedded ? undefined : "min-h-dvh"}>
+      {!embedded && (
+        <header className="border-b border-line/60">
+          <div className="mx-auto flex h-16 max-w-[720px] items-center justify-between gap-3 px-4 sm:px-6">
+            <Link
+              href={user?.role === "teacher" ? "/teacher" : "/library"}
+              className="inline-flex min-h-11 items-center gap-2 rounded-btn pr-2 font-semibold text-ink hover:text-violet-strong"
+            >
+              <ArrowLeft size={20} aria-hidden="true" />{" "}
+              {user?.role === "teacher" ? "My classes" : "My library"}
+            </Link>
+            <Logo tagline={false} size={28} />
+          </div>
+        </header>
+      )}
+      <main
+        className={
+          embedded
+            ? "mx-auto max-w-[720px]"
+            : "mx-auto max-w-[720px] px-4 py-8 sm:px-6 sm:py-12"
+        }
+      >
         <h1 className="text-4xl font-semibold text-ink">My account</h1>
         {state === "loading" && (
-          <div className="mt-10 flex items-center gap-3 text-muted" role="status">
+          <div
+            className="mt-10 flex items-center gap-3 text-muted"
+            role="status"
+          >
             <Spinner /> Loading your account…
           </div>
         )}
@@ -85,7 +111,11 @@ export function AccountView() {
             className="mt-8"
             title="We could not load your account"
             message="Check your internet and try again."
-            action={<Button onClick={() => (setState("loading"), load())}>Try again</Button>}
+            action={
+              <Button onClick={() => (setState("loading"), load())}>
+                Try again
+              </Button>
+            }
           />
         )}
         {state === "ready" && user && (
@@ -93,13 +123,29 @@ export function AccountView() {
             <ProfileForm user={user} onSaved={setUser} />
             {user.role === "teacher" ? <TeacherLink /> : <MyClasses />}
             <UsageList usage={usage} />
-            <section aria-labelledby="session" className="border-t border-line/70 pt-8">
+            <section
+              aria-labelledby="session"
+              className="border-t border-line/70 pt-8"
+            >
               <h2 id="session" className="text-2xl font-semibold text-ink">
                 Log out
               </h2>
-              <p className="mt-1 text-muted">Signed in as {user.hasEmail ? user.email : `${user.username} (username)`}.</p>
-              {!user.hasEmail && <p className="mt-1 text-sm text-muted">You signed up with a username. If you forget your password, ask your teacher for a new one.</p>}
-              <Button variant="secondary" className="mt-4" icon={<LogOut size={18} aria-hidden="true" />} onClick={logOut}>
+              <p className="mt-1 text-muted">
+                Signed in as{" "}
+                {user.hasEmail ? user.email : `${user.username} (username)`}.
+              </p>
+              {!user.hasEmail && (
+                <p className="mt-1 text-sm text-muted">
+                  You signed up with a username. If you forget your password,
+                  ask your teacher for a new one.
+                </p>
+              )}
+              <Button
+                variant="secondary"
+                className="mt-4"
+                icon={<LogOut size={18} aria-hidden="true" />}
+                onClick={logOut}
+              >
                 Log out
               </Button>
             </section>
@@ -111,7 +157,13 @@ export function AccountView() {
   );
 }
 
-function ProfileForm({ user, onSaved }: { user: User; onSaved: (u: User) => void }) {
+function ProfileForm({
+  user,
+  onSaved,
+}: {
+  user: User;
+  onSaved: (u: User) => void;
+}) {
   const gradeId = useId();
   const [name, setName] = useState(user.name);
   const [grade, setGrade] = useState(user.grade ?? 10);
@@ -122,23 +174,41 @@ function ProfileForm({ user, onSaved }: { user: User; onSaved: (u: User) => void
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const teacher = user.role === "teacher";
   const changed = teacher
-    ? name.trim() !== user.name || school.trim() !== (user.school ?? "") || subjects.trim() !== (user.subjects ?? "")
-    : name.trim() !== user.name || grade !== user.grade || medium !== user.medium;
+    ? name.trim() !== user.name ||
+      school.trim() !== (user.school ?? "") ||
+      subjects.trim() !== (user.subjects ?? "")
+    : name.trim() !== user.name ||
+      grade !== user.grade ||
+      medium !== user.medium;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setNote({ ok: false, text: "Please type your name." });
+    if (!name.trim())
+      return setNote({ ok: false, text: "Please type your name." });
     setBusy(true);
     setNote(null);
     try {
       const res = await fetch("/api/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(teacher ? { name: name.trim(), school: school.trim(), subjects: subjects.trim() } : { name: name.trim(), grade, medium }),
+        body: JSON.stringify(
+          teacher
+            ? {
+                name: name.trim(),
+                school: school.trim(),
+                subjects: subjects.trim(),
+              }
+            : { name: name.trim(), grade, medium },
+        ),
       });
       if (!res.ok) {
-        const failed = (await res.json().catch(() => null)) as { error?: string } | null;
-        setNote({ ok: false, text: failed?.error ?? "We could not save that. Please try again." });
+        const failed = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setNote({
+          ok: false,
+          text: failed?.error ?? "We could not save that. Please try again.",
+        });
         setBusy(false);
         return;
       }
@@ -156,12 +226,31 @@ function ProfileForm({ user, onSaved }: { user: User; onSaved: (u: User) => void
       <h2 id="about" className="text-2xl font-semibold text-ink">
         About you
       </h2>
-      <form onSubmit={save} className="mt-4 flex max-w-[420px] flex-col gap-4">
-        <TextField label="Your name" autoComplete="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      <form onSubmit={save} className="mt-4 flex flex-col gap-4">
+        <TextField
+          label="Your name"
+          autoComplete="name"
+          required
+          maxLength={60}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
         {teacher ? (
           <>
-            <TextField label="School or organization" autoComplete="organization" required maxLength={120} value={school} onChange={(e) => setSchool(e.target.value)} />
-            <TextField label="Subjects you teach" maxLength={200} value={subjects} onChange={(e) => setSubjects(e.target.value)} />
+            <TextField
+              label="School or organization"
+              autoComplete="organization"
+              required
+              maxLength={120}
+              value={school}
+              onChange={(e) => setSchool(e.target.value)}
+            />
+            <TextField
+              label="Subjects you teach"
+              maxLength={200}
+              value={subjects}
+              onChange={(e) => setSubjects(e.target.value)}
+            />
           </>
         ) : (
           <>
@@ -174,7 +263,13 @@ function ProfileForm({ user, onSaved }: { user: User; onSaved: (u: User) => void
             Save changes
           </Button>
           {note && (
-            <p role={note.ok ? "status" : "alert"} className={cx("text-sm font-semibold", note.ok ? "text-success" : "text-danger")}>
+            <p
+              role={note.ok ? "status" : "alert"}
+              className={cx(
+                "text-sm font-semibold",
+                note.ok ? "text-success" : "text-danger",
+              )}
+            >
               {note.text}
             </p>
           )}
@@ -190,7 +285,9 @@ function TeacherLink() {
       <h2 id="teaching" className="text-2xl font-semibold text-ink">
         My classes
       </h2>
-      <p className="mt-1 text-muted">Make classes, set homework and see how your students are doing.</p>
+      <p className="mt-1 text-muted">
+        Make classes, set homework and see how your students are doing.
+      </p>
       <Link
         href="/teacher"
         className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-btn bg-accent-fill px-4 font-semibold text-on-accent hover:bg-accent-fill-strong"
@@ -202,6 +299,7 @@ function TeacherLink() {
 }
 
 function MyClasses() {
+  const [ask, dialog] = useConfirm();
   const [classes, setClasses] = useState<JoinedClass[] | null>(null);
   const [error, setError] = useState("");
 
@@ -215,36 +313,64 @@ function MyClasses() {
   }, []);
 
   const leave = async (c: JoinedClass) => {
-    if (!window.confirm(`Leave ${c.name}? Your teacher will no longer see your progress. You can join again with the code.`)) return;
+    if (
+      !(await ask({
+        title: `Leave ${c.name}?`,
+        message:
+          "Your teacher will no longer see your progress. You can join again with the code.",
+        confirmLabel: "Leave",
+        destructive: true,
+      }))
+    )
+      return;
     setError("");
-    const res = await fetch(`/api/classes/${encodeURIComponent(c.id)}/members/me`, { method: "DELETE" }).catch(() => null);
-    if (res?.ok) setClasses((list) => list?.filter((x) => x.id !== c.id) ?? null);
+    const res = await fetch(
+      `/api/classes/${encodeURIComponent(c.id)}/members/me`,
+      { method: "DELETE" },
+    ).catch(() => null);
+    if (res?.ok)
+      setClasses((list) => list?.filter((x) => x.id !== c.id) ?? null);
     else setError("We could not take you out of that class. Please try again.");
   };
 
   return (
     <section aria-labelledby="my-classes">
+      {dialog}
       <h2 id="my-classes" className="text-2xl font-semibold text-ink">
         My classes
       </h2>
-      <p className="mt-1 text-muted">Teachers of these classes can see your homework progress and quiz scores. They never see your own notes.</p>
+      <p className="mt-1 text-muted">
+        Teachers of these classes can see your homework progress and quiz
+        scores. They never see your own notes.
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm font-semibold text-danger">
           {error}
         </p>
       )}
-      {classes && classes.length === 0 && <p className="mt-4 text-muted">You have not joined a class. Ask your teacher for a class code and type it in your library.</p>}
+      {classes && classes.length === 0 && (
+        <p className="mt-4 text-muted">
+          You have not joined a class. Ask your teacher for a class code and
+          type it in your library.
+        </p>
+      )}
       {classes && classes.length > 0 && (
         <ul className="mt-4 flex flex-col divide-y divide-line/70">
           {classes.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-ink">{c.name}</span>
+                <span className="block truncate font-semibold text-ink">
+                  {c.name}
+                </span>
                 <span className="text-sm text-muted">
                   {c.teacherName || "Teacher"} · Class {c.grade}
                 </span>
               </span>
-              <Button variant="secondary" size="sm" onClick={() => void leave(c)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void leave(c)}
+              >
                 Leave
               </Button>
             </li>
@@ -262,7 +388,9 @@ function UsageList({ usage }: { usage: Usage }) {
       <h2 id="usage" className="text-2xl font-semibold text-ink">
         Today
       </h2>
-      <p className="mt-1 text-muted">What you have used today. The count starts again every day.</p>
+      <p className="mt-1 text-muted">
+        What you have used today. The count starts again every day.
+      </p>
       {rows.length === 0 ? (
         <p className="mt-4 text-muted">Nothing used yet today.</p>
       ) : (
@@ -270,12 +398,20 @@ function UsageList({ usage }: { usage: Usage }) {
           {rows.map(([kind, { used, limit }]) => (
             <li key={kind}>
               <div className="mb-1.5 flex items-baseline justify-between gap-3 text-base">
-                <span className="font-semibold text-ink">{USAGE_LABELS[kind] ?? kind}</span>
+                <span className="font-semibold text-ink">
+                  {USAGE_LABELS[kind] ?? kind}
+                </span>
                 <span className="tabular-nums text-muted">
                   {used} of {limit}
                 </span>
               </div>
-              <ProgressBar label={`${USAGE_LABELS[kind] ?? kind}: ${used} of ${limit} used`} value={used} max={Math.max(limit, 1)} tone={used >= limit ? "danger" : "accent"} size="sm" />
+              <ProgressBar
+                label={`${USAGE_LABELS[kind] ?? kind}: ${used} of ${limit} used`}
+                value={used}
+                max={Math.max(limit, 1)}
+                tone={used >= limit ? "danger" : "accent"}
+                size="sm"
+              />
             </li>
           ))}
         </ul>
@@ -314,7 +450,10 @@ function DeleteSection() {
       <h2 id="danger" className="text-2xl font-semibold text-ink">
         Delete my account
       </h2>
-      <p className="mt-1 max-w-[34rem] text-muted">This removes your account, progress, notes and uploaded books for good. It cannot be undone.</p>
+      <p className="mt-1 max-w-[34rem] text-muted">
+        This removes your account, progress, notes and uploaded books for good.
+        It cannot be undone.
+      </p>
       {!open ? (
         <Button variant="danger" className="mt-4" onClick={() => setOpen(true)}>
           Delete my account
@@ -337,10 +476,18 @@ function DeleteSection() {
               </p>
             )}
             <div className="flex flex-wrap gap-3">
-              <Button type="submit" variant="danger" loading={busy} disabled={typed !== "DELETE"}>
+              <Button
+                type="submit"
+                variant="danger"
+                loading={busy}
+                disabled={typed !== "DELETE"}
+              >
                 Delete everything
               </Button>
-              <Button variant="ghost" onClick={() => (setOpen(false), setTyped(""))}>
+              <Button
+                variant="ghost"
+                onClick={() => (setOpen(false), setTyped(""))}
+              >
                 Keep my account
               </Button>
             </div>

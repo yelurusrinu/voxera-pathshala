@@ -93,7 +93,7 @@ export function TranslationPanel({
             Close
           </Button>
         </div>
-        <div className="grid min-h-0 flex-1 overflow-y-auto sm:grid-cols-2">
+        <div className="grid min-h-0 flex-1 overflow-y-auto overflow-x-hidden sm:grid-cols-2">
           <section className="border-b border-line p-4 sm:border-b-0 sm:border-r sm:p-6">
             <h3 className="mb-2.5 font-sans text-sm font-semibold text-muted">From the book</h3>
             <p lang={book.lang} className="whitespace-pre-line font-serif text-[1.05rem] leading-[1.7] text-page-ink">

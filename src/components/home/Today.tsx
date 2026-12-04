@@ -76,9 +76,9 @@ export function Today({
       <h2 id="today-title" className="font-display text-xl font-semibold leading-tight text-ink sm:text-2xl">
         Today
       </h2>
-      <div className="mt-3 grid gap-3 sm:gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:gap-4 lg:grid-cols-2">
         {paused && (
-          <div className="flex items-center gap-3 rounded-card border border-violet/25 bg-violet-soft p-4">
+          <div className="flex min-w-0 items-center gap-3 rounded-card border border-violet/25 bg-violet-soft p-4">
             <div className="min-w-0 flex-1">
               <p className="font-display text-lg font-semibold text-ink">Resume your test</p>
               <p className="truncate text-sm text-muted">{title ? `${title} · ` : ""}{resumeLabel(paused)}</p>
@@ -93,11 +93,11 @@ export function Today({
           </div>
         )}
         {due.length > 0 && (
-          <div className="rounded-card bg-surface p-4 shadow-card ring-1 ring-line/70">
+          <div className="min-w-0 rounded-card bg-surface p-4 shadow-card ring-1 ring-line/70">
             <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.06em] text-violet-strong">
               <CalendarClock size={18} aria-hidden />
-              <span className="flex-1">Revise today</span>
-              <span className="text-sm font-semibold normal-case tracking-normal text-muted">{due.length} to revise</span>
+              <span className="min-w-0 flex-1">Revise today</span>
+              <span className="shrink-0 text-sm font-semibold normal-case tracking-normal text-muted">{due.length} to revise</span>
             </h3>
             <ul className="-mx-2 mt-2 flex flex-col">
               {due.slice(0, 2).map((d) => (
@@ -109,7 +109,7 @@ export function Today({
                   >
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-violet" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base text-ink">{d.idea}</span>
+                      <span className="line-clamp-2 break-words text-base text-ink">{d.idea}</span>
                       <span className="block truncate text-sm text-muted">{d.bookTitle}</span>
                     </span>
                   </button>
@@ -136,7 +136,7 @@ function Row({ icon, onClick, children }: { icon: React.ReactNode; onClick: () =
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-14 items-center gap-3 rounded-card bg-surface px-4 py-3 text-left shadow-card ring-1 ring-line/70 transition-colors hover:ring-violet/40"
+      className="flex min-h-14 min-w-0 items-center gap-3 rounded-card bg-surface px-4 py-3 text-left shadow-card ring-1 ring-line/70 transition-colors hover:ring-violet/40"
     >
       <span className="shrink-0 text-violet-strong">{icon}</span>
       <span className="min-w-0 flex-1 text-base text-ink">{children}</span>

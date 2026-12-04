@@ -14,6 +14,8 @@ export default function Page() {
       footer={
         <>
           New to Pathshala for Teachers? <AuthLink href="/teacher/signup">Create a teacher account</AuthLink>
+          <br />
+          Student? <AuthLink href="/login">Log in here</AuthLink>
         </>
       }
     >

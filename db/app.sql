@@ -203,3 +203,6 @@ create table if not exists login_failures (
 );
 create index if not exists login_failures_key_idx on login_failures (key, at);
 create index if not exists login_failures_at_idx on login_failures (at);
+
+-- v10: a class can end on a date; ended classes stay readable to members.
+alter table classes add column if not exists ends_on date;

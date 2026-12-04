@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { readText } from "@/lib/home/serverProgress";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   BookOpen,
   Bookmark,
   ChartNoAxesColumn,
-  HardDriveDownload,
   Library,
   PanelLeftClose,
   PanelLeftOpen,
@@ -22,7 +22,7 @@ import { AccountLink, LogOutButton } from "@/components/AccountRow";
 import { Drawer } from "@/components/Drawer";
 import { LanguageMenu } from "@/components/LanguageMenu";
 import { Logo, LogoMark } from "@/components/Logo";
-import { NcertLibraryDialog, downloadedBooks, useImportBusy } from "@/components/NcertLibrary";
+import { NcertLibraryDialog, useImportBusy } from "@/components/NcertLibrary";
 import { ThemeSegmented } from "@/components/ThemeSwitch";
 import { IconButton, Spinner, cx } from "@/components/ui";
 import type { Provider } from "@/lib/voice/types";
@@ -39,7 +39,7 @@ export interface SavedLine {
 export interface SidebarData {
   filters?: { value: string; label: string; count: number; lang?: string }[];
   filter?: string;
-  recent: { book: CatalogItem; done: number }[];
+  recent: { book: CatalogItem; done: number; started?: boolean }[];
   saved: SavedLine[];
   listening?: { streak: number; week: number; chapters: number };
 }
@@ -102,7 +102,6 @@ export function HomeSidebar({
     };
     const rail = [
       { label: "My books", icon: Library, run: () => goTo("shelf"), current: true },
-      { label: "Downloaded", icon: HardDriveDownload, run: () => openLibrary("mine") },
       { label: "Continue", icon: BookOpen, run: () => reveal("sb-continue") },
       { label: "Saved", icon: Bookmark, run: () => reveal("sb-saved") },
       { label: "Progress", icon: ChartNoAxesColumn, run: () => goTo("my-progress") },
@@ -259,11 +258,10 @@ export function SidebarDrawerContent({ onClose, ...props }: Props & { onClose: (
   );
 }
 
-function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibrary, onNavigate, onJoinClass }: NavProps) {
+function SidebarNav({ recent, saved, onFilter, onOpen, onSettings, onLibrary, onNavigate, onJoinClass }: NavProps) {
   const [allSaved, setAllSaved] = useState(false);
   const busy = useImportBusy();
   const savedShown = allSaved ? saved : saved.slice(0, SAVED_SHOWN);
-  const onDevice = useMemo(() => downloadedBooks(books).length, [books]);
   const jump = (id: string) => {
     onNavigate?.();
     requestAnimationFrame(() => goTo(id));
@@ -271,7 +269,7 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
 
   return (
     <>
-      <nav aria-label="Menu" className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]">
+      <nav aria-label="Menu" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-12 [scrollbar-width:thin]">
         <ul className="mt-3 flex flex-col gap-0.5">
           <li>
             <NavRow
@@ -282,16 +280,6 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
                 onFilter?.("all");
                 jump("shelf");
               }}
-            />
-          </li>
-          <li>
-            <NavRow
-              icon={HardDriveDownload}
-              label="Downloaded"
-              count={onDevice}
-              countLabel={onDevice === 1 ? "1 book on this device" : `${onDevice} books on this device`}
-              onClick={() => onLibrary("mine")}
-              dialog
             />
           </li>
           <li>
@@ -313,7 +301,7 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
             <Empty>Books you open will show here.</Empty>
           ) : (
             <ul className="flex flex-col gap-0.5">
-              {recent.map(({ book, done }) => (
+              {recent.map(({ book, done, started }) => (
                 <li key={book.id}>
                   <button
                     type="button"
@@ -329,7 +317,7 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
                         {done > 0 && (
                           <span
                             role="progressbar"
-                            aria-label={`${plainTitle(book)}: ${done}% read`}
+                            aria-label={`${plainTitle(book)}: ${readText(done)}`}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={done}
@@ -339,7 +327,7 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
                           </span>
                         )}
                         <span className="truncate tabular-nums">
-                          {done > 0 ? `${done}% read` : "Not started yet"}
+                          {done > 0 ? readText(done) : started ? "Started reading" : "Not started yet"}
                           {book.grade ? ` · ${book.grade}` : ""}
                         </span>
                       </span>
@@ -420,7 +408,7 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
 
 function SettingsBody({ language, engine, onLanguage }: Props) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 [scrollbar-width:thin]">
+    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 [scrollbar-width:thin]">
       <SettingsGroup title="Explain in" hint="The language your teacher speaks to you.">
         <LanguageMenu value={language} onChange={onLanguage} engine={engine} variant="row" />
       </SettingsGroup>
@@ -520,5 +508,5 @@ function Section({ id, title, count, children }: { id: string; title: string; co
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-3 text-sm leading-relaxed text-muted">{children}</p>;
+  return <p className="whitespace-normal break-words px-3 pb-2 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{children}</p>;
 }

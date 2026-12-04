@@ -1,5 +1,6 @@
 "use client";
 
+import { stamp } from "@/lib/home/date";
 import { NotebookPen, Pencil, Printer, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cleanLessonTitle, lessonNumber } from "@/components/OriginalPages";
@@ -146,7 +147,7 @@ function NoteRow({
         <Chip tone={NOTE_TONE[note.type]}>{NOTE_LABEL[note.type]}</Chip>
         <span className="text-sm text-muted">
           {note.page ? `Page ${note.page} · ` : ""}
-          {new Date(note.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+          {stamp(note.updatedAt)}
         </span>
       </div>
       {note.quote && (

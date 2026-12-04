@@ -14,6 +14,7 @@ export const LOCAL_TOOLS = [
   "offer_choices",
   "reset_reading",
   "save_bookmark",
+  "show_on_board",
 ] as const;
 
 export const SILENT_TOOLS: readonly string[] = ["offer_choices", "mark_topic", "set_explanation_style"];
@@ -157,6 +158,35 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         note: { type: "string", description: "Optional short note in the listener's words about why they saved it." },
       },
+    },
+  },
+  {
+    type: "function",
+    name: "show_on_board",
+    description:
+      "Write on the whiteboard beside the page. Call it every time you explain something (key points as short text lines) and for every formula, chemical equation and worked example, before you speak. Not for plain reading aloud. The app checks each line and removes wrong ones, telling you which.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Short title, for example Example 3 or Rusting of iron." },
+        lines: {
+          type: "array",
+          description: "Two to eight short lines, one key point or step each, in teaching order.",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["math", "chem", "text", "label"] },
+              tex: { type: "string", description: "LaTeX for a math line, one step, for example 2x + 3 = 11." },
+              chem: { type: "string", description: "Plain chemical equation for a chem line, for example 3Fe + 4H2O -> Fe3O4 + 4H2." },
+              text: { type: "string", description: "Words for a text or label line, at most twelve words." },
+              say: { type: "string", description: "Exactly what you will say aloud while this line appears, in the language you are speaking." },
+              why: { type: "string", description: "One sentence on why this step is done, if it needs a reason." },
+            },
+            required: ["kind", "say"],
+          },
+        },
+      },
+      required: ["title", "lines"],
     },
   },
 ];

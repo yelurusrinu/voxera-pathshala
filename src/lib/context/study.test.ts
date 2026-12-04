@@ -6,6 +6,7 @@ import {
   recordCheck,
   retellRule,
   setLearner,
+  setStudent,
   toRevise,
   type BookBrief,
 } from "./manager";
@@ -67,6 +68,20 @@ describe("textbook instructions", () => {
     expect(greeting).toMatch(/which class they are in or which exam/);
     expect(greeting).toMatch(/Do not read yet/);
     expect(buildGreeting(setLearner(initialContext(), "Class 10"), textbook)).toMatch(/call read_passage with from=next/);
+  });
+
+  it("greets a known student by name without asking their class", () => {
+    const s = setStudent(initialContext(), { name: "Asha Rao", grade: 10, medium: "English" });
+    expect(s.learner).toBe("Class 10");
+    expect(setStudent(s, { name: "Asha Rao", grade: 10, medium: "English" })).toBe(s);
+    const greeting = buildGreeting(s, textbook);
+    expect(greeting).toMatch(/Namaste Asha! Ready to begin Lesson 1/);
+    expect(greeting).toMatch(/Start from Chapter 1|start from Chapter 1/);
+    expect(greeting).toMatch(/Never ask which class/);
+    expect(greeting).not.toMatch(/which class they are in/);
+    const back = buildGreeting({ ...s, furthestRead: 3, position: 4 }, textbook);
+    expect(back).toMatch(/where you stopped/);
+    expect(buildGreeting(setStudent(initialContext(), { name: "Asha", grade: 8, medium: "Hindi" }), textbook)).toMatch(/Speak in Hindi/);
   });
 
   it("teaches in another language instead of retelling a story", () => {

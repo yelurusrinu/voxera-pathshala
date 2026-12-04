@@ -5,6 +5,9 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { plainTitle } from "@/components/Bookshelf";
 import { Button, Chip, cx, ProgressBar, SheetHeader, Spinner } from "@/components/ui";
 import type { CatalogItem } from "@/lib/book/types";
+import { Formulas } from "@/components/home/Formulas";
+import { stamp } from "@/lib/home/date";
+import { groupDoubts } from "@/lib/home/doubts";
 import { resumeLabel, type AttemptRow } from "@/lib/learn/attempt";
 import { inProgressAttempts, learnSummary, type Summary } from "@/lib/learn/records";
 import { findNcertBook } from "@/lib/ncert/catalog";
@@ -12,10 +15,7 @@ import { ncertShelf } from "@/lib/ncert/shelf";
 
 const SHOWN = 5;
 
-const day = (iso: string) => {
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? "" : new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-};
+const day = stamp;
 
 export function MyProgress({
   books,
@@ -63,13 +63,13 @@ export function MyProgress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary]);
   const tests = (summary?.tests ?? []).filter((t) => t.status === "done" && inScope(t.bookId)).sort((a, b) => (b.finishedAt ?? b.startedAt).localeCompare(a.finishedAt ?? a.startedAt));
-  const doubts = (summary?.doubts ?? []).filter((d) => inScope(d.bookId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const doubts = useMemo(() => groupDoubts((summary?.doubts ?? []).filter((d) => inScope(d.bookId))), [summary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-card bg-bg shadow-lift sm:rounded-card">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-card bg-bg pb-[env(safe-area-inset-bottom)] shadow-lift sm:rounded-card sm:pb-0">
         <SheetHeader title="My progress" hint="Chapters, tests and doubts" icon={<TrendingUp size={20} aria-hidden />} titleId={titleId} onClose={onClose} />
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-5">
           {summary === undefined && (
             <p role="status" className="flex items-center gap-3 py-6 text-base text-muted">
               <Spinner /> Getting your progress…
@@ -158,16 +158,8 @@ export function MyProgress({
                   <p className="mt-2 text-base text-muted">No doubts yet. Ask the teacher anything while you read.</p>
                 ) : (
                   <ul className="mt-2 flex flex-col gap-3">
-                    {(moreDoubts ? doubts : doubts.slice(0, SHOWN)).map((d) => (
-                      <li key={d.id} className="rounded-card bg-surface p-3 ring-1 ring-line/70">
-                        <p className="text-base font-semibold text-ink">{d.question}</p>
-                        <p className={cx("mt-1 text-base leading-relaxed", d.answer ? "text-ink" : "text-muted")}>{d.answer ?? "No answer saved."}</p>
-                        <p className="mt-1 text-sm text-muted">
-                          {name(d.bookId)}
-                          {d.chapter ? ` · lesson ${d.chapter}` : ""}
-                          {d.source === "test" ? " · asked in a test" : ""}
-                        </p>
-                      </li>
+                    {(moreDoubts ? doubts : doubts.slice(0, SHOWN)).map(({ doubt: d, count }) => (
+                      <DoubtItem key={d.id} doubt={d} count={count} place={`${name(d.bookId)}${d.chapter ? ` · lesson ${d.chapter}` : ""}${d.source === "test" ? " · asked in a test" : ""}`} />
                     ))}
                   </ul>
                 )}
@@ -186,5 +178,26 @@ function More({ open, total, onToggle }: { open: boolean; total: number; onToggl
     <button type="button" onClick={onToggle} aria-expanded={open} className="mt-1 min-h-11 rounded-btn px-2 text-sm font-semibold text-violet-strong hover:bg-soft">
       {open ? "Show fewer" : `Show all ${total}`}
     </button>
+  );
+}
+
+function DoubtItem({ doubt: d, count, place }: { doubt: Summary["doubts"][number]; count: number; place: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="rounded-card bg-surface p-3 ring-1 ring-line/70">
+      <p className="flex items-start justify-between gap-3 text-base font-semibold text-ink">
+        <span className="min-w-0 break-words">
+          <Formulas text={d.question} />
+        </span>
+        {count > 1 && <span className="shrink-0 rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-muted">asked {count} times</span>}
+      </p>
+      <p className={cx("mt-1 whitespace-pre-line break-words text-base leading-relaxed", d.answer ? "text-ink" : "text-muted", d.answer && !open && "line-clamp-2")}>{d.answer ? <Formulas text={d.answer} /> : "No answer saved."}</p>
+      {d.answer && (
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="min-h-11 rounded-btn pr-2 text-sm font-semibold text-violet-strong hover:underline">
+          {open ? "Hide answer" : "Show answer"}
+        </button>
+      )}
+      <p className="text-sm text-muted">{place}</p>
+    </li>
   );
 }

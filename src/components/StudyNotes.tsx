@@ -4,6 +4,8 @@ import { Check, ChevronLeft, ChevronRight, CircleAlert, Eye, Languages, ListChec
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { MindMap, MindOutline } from "@/components/MindMap";
+import { Formulas } from "@/components/home/Formulas";
+import { whyAddsSomething } from "@/lib/teach/why";
 import { cleanLessonTitle } from "@/components/OriginalPages";
 import { Button, Card, cx, IconButton, Spinner } from "@/components/ui";
 import type { LessonNotes } from "@/lib/book/notes";
@@ -135,7 +137,7 @@ export function StudyNotes({
         aria-modal="true"
         aria-label={`Study notes: ${cleanLessonTitle(lesson?.title ?? "")}`}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[94dvh] w-full max-w-4xl sm:h-[min(52rem,92dvh)] animate-[sheet-in_240ms_var(--ease-soft)] flex-col overflow-hidden rounded-t-[22px] bg-bg shadow-pop sm:rounded-[22px] sm:border sm:border-line/70"
+        className="flex max-h-[94dvh] w-full max-w-4xl pb-[env(safe-area-inset-bottom)] sm:pb-0 sm:h-[min(52rem,92dvh)] animate-[sheet-in_240ms_var(--ease-soft)] flex-col overflow-hidden rounded-t-[22px] bg-bg shadow-pop sm:rounded-[22px] sm:border sm:border-line/70"
       >
         <header className="flex shrink-0 items-center gap-1 bg-surface px-2 pb-2 pt-3 sm:gap-2 sm:px-4">
           <IconButton label="Previous lesson" icon={<ChevronLeft size={22} />} disabled={chapter === 0} onClick={() => onChapter(chapter - 1)} />
@@ -143,7 +145,7 @@ export function StudyNotes({
             <p className="text-sm font-semibold text-violet-strong">
               Lesson {chapter + 1} of {book.chapters.length}
             </p>
-            <h2 lang={book.lang} className="font-display truncate text-lg font-semibold leading-tight text-ink sm:text-2xl">
+            <h2 lang={book.lang} className="font-display line-clamp-2 break-words text-lg font-semibold leading-tight text-ink sm:text-2xl">
               {cleanLessonTitle(lesson?.title ?? "")}
             </h2>
           </div>
@@ -180,14 +182,14 @@ export function StudyNotes({
               );
             })}
           </div>
-          <label className="flex items-center justify-end gap-2 text-sm font-medium text-muted">
+          <label className="flex min-w-0 items-center justify-end gap-2 text-sm font-medium text-muted">
             <Languages size={16} aria-hidden="true" />
             <span className="sm:sr-only">Notes language</span>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
               aria-label="Notes language"
-              className="min-h-11 rounded-btn border border-line bg-surface px-3 text-base text-ink transition-colors hover:border-violet/60 focus:border-violet"
+              className="min-h-11 min-w-0 max-w-full flex-1 rounded-btn border border-line bg-surface px-3 text-base sm:flex-none text-ink transition-colors hover:border-violet/60 focus:border-violet"
             >
               <option value={book.language}>{book.language} (original)</option>
               {LANGUAGES.filter((l) => l.value !== book.language).map((l) => (
@@ -199,7 +201,7 @@ export function StudyNotes({
           </label>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6" aria-live="polite">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 sm:px-6" aria-live="polite">
           <div className="mx-auto max-w-3xl">
             {load.status === "loading" && <Waiting>Preparing notes for this lesson…</Waiting>}
             {original && shownLoad?.status === "loading" && (
@@ -298,7 +300,7 @@ export function StudyNotes({
                         </span>
                         <span>
                           <span className="sr-only">Question {i + 1}: </span>
-                          {x.q}
+                          <Formulas text={x.q} />
                         </span>
                       </p>
                       {x.options && (
@@ -321,7 +323,9 @@ export function StudyNotes({
                                 >
                                   {right ? <Check size={14} strokeWidth={3} aria-label="Right answer" /> : LETTERS[j]}
                                 </span>
-                                <span>{o}</span>
+                                <span>
+                                  <Formulas text={o} />
+                                </span>
                               </li>
                             );
                           })}
@@ -329,8 +333,8 @@ export function StudyNotes({
                       )}
                       {shown.has(i) ? (
                         <p className="mt-3 border-l-[3px] border-success pl-3 text-base leading-relaxed text-ink">
-                          {x.options && x.correct !== undefined && <span className="font-semibold">Answer: {x.options[x.correct]}. </span>}
-                          Why: {x.a}
+                          {x.options && x.correct !== undefined && <span className="font-semibold">Answer: <Formulas text={x.options[x.correct]} />. </span>}
+                          {x.options && x.correct !== undefined ? (whyAddsSomething(x.options[x.correct], x.a) ? <>Why: <Formulas text={x.a} /></> : null) : <Formulas text={x.a} />}
                         </p>
                       ) : (
                         <Button

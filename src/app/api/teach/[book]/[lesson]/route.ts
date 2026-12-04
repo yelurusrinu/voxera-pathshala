@@ -18,6 +18,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/teach/[book]
 
   const plan = await readPlan(code, lesson);
   if (plan) return Response.json({ plan });
+  if (req.nextUrl.searchParams.get("cached") === "1") return Response.json({ status: "none" });
   if (isBuilding(code, lesson)) return Response.json({ status: "preparing" });
 
   const failure = takeFailure(code, lesson);

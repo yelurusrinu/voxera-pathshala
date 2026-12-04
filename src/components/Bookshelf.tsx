@@ -8,6 +8,8 @@ import { findNcertBook } from "@/lib/ncert/catalog";
 import { startImport, stopImport, useNcertJobs, type Job } from "@/components/NcertLibrary";
 import { useMedia } from "@/components/Drawer";
 import { Button, cx } from "@/components/ui";
+import { partialPercent, percentOf, readText, serverFacts, shared, type ServerFacts } from "@/lib/home/serverProgress";
+import { learnSummary } from "@/lib/learn/records";
 import { scoped } from "@/lib/profile";
 import { subjectLabel, subjectLang } from "@/lib/ncert/shelf";
 
@@ -68,13 +70,14 @@ export function readPercent(item: CatalogItem, full: Book, furthestRead: number)
   return Math.round((Math.min(finished, total) / total) * 100);
 }
 
-export function useReadProgress(books: CatalogItem[]): { percent: Map<string, number>; started: Set<string> } {
-  const started = useMemo(() => new Set(books.filter((b) => !b.pending && readingSpot(b.id).furthestRead >= 0).map((b) => b.id)), [books]);
-  const [percent, setPercent] = useState<Map<string, number>>(() => new Map());
+export function useReadProgress(books: CatalogItem[]): { percent: Map<string, number>; started: Set<string>; reached: Map<string, number> } {
+  const localStarted = useMemo(() => new Set(books.filter((b) => !b.pending && readingSpot(b.id).furthestRead >= 0).map((b) => b.id)), [books]);
+  const [localPercent, setPercent] = useState<Map<string, number>>(() => new Map());
+  const [server, setServer] = useState<ServerFacts | null>(null);
   useEffect(() => {
     let cancelled = false;
     const byId = new Map(books.map((b) => [b.id, b]));
-    for (const id of started) {
+    for (const id of localStarted) {
       void fetchBook(id).then((full) => {
         const item = byId.get(id);
         if (cancelled || !full || !item) return;
@@ -85,8 +88,45 @@ export function useReadProgress(books: CatalogItem[]): { percent: Map<string, nu
     return () => {
       cancelled = true;
     };
-  }, [books, started]);
-  return { percent, started };
+  }, [books, localStarted]);
+  useEffect(() => {
+    let cancelled = false;
+    void shared(() => learnSummary()).then((s) => !cancelled && s && setServer(serverFacts(s.progress)));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const [serverPercent, setServerPercent] = useState<Map<string, number>>(() => new Map());
+  useEffect(() => {
+    if (!server) return;
+    let cancelled = false;
+    for (const b of books) {
+      const records = server.records.get(b.id);
+      if (!b.ncert || !records) continue;
+      void fetchBook(b.id).then((full) => {
+        if (cancelled || !full) return;
+        const files = full.ncert?.chapterFiles;
+        const passages = new Map(full.chapters.map((c, i) => [files?.[i] ?? i + 1, c.lastChunk - c.firstChunk + 1]));
+        const value = partialPercent(records, passages, totalLessons(b));
+        setServerPercent((prev) => (prev.get(b.id) === value ? prev : new Map(prev).set(b.id, value)));
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [books, server]);
+  return useMemo(() => {
+    if (!server) return { percent: localPercent, started: localStarted, reached: new Map<string, number>() };
+    const percent = new Map(localPercent);
+    const started = new Set(localStarted);
+    for (const b of books) {
+      if (!b.ncert) continue;
+      percent.set(b.id, serverPercent.get(b.id) ?? percentOf(server.finished.get(b.id) ?? 0, totalLessons(b)));
+      if (server.started.has(b.id)) started.add(b.id);
+      else started.delete(b.id);
+    }
+    return { percent, started, reached: server.reached };
+  }, [books, localPercent, localStarted, server, serverPercent]);
 }
 
 export function ShelfVolume({
@@ -106,8 +146,11 @@ export function ShelfVolume({
   const cover = book.ncert && !failed ? coverUrl(book.ncert) : null;
   const title = plainTitle(book);
   return (
-    <span className={cx("relative block aspect-[5/7] w-full overflow-hidden rounded-xl bg-soft dark:bg-[#2a241d]", className)}>
-      {!cover && (
+    <span
+      className={cx("relative block aspect-[5/7] w-full overflow-hidden rounded-xl bg-soft dark:bg-[#2a241d]", className)}
+      style={book.color ? { backgroundImage: `linear-gradient(color-mix(in srgb, ${book.color} 22%, transparent), color-mix(in srgb, ${book.color} 10%, transparent))` } : undefined}
+    >
+      {(!cover || !loaded) && (
         <span
           lang={book.lang}
           className="font-display absolute inset-0 flex items-center justify-center p-3 text-center text-[0.95rem] font-semibold leading-snug text-muted [text-wrap:balance]"
@@ -272,9 +315,9 @@ function cardState(book: CatalogItem, done: number, started: boolean, job: Job |
   const status = book.partial && total ? `${book.chapters} of ${total} lessons on this device` : "Ready on this device";
   if (done > 0 || started) {
     return {
-      status: done > 0 ? `${done}% read` : "Started reading",
+      status: done > 0 ? readText(done) : "Started reading",
       tone: "accent",
-      action: { label: "Continue", icon: <Play size={16} aria-hidden />, run: open, aria: done > 0 ? `Continue ${title}, ${done}% read` : `Continue ${title}` },
+      action: { label: "Continue", icon: <Play size={16} aria-hidden />, run: open, aria: done > 0 ? `Continue ${title}, ${readText(done)}` : `Continue ${title}` },
       extra,
     };
   }
@@ -358,7 +401,7 @@ function BookCard({
         <h4
           lang={book.lang}
           title={title}
-          className={cx("font-display line-clamp-2 min-h-[2.6rem] text-[1.02rem] font-semibold leading-[1.28] text-ink", book.subject ? "mt-1" : "")}
+          className={cx("font-display line-clamp-2 break-words text-[1.02rem] font-semibold leading-[1.28] text-ink", book.subject ? "mt-1" : "")}
         >
           {title}
         </h4>

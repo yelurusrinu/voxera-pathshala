@@ -1,7 +1,7 @@
 "use client";
 
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MoveHorizontal, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, cx, IconButton, SheetHeader, Spinner } from "@/components/ui";
 import type { Book } from "@/lib/book/types";
 import { findNcertBook } from "@/lib/ncert/catalog";
@@ -10,9 +10,16 @@ type NcertBook = Book & { ncert: NonNullable<Book["ncert"]> };
 type PdfDoc = Awaited<ReturnType<typeof import("unpdf").getDocumentProxy>>;
 
 const ZOOM_KEY = "voxera:page-zoom";
-const ZOOMS = [0.75, 1, 1.25, 1.5, 2];
+const ZOOMS = [0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const FIT_MAX = 880;
 const MAX_CANVAS_PIXELS = 12_000_000;
+// iOS Safari kills the tab past a few hundred MB of canvas, and drawn pages are kept.
+const PHONE_CANVAS_PIXELS = 4_000_000;
+const HINT_KEY = "voxera:pinch-hint";
+
+// Seen on phones: a page drawn while pdf.js was still loading its fonts lost its title text; such pages are drawn again.
+let fontEpoch = 0;
+if (typeof document !== "undefined" && document.fonts) document.fonts.addEventListener("loadingdone", () => (fontEpoch += 1));
 
 export function chapterPdfUrl(book: NcertBook, chapter: number): string {
   return `/api/ncert/pdf/${book.ncert.code}/${book.ncert.chapterFiles[chapter] ?? chapter + 1}`;
@@ -38,14 +45,24 @@ export function cleanLessonTitle(title: string): string {
     .trim();
 }
 
-const PHONE_ZOOM = 1.5;
+const PHONE_QUERY = 640;
 
-function loadZoom(): number | null {
+type Kind = "phone" | "wide";
+
+function loadZoom(): Record<Kind, number | null> {
   try {
-    const saved = Number(localStorage.getItem(ZOOM_KEY));
-    return ZOOMS.includes(saved) ? saved : null;
+    const saved = Number(localStorage.getItem(`${ZOOM_KEY}:wide`));
+    return { phone: null, wide: ZOOMS.includes(saved) ? saved : null };
   } catch {
-    return null;
+    return { phone: null, wide: null };
+  }
+}
+
+function hintSeen(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return true;
   }
 }
 
@@ -55,6 +72,8 @@ export function ChapterPdf({
   className,
   onPage,
   scrollTo,
+  fitColumn = false,
+  hideBar = false,
 }: {
   book: NcertBook;
   chapter: number;
@@ -62,10 +81,12 @@ export function ChapterPdf({
   bare?: boolean;
   onPage?: (page: number) => void;
   scrollTo?: { page: number; id: number };
+  fitColumn?: boolean;
+  hideBar?: boolean;
 }) {
   const src = chapterPdfUrl(book, chapter);
   const title = cleanLessonTitle(book.chapters.find((c) => c.index === chapter)?.title ?? "this lesson");
-  return <PdfPages key={src} url={src} title={title} lang={book.lang} className={className} onPage={onPage} scrollTo={scrollTo} />;
+  return <PdfPages key={src} url={src} title={title} lang={book.lang} className={className} onPage={onPage} scrollTo={scrollTo} fitColumn={fitColumn} hideBar={hideBar} />;
 }
 
 function PdfPages({
@@ -75,6 +96,8 @@ function PdfPages({
   className,
   onPage,
   scrollTo,
+  fitColumn = false,
+  hideBar = false,
 }: {
   url: string;
   title: string;
@@ -82,6 +105,8 @@ function PdfPages({
   className?: string;
   onPage?: (page: number) => void;
   scrollTo?: { page: number; id: number };
+  fitColumn?: boolean;
+  hideBar?: boolean;
 }) {
   const [doc, setDoc] = useState<PdfDoc | null>(null);
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
@@ -130,14 +155,33 @@ function PdfPages({
     };
   }, [url, attempt]);
 
-  const zoom = chosen ?? (width > 0 && width < 640 ? PHONE_ZOOM : 1);
-  const setZoom = (step: number) => {
-    const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + step))];
-    setChosen(next);
+  const kind: Kind = width > 0 && width < PHONE_QUERY ? "phone" : "wide";
+  const [split, setSplit] = useState<{ fit: boolean; zoom: number | null }>({ fit: fitColumn, zoom: null });
+  if (split.fit !== fitColumn) setSplit({ fit: fitColumn, zoom: null });
+  const zoom = fitColumn ? (split.zoom ?? 1) : (chosen[kind] ?? 1);
+  const keepAt = useRef<number | null>(null);
+  const applyZoom = (next: number) => {
+    const el = scrollRef.current;
+    if (el && el.scrollHeight > 0) keepAt.current = el.scrollTop / el.scrollHeight;
+    if (fitColumn) {
+      setSplit({ fit: true, zoom: next });
+      return;
+    }
+    setChosen((c) => ({ ...c, [kind]: next }));
+    if (kind === "phone") return;
     try {
-      localStorage.setItem(ZOOM_KEY, String(next));
+      localStorage.setItem(`${ZOOM_KEY}:wide`, String(next));
     } catch {}
   };
+  const setZoom = (step: number) => applyZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + step))]);
+  const [seen] = useState(hintSeen);
+  const hint = !seen && !!doc && kind === "phone";
+  useEffect(() => {
+    if (!hint) return;
+    try {
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {}
+  }, [hint]);
 
   const gutter = width < 640 ? 12 : 24;
   const fit = Math.max(200, Math.min(FIT_MAX, width - gutter * 2));
@@ -168,6 +212,13 @@ function PdfPages({
     if (doc) onPage?.(1);
   }, [doc, onPage]);
 
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || keepAt.current === null) return;
+    el.scrollTop = keepAt.current * el.scrollHeight;
+    keepAt.current = null;
+  }, [pageWidth]);
+
   const jumped = useRef<number | null>(null);
   useEffect(() => {
     const el = scrollRef.current;
@@ -178,7 +229,7 @@ function PdfPages({
 
   return (
     <div className={cx("relative flex min-h-0 flex-col", className)}>
-      <div ref={scrollRef} onScroll={reportPage} className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:thin]">
+      <div ref={scrollRef} onScroll={reportPage} data-pan-x className="min-h-0 flex-1 touch-pan-x touch-pan-y touch-pinch-zoom overflow-auto overscroll-contain [scrollbar-width:thin]">
         {failed ? (
           <div className="flex min-h-full items-center justify-center p-6">
             <div className="flex max-w-sm flex-col items-center rounded-card bg-surface px-6 py-8 text-center shadow-card">
@@ -224,17 +275,39 @@ function PdfPages({
         ) : (
           <div className="flex w-max min-w-full animate-fade-in flex-col items-center gap-4 py-4" style={{ paddingInline: gutter }}>
             {sizes.map((s, i) => (
-              <PdfPage key={i} doc={doc} number={i + 1} width={pageWidth} height={Math.round((pageWidth * s.h) / s.w)} total={sizes.length} />
+              <Fragment key={i}>
+                <PdfPage doc={doc} number={i + 1} width={pageWidth} height={Math.round((pageWidth * s.h) / s.w)} total={sizes.length} />
+                {i === 0 && hint && (
+                  <p role="note" className="text-center text-sm text-muted" style={{ maxWidth: fit }}>
+                    Pinch to zoom, or switch to Text for bigger letters
+                  </p>
+                )}
+              </Fragment>
             ))}
           </div>
         )}
       </div>
-      {doc && !failed && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line/70 bg-surface px-2 sm:px-4">
-          <p className="text-[0.8125rem] tabular-nums text-muted sm:text-sm" aria-live="off">
+      {doc && !failed && !hideBar && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line/70 bg-surface px-2 max-sm:absolute max-sm:bottom-2 max-sm:right-2 max-sm:z-10 max-sm:rounded-full max-sm:border max-sm:px-1 max-sm:shadow-pop sm:px-4">
+          <p className="text-[0.8125rem] tabular-nums text-muted max-sm:hidden sm:text-sm" aria-live="off">
             Page {page} of {sizes.length}
           </p>
-          <div role="group" aria-label="Page size" className="flex items-center gap-0.5">
+          <div role="group" aria-label="Page size" className="flex shrink-0 items-center gap-0.5">
+            {zoom !== 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => applyZoom(1)}
+                  title="Show the whole width of the page"
+                  aria-label="Fit width"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[0.8125rem] font-semibold text-ink transition-colors hover:bg-soft sm:px-3 sm:text-sm"
+                >
+                  <MoveHorizontal size={18} aria-hidden />
+                  <span className="max-sm:sr-only">Fit width</span>
+                </button>
+                <span aria-hidden className="h-6 w-px bg-line" />
+              </>
+            )}
             <button
               type="button"
               onClick={() => setZoom(-1)}
@@ -243,7 +316,7 @@ function PdfPages({
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-ink transition-colors hover:bg-soft disabled:opacity-35 sm:px-3 sm:text-sm"
             >
               <ZoomOut size={18} aria-hidden />
-              Smaller
+              <span className="max-sm:sr-only">Smaller</span>
             </button>
             <span aria-hidden className="h-6 w-px bg-line" />
             <button
@@ -254,7 +327,7 @@ function PdfPages({
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold text-ink transition-colors hover:bg-soft disabled:opacity-35 sm:px-3 sm:text-sm"
             >
               <ZoomIn size={18} aria-hidden />
-              Bigger
+              <span className="max-sm:sr-only">Bigger</span>
             </button>
           </div>
         </div>
@@ -281,27 +354,43 @@ function PdfPage({ doc, number, width, height, total }: { doc: PdfDoc; number: n
     if (!near) return;
     let cancelled = false;
     let task: { cancel: () => void; promise: Promise<void> } | null = null;
+    const draw = async (): Promise<HTMLCanvasElement | null> => {
+      const page = await doc.getPage(number);
+      const base = page.getViewport({ scale: 1 });
+      const phone = window.matchMedia("(pointer: coarse)").matches;
+      const dpr = phone ? (window.devicePixelRatio || 1) * 2 : Math.min(window.devicePixelRatio || 1, 2);
+      const cap = phone ? PHONE_CANVAS_PIXELS : MAX_CANVAS_PIXELS;
+      let scale = (width / base.width) * dpr;
+      const area = base.width * base.height * scale * scale;
+      if (area > cap) scale *= Math.sqrt(cap / area);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.className = "block h-full w-full";
+      const ctx = canvas.getContext("2d");
+      if (!ctx || cancelled) return null;
+      task = page.render({ canvas, canvasContext: ctx, viewport });
+      await task.promise;
+      return cancelled ? null : canvas;
+    };
     const timer = setTimeout(async () => {
-      try {
-        const page = await doc.getPage(number);
-        const base = page.getViewport({ scale: 1 });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        let scale = (width / base.width) * dpr;
-        const area = base.width * base.height * scale * scale;
-        if (area > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / area);
-        const viewport = page.getViewport({ scale });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.className = "block h-full w-full";
-        const ctx = canvas.getContext("2d");
-        if (!ctx || cancelled) return;
-        task = page.render({ canvas, canvasContext: ctx, viewport });
-        await task.promise;
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        const epoch = fontEpoch;
+        let canvas: HTMLCanvasElement | null = null;
+        try {
+          canvas = await draw();
+        } catch {
+          continue;
+        }
+        if (!canvas) return;
+        await document.fonts?.ready;
         if (cancelled) return;
+        if (fontEpoch !== epoch && attempt < 2) continue;
         holderRef.current?.replaceChildren(canvas);
         setDrawn(true);
-      } catch {}
+        return;
+      }
     }, 80);
     return () => {
       cancelled = true;
@@ -359,7 +448,7 @@ export function LessonPicker({
           value={chapter}
           onChange={(e) => onChapter(Number(e.target.value))}
           lang={book.lang}
-          className="min-h-11 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border border-line/80 bg-surface py-2 pl-4 pr-10 text-[0.95rem] font-semibold text-ink shadow-raise transition-colors hover:border-violet/50 focus:border-violet"
+          className="min-h-11 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border border-line/80 bg-surface py-2 pl-4 pr-10 text-base font-semibold text-ink shadow-raise transition-colors hover:border-violet/50 focus:border-violet"
         >
           {book.chapters.map((c, i) => (
             <option key={c.index} value={c.index}>
@@ -414,7 +503,7 @@ export function OriginalPages({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden bg-bg shadow-pop focus:outline-none sm:rounded-[22px]"
+        className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-pop focus:outline-none sm:rounded-[22px] sm:pb-0 sm:pt-0"
       >
         <SheetHeader title="Book pages" hint={book.title} titleId={titleId} icon={<BookOpen size={20} aria-hidden />} onClose={onClose} className="bg-surface" />
         <div className="flex items-center gap-2 border-b border-line/70 bg-surface px-2 py-2 sm:px-4">

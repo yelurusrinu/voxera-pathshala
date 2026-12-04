@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Drill } from "@/lib/context/manager";
-import { chapterIndex, chapterNumber, itemsToIndexes, itemsToNumbers, drillFromAttempt, finishedDrill, packAnswers, scoreOf, testDoubtNote, wrongIndexes, type AttemptRow } from "./attempt";
+import { chapterIndex, chapterNumber, liveAttempts, itemsToIndexes, itemsToNumbers, drillFromAttempt, finishedDrill, packAnswers, scoreOf, testDoubtNote, wrongIndexes, type AttemptRow } from "./attempt";
 
 const item = (n: number) => ({ idea: `i${n}`, chapter: 2, q: `Q${n}?` });
 const drill = (over: Partial<Drill> = {}): Drill => ({
@@ -65,5 +65,28 @@ describe("attempt helpers", () => {
     expect(itemsToIndexes([bare], book)[0].correct).toBe(1);
     expect(chapterIndex(book, 9)).toBe(8);
     expect(chapterIndex({}, 3)).toBe(2);
+  });
+});
+
+describe("liveAttempts", () => {
+  const row = (id: string, chapter: number | null, startedAt: string): AttemptRow => ({ id, bookId: "b", chapter, kind: "quiz", status: "in_progress", items: [], answers: [{ a: null, r: "understood" }], score: 0, total: 0, startedAt });
+  it("keeps the newest per book and chapter", () => {
+    const out = liveAttempts([row("a", 1, "2026-01-01"), row("b", 1, "2026-01-02"), row("c", 2, "2026-01-01")], []);
+    expect(out.map((t) => t.id)).toEqual(["b", "c"]);
+  });
+  it("drops attempts finished later", () => {
+    const out = liveAttempts([row("a", 1, "2026-01-01")], [{ bookId: "b", chapter: 1, startedAt: "2026-01-01", finishedAt: "2026-01-03" }]);
+    expect(out).toEqual([]);
+  });
+});
+
+describe("liveAttempts stale rules", () => {
+  const open = (startedAt: string, r: "understood" | null): AttemptRow => ({ id: "x", bookId: "b", chapter: 1, kind: "quiz", status: "in_progress", items: [], answers: [{ a: null, r }], score: 0, total: 3, startedAt });
+  it("drops empty attempts older than a day", () => {
+    expect(liveAttempts([open("2026-01-01T00:00:00Z", null)], [], Date.parse("2026-01-03T00:00:00Z"))).toEqual([]);
+    expect(liveAttempts([open("2026-01-01T00:00:00Z", "understood")], [], Date.parse("2026-01-03T00:00:00Z"))).toHaveLength(1);
+  });
+  it("drops an attempt when a later one for the chapter was done", () => {
+    expect(liveAttempts([open("2026-01-01T00:00:00Z", "understood")], [{ bookId: "b", chapter: 1, startedAt: "2026-01-02T00:00:00Z" }])).toEqual([]);
   });
 });

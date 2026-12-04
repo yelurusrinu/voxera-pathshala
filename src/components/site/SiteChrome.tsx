@@ -7,9 +7,9 @@ const footLink = "inline-flex min-h-11 items-center rounded-btn px-1 hover:text-
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/60 bg-bg/85 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-line/60 bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href="/" aria-label="Voxera Pathshala home" className="inline-flex min-h-11 items-center rounded-btn">
+        <Link href="/" aria-label="Voxera Pathshala home" className="inline-flex min-h-11 shrink-0 items-center rounded-btn">
           <Logo tagline={false} size={30} />
         </Link>
         <SiteActions variant="header" />

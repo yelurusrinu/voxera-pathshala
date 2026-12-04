@@ -195,6 +195,8 @@ body {
   font-size: 1rem;
   line-height: 1.55;
   overflow-x: hidden;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   transition: background-color 200ms ease, color 200ms ease;
 }
 
@@ -248,6 +250,12 @@ body::before {
   :where(input, textarea, select)::placeholder {
     color: color-mix(in oklab, var(--muted) 85%, transparent);
   }
+}
+
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 *::-webkit-scrollbar {
@@ -553,4 +561,13 @@ kbd {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.select {
+  appearance: none;
+  padding-right: 2.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a8578' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem;
 }

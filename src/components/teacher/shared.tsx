@@ -7,16 +7,56 @@ import { EmptyState, Spinner } from "@/components/ui";
 import { findNcertBook, type NcertBook } from "@/lib/ncert/catalog";
 import { RESEND_HREF, accessProblem, errorText } from "./api";
 
-export const selectClass = "min-h-11 w-full rounded-btn border border-line bg-surface px-3 text-base text-ink focus-visible:border-violet";
-export const textLink = "font-semibold text-violet-strong underline underline-offset-2";
+export const selectClass =
+  "select min-h-11 w-full rounded-btn border border-line bg-surface px-3 text-base text-ink focus-visible:border-violet";
+export const textLink =
+  "font-semibold text-violet-strong underline underline-offset-2";
 
-export const bookName = (b: NcertBook) => (b.medium === "Hindi" ? `${b.titleHi ?? b.title} (Hindi)` : b.title);
-export const catalogBook = (bookId: string) => findNcertBook(bookId.replace(/^ncert-/, ""));
+const SMALL_WORDS = new Set([
+  "and",
+  "or",
+  "of",
+  "the",
+  "in",
+  "on",
+  "to",
+  "a",
+  "an",
+  "for",
+  "at",
+  "by",
+]);
+export function displayTitle(raw: string) {
+  const s = raw.trim();
+  if (!/[A-Z]/.test(s) || /[a-z]/.test(s)) return s;
+  return s
+    .toLowerCase()
+    .replace(/[a-z]+/g, (w, i: number) =>
+      i > 0 && SMALL_WORDS.has(w) ? w : w[0].toUpperCase() + w.slice(1),
+    );
+}
+
+export const autoTitle = (
+  kind: "read" | "teach" | "quiz",
+  lesson: number,
+  chapterTitle?: string,
+) =>
+  `${{ read: "Read Chapter", teach: "Worked examples: Chapter", quiz: "Quiz on Chapter" }[kind]} ${lesson}${chapterTitle ? `: ${chapterTitle}` : ""}`;
+
+export const bookName = (b: NcertBook) =>
+  b.medium === "Hindi" ? `${b.titleHi ?? b.title} (Hindi)` : b.title;
+export const catalogBook = (bookId: string) =>
+  findNcertBook(bookId.replace(/^ncert-/, ""));
 export const bookTitle = (bookId: string) => {
   const b = catalogBook(bookId);
   return b ? bookName(b) : bookId;
 };
-export const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+export const dateText = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 
 export function since(iso: string | null): string {
   if (!iso) return "Not started yet";
@@ -26,26 +66,77 @@ export function since(iso: string | null): string {
   return `Active ${days} days ago`;
 }
 
-export function BookCover({ code, size = 44 }: { code: string; size?: number }) {
+const TINTS = [28, 150, 205, 340, 45, 265];
+
+export function BookCover({
+  code,
+  size = 44,
+  priority = false,
+}: {
+  code: string;
+  size?: number;
+  priority?: boolean;
+}) {
+  const [state, setState] = useState<"loading" | "loaded" | "failed">(
+    "loading",
+  );
+  const book = findNcertBook(code);
+  const height = Math.round(size * 1.33);
+  const hue = TINTS[(book?.subject ?? code).length % TINTS.length];
+  const short =
+    (book?.medium === "Hindi" ? (book.titleHi ?? book.title) : book?.title) ??
+    "Book";
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`/api/ncert/cover/${code}`}
-      alt=""
-      width={size}
-      height={Math.round(size * 1.33)}
-      loading="lazy"
-      className="shrink-0 rounded-[4px] border border-line/70 bg-soft object-cover shadow-card"
-      style={{ width: size, height: Math.round(size * 1.33) }}
-    />
+    <span
+      className="relative inline-block shrink-0 overflow-hidden rounded-[4px] border border-line/70 shadow-card"
+      style={{ width: size, height, background: `hsl(${hue} 55% 60% / 0.28)` }}
+    >
+      {state !== "loaded" && (
+        <span
+          className="absolute inset-0 flex items-center justify-center p-1 text-center font-display font-semibold leading-tight text-ink"
+          style={{ fontSize: Math.max(8, Math.round(size / 5)) }}
+        >
+          <span className="line-clamp-4 break-words">{short}</span>
+        </span>
+      )}
+      {state !== "failed" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          ref={(el) => {
+            if (el?.complete && el.naturalWidth > 0) setState("loaded");
+          }}
+          src={`/api/ncert/cover/${code}`}
+          alt=""
+          width={size}
+          height={height}
+          loading="eager"
+          fetchPriority={priority ? "high" : "auto"}
+          onLoad={() => setState("loaded")}
+          onError={() => setState("failed")}
+          className={`absolute inset-0 size-full object-cover transition-opacity duration-300 ${state === "loaded" ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+    </span>
   );
 }
 
-export function CoverStack({ bookIds, size = 44 }: { bookIds: string[]; size?: number }) {
-  const codes = bookIds.map((id) => catalogBook(id)?.code).filter((c): c is string => !!c);
+export function CoverStack({
+  bookIds,
+  size = 44,
+}: {
+  bookIds: string[];
+  size?: number;
+}) {
+  const codes = bookIds
+    .map((id) => catalogBook(id)?.code)
+    .filter((c): c is string => !!c);
   if (!codes.length) return null;
   return (
-    <div className="flex items-end gap-2" aria-label={bookIds.map(bookTitle).join(", ")} role="img">
+    <div
+      className="flex items-end gap-2"
+      aria-label={bookIds.map(bookTitle).join(", ")}
+      role="img"
+    >
       {codes.map((c) => (
         <BookCover key={c} code={c} size={size} />
       ))}
@@ -60,13 +151,23 @@ function loadChapterTitles(bookId: string) {
   if (!p) {
     p = fetch(`/api/books/${encodeURIComponent(bookId)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((b: { chapters?: { title?: string }[]; ncert?: { chapterFiles?: number[] } } | null) => {
-        const titles: Record<number, string> = {};
-        b?.chapters?.forEach((c, i) => {
-          if (c.title) titles[b.ncert?.chapterFiles?.[i] ?? i + 1] = c.title;
-        });
-        return titles;
-      })
+      .then(
+        (
+          b: {
+            chapters?: { title?: string }[];
+            ncert?: { chapterFiles?: number[] };
+          } | null,
+        ) => {
+          const titles: Record<number, string> = {};
+          b?.chapters?.forEach((c, i) => {
+            if (c.title)
+              titles[b.ncert?.chapterFiles?.[i] ?? i + 1] = displayTitle(
+                c.title,
+              );
+          });
+          return titles;
+        },
+      )
       .catch(() => ({}));
     chapterCache.set(bookId, p);
   }
@@ -74,11 +175,16 @@ function loadChapterTitles(bookId: string) {
 }
 
 export function useChapterTitles(bookId: string) {
-  const [loaded, setLoaded] = useState<{ bookId: string; titles: Record<number, string> } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    bookId: string;
+    titles: Record<number, string>;
+  } | null>(null);
   useEffect(() => {
     if (!bookId) return;
     let live = true;
-    void loadChapterTitles(bookId).then((titles) => live && setLoaded({ bookId, titles }));
+    void loadChapterTitles(bookId).then(
+      (titles) => live && setLoaded({ bookId, titles }),
+    );
     return () => {
       live = false;
     };
@@ -92,7 +198,9 @@ export function useChapterTitleMap(bookIds: string[]) {
   useEffect(() => {
     let live = true;
     for (const id of key ? key.split(",") : []) {
-      void loadChapterTitles(id).then((titles) => live && setMap((m) => ({ ...m, [id]: titles })));
+      void loadChapterTitles(id).then(
+        (titles) => live && setMap((m) => ({ ...m, [id]: titles })),
+      );
     }
     return () => {
       live = false;
@@ -112,7 +220,13 @@ export function Loading({ label }: { label: string }) {
   );
 }
 
-export function Problem({ error, back = true }: { error: unknown; back?: boolean }) {
+export function Problem({
+  error,
+  back = true,
+}: {
+  error: unknown;
+  back?: boolean;
+}) {
   const access = accessProblem(error);
   if (access === "blocked") {
     return (
@@ -141,7 +255,11 @@ export function Problem({ error, back = true }: { error: unknown; back?: boolean
   return (
     <EmptyState
       title={status === 404 ? "We could not find that" : "Something went wrong"}
-      message={status === 404 ? "It may have been removed, or it belongs to another teacher." : errorText(error)}
+      message={
+        status === 404
+          ? "It may have been removed, or it belongs to another teacher."
+          : errorText(error)
+      }
       action={
         back ? (
           <Link href="/teacher" className={textLink}>
@@ -161,12 +279,24 @@ export function Err({ children }: { children: string }) {
   ) : null;
 }
 
-export function CardScroll({ label, children }: { label: string; children: React.ReactNode }) {
+export function CardScroll({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="-mx-4 overflow-x-auto sm:-mx-5" tabIndex={0} role="region" aria-label={label}>
+    <div
+      className="-mx-4 overflow-x-auto sm:-mx-5"
+      tabIndex={0}
+      role="region"
+      aria-label={label}
+    >
       {children}
     </div>
   );
 }
 
-export const stickyHead = "sticky left-0 z-10 bg-surface px-4 text-left sm:px-5";
+export const stickyHead =
+  "sticky left-0 z-10 bg-surface px-4 text-left sm:px-5";
