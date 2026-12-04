@@ -37,7 +37,8 @@ brew install whisper-cpp ollama uv postgresql@17   # or the Linux equivalents
 pnpm install
 cp .env.example .env.local             # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 createdb pathshala                     # matches DATABASE_URL in .env.local
-pnpm db:migrate                        # creates the account tables; safe to run again
+pnpm db:migrate                        # applies every db/*.sql (app.sql first); safe to run again
+pnpm db:seed                           # optional: demo school, see Demo below
 ./local-voice/start.sh                 # first run downloads Whisper large-v3-turbo (~0.6 GB) and gemma4:e2b (~7.5 GB)
 pnpm dev                               # in another terminal: http://localhost:3211
 ```
@@ -55,7 +56,13 @@ docker compose up
 
 ## Accounts
 
-Sign-up and login use [Better Auth](https://www.better-auth.com) with email and password (8+ characters) against Postgres. Each student sets a class (6–12) and a medium (English or Hindi). Progress, notes and settings saved in the browser are copied to the account, so they follow the student to another device. Books a student uploads are private to them; NCERT books are shared by everyone. Daily limits stop one account from using up the voice and model budget.
+Sign-up and login use [Better Auth](https://www.better-auth.com) with a password (8+ characters) against Postgres. Students and teachers have separate doors:
+
+- **Students** use `/login` and `/signup`, with an email (school or personal) or a username (3–20 letters, numbers or `_`). Email students confirm their email by link before they can log in. Username students have no email; if they forget their password, their teacher gives them a new one from the class page. Each student sets a class (6–12) and a medium (English or Hindi). "Continue with Google" is for students only.
+- **Teachers** use `/teacher/login` and `/teacher/signup` ("Pathshala for Teachers") with an organization email (Gmail, Yahoo, Outlook, iCloud, Proton, Zoho and other personal providers are refused), school and subjects, and must confirm their email.
+- Logging in at the wrong door gives a message with a link to the right one and does not sign you in. Teachers who open `/library` go to `/teacher`; students who open `/teacher` see a page pointing back to their library.
+- `/admin` is for the emails in `ADMIN_EMAILS` (confirmed email needed); anyone else gets a 404. Admins can pause and unpause teacher accounts. Pausing signs the teacher out everywhere.
+ Progress, notes and settings saved in the browser are copied to the account, so they follow the student to another device. Books a student uploads are private to them; NCERT books are shared by everyone. Daily limits stop one account from using up the voice and model budget.
 
 | Variable | Needed | What it does |
 |---|---|---|
@@ -64,11 +71,35 @@ Sign-up and login use [Better Auth](https://www.better-auth.com) with email and 
 | `BETTER_AUTH_URL` | yes | The address students open, e.g. `http://localhost:3211` |
 | `DATABASE_SSL` | no | `true` for hosted Postgres that needs SSL |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Shows "Continue with Google" when both are set. Google signs in to an existing password account only if its email is confirmed |
-| `RESEND_API_KEY`, `EMAIL_FROM` | no | Sends password reset emails; without a key the link is printed in the server log |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | Sends email confirmation and password reset emails; without a key the link is printed in the server log |
+| `REQUIRE_EMAIL_VERIFICATION` | no | Default `true`: email accounts must confirm their email before logging in. `false` is for local development only |
+| `ADMIN_EMAILS` | no | Comma-separated emails that may open `/admin` |
+| `TEACHER_EMAIL_BLOCKLIST` | no | More personal email providers to refuse for teachers, e.g. `fastmail,tutanota.com` (a name blocks every domain with that label) |
+| `TEACHER_EMAIL_DOMAINS` | no | If set, only these domains (and their subdomains) can make teacher accounts, e.g. `kvs.gov.in,dps.edu` |
 | `IMPORT_TOKEN` | no | Lets `node scripts/import-ncert.mjs` download NCERT books without a login |
+| `TRUST_PROXY` | no | `true` behind a reverse proxy that sets `X-Forwarded-For`; adds a per-IP limit (30 wrong class codes per 10 minutes) on top of the per-student (10) and site-wide (500) limits |
+| `SEED_DEMO` | no | `1` lets `pnpm db:seed` run when `NODE_ENV=production` (it refuses otherwise) |
+| `DEMO_*` | no | Written by `pnpm db:seed` on first run: demo logins and the class code. Reused on later runs |
 | `LIMIT_<KIND>_PER_DAY` | no | Daily limit per student for `VOICE` (60), `TEACH` (200), `INSIGHT` (100), `UPLOAD` (10), `IMPORT` (20), `TOOL` (1500); `0` turns it off |
 
 Run `pnpm db:migrate` after pulling changes; it only adds what is missing.
+
+## Demo
+
+`pnpm db:seed` makes a ready-to-show school. Run it after `pnpm db:migrate`; running it again resets the demo records and keeps the same logins.
+
+- Teacher: Meera Iyer, Demo Public School (confirmed, active), log in at `/teacher/login`.
+- Class "10-A Science" with Class 10 Science and Class 10 Mathematics, join code `DEM234` (another code if that one is taken). Homework: read Science ch. 1, worked examples in Maths ch. 1, quiz on Science ch. 2; one class note and one announcement.
+- Students (log in at `/login`): Asha (email; finished ch. 1, did the examples, took the quiz, asked a doubt), Kabir (email; part-way through ch. 1) and Ravi (username only, no email).
+- Admin: a confirmed account for `/admin`; add its email (`DEMO_ADMIN_EMAIL`) to `ADMIN_EMAILS`.
+
+Passwords: see `.env.local` (the `DEMO_*` lines). They are made once and never printed.
+
+## Teachers and classes
+
+Teachers sign up at `/teacher/signup`; student and teacher accounts are separate and cannot be switched. Teachers land on `/teacher`, make a class for a grade and subject with 1 to 3 NCERT books, and share a 6-letter join code (copy it or send it on WhatsApp). Students type the code in their library to join. A teacher can set homework (read a chapter, work through the examples on the teaching board, or take a quiz) from the class's books, post announcements, write class notes that show up in the reader for that chapter, and see a progress table: who has done each piece, best quiz scores and attempts, when each student was last active, and the doubts students asked, with their names.
+
+Learning records are database tables (`progress`, `test_attempts`, `doubts`, `teach_done`). Teachers see them only for students in their own classes, only for the class's books (`class_books`), and only rows made after the student joined and the book was added to the class: never earlier self-study, never other books, never a student's own notes (table `notes`). Quiz and test scores are worked out on the server from the answers. Password resets by teachers and admin pauses are written to `audit_log`. All tables come from `pnpm db:migrate`. Limits: 50 active classes per teacher, 200 students per class, 500 pieces of homework per class, notes up to 4000 characters, and 10 join attempts per minute per student.
 
 ## Try saying
 

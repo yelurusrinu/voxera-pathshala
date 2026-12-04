@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   Plus,
   Settings2,
+  Users,
   X,
 } from "lucide-react";
 import type { CatalogItem } from "@/lib/book/types";
@@ -50,6 +51,7 @@ type Props = SidebarData & {
   onFilter?: (value: string) => void;
   onOpen: (id: string, chunk?: number) => void;
   books: CatalogItem[];
+  onJoinClass?: () => void;
 };
 
 type LibraryView = "get" | "mine";
@@ -136,6 +138,17 @@ export function HomeSidebar({
           </button>
         </nav>
         <div className="mt-auto flex flex-col items-center gap-1">
+          {props.onJoinClass && (
+            <button
+              type="button"
+              onClick={props.onJoinClass}
+              aria-haspopup="dialog"
+              className="flex w-[72px] flex-col items-center gap-1 rounded-btn py-2.5 text-muted transition-colors hover:bg-soft hover:text-ink"
+            >
+              <Users size={20} aria-hidden="true" />
+              <span className="text-xs font-medium leading-none">Join class</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSettings(true)}
@@ -246,7 +259,7 @@ export function SidebarDrawerContent({ onClose, ...props }: Props & { onClose: (
   );
 }
 
-function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibrary, onNavigate }: NavProps) {
+function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibrary, onNavigate, onJoinClass }: NavProps) {
   const [allSaved, setAllSaved] = useState(false);
   const busy = useImportBusy();
   const savedShown = allSaved ? saved : saved.slice(0, SAVED_SHOWN);
@@ -376,6 +389,20 @@ function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibr
 
       <div className="shrink-0 border-t border-line/70 p-2">
         <AccountLink />
+        {onJoinClass && (
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate?.();
+              onJoinClass();
+            }}
+            aria-haspopup="dialog"
+            className="flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-[0.95rem] font-medium text-muted transition-colors hover:bg-soft hover:text-ink"
+          >
+            <Users size={19} aria-hidden="true" className="shrink-0" />
+            Join a class
+          </button>
+        )}
         <button
           type="button"
           onClick={onSettings}

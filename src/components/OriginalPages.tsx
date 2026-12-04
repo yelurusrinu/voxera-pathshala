@@ -1,7 +1,7 @@
 "use client";
 
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button, cx, IconButton, SheetHeader, Spinner } from "@/components/ui";
 import type { Book } from "@/lib/book/types";
 import { findNcertBook } from "@/lib/ncert/catalog";
@@ -38,28 +38,58 @@ export function cleanLessonTitle(title: string): string {
     .trim();
 }
 
-function loadZoom(): number {
+const PHONE_ZOOM = 1.5;
+
+function loadZoom(): number | null {
   try {
     const saved = Number(localStorage.getItem(ZOOM_KEY));
-    return ZOOMS.includes(saved) ? saved : 1;
+    return ZOOMS.includes(saved) ? saved : null;
   } catch {
-    return 1;
+    return null;
   }
 }
 
-export function ChapterPdf({ book, chapter, className }: { book: NcertBook; chapter: number; className?: string; bare?: boolean }) {
+export function ChapterPdf({
+  book,
+  chapter,
+  className,
+  onPage,
+  scrollTo,
+}: {
+  book: NcertBook;
+  chapter: number;
+  className?: string;
+  bare?: boolean;
+  onPage?: (page: number) => void;
+  scrollTo?: { page: number; id: number };
+}) {
   const src = chapterPdfUrl(book, chapter);
   const title = cleanLessonTitle(book.chapters.find((c) => c.index === chapter)?.title ?? "this lesson");
-  return <PdfPages key={src} url={src} title={title} lang={book.lang} className={className} />;
+  return <PdfPages key={src} url={src} title={title} lang={book.lang} className={className} onPage={onPage} scrollTo={scrollTo} />;
 }
 
-function PdfPages({ url, title, lang, className }: { url: string; title: string; lang?: string; className?: string }) {
+function PdfPages({
+  url,
+  title,
+  lang,
+  className,
+  onPage,
+  scrollTo,
+}: {
+  url: string;
+  title: string;
+  lang?: string;
+  className?: string;
+  onPage?: (page: number) => void;
+  scrollTo?: { page: number; id: number };
+}) {
   const [doc, setDoc] = useState<PdfDoc | null>(null);
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [zoom, setZoomState] = useState(loadZoom);
+  const [chosen, setChosen] = useState(loadZoom);
   const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(1);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -100,9 +130,10 @@ function PdfPages({ url, title, lang, className }: { url: string; title: string;
     };
   }, [url, attempt]);
 
+  const zoom = chosen ?? (width > 0 && width < 640 ? PHONE_ZOOM : 1);
   const setZoom = (step: number) => {
     const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + step))];
-    setZoomState(next);
+    setChosen(next);
     try {
       localStorage.setItem(ZOOM_KEY, String(next));
     } catch {}
@@ -112,9 +143,42 @@ function PdfPages({ url, title, lang, className }: { url: string; title: string;
   const fit = Math.max(200, Math.min(FIT_MAX, width - gutter * 2));
   const pageWidth = Math.round(fit * zoom);
 
+  const pageTops = useMemo(
+    () =>
+      sizes.reduce<number[]>((tops, s, i) => {
+        const prev = i === 0 ? 0 : tops[i - 1] + Math.round((pageWidth * sizes[i - 1].h) / sizes[i - 1].w) + 16;
+        return [...tops, i === 0 ? 16 : prev];
+      }, []),
+    [sizes, pageWidth],
+  );
+
+  const reportPage = () => {
+    const el = scrollRef.current;
+    if (!el || pageTops.length === 0) return;
+    const probe = el.scrollTop + el.clientHeight / 3;
+    let n = 1;
+    pageTops.forEach((t, i) => {
+      if (t <= probe) n = i + 1;
+    });
+    setPage(n);
+    onPage?.(n);
+  };
+
+  useEffect(() => {
+    if (doc) onPage?.(1);
+  }, [doc, onPage]);
+
+  const jumped = useRef<number | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!doc || !el || !scrollTo || jumped.current === scrollTo.id) return;
+    jumped.current = scrollTo.id;
+    el.scrollTop = Math.max(0, (pageTops[scrollTo.page - 1] ?? 0) - 8);
+  }, [doc, scrollTo, pageTops]);
+
   return (
     <div className={cx("relative flex min-h-0 flex-col", className)}>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:thin]">
+      <div ref={scrollRef} onScroll={reportPage} className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:thin]">
         {failed ? (
           <div className="flex min-h-full items-center justify-center p-6">
             <div className="flex max-w-sm flex-col items-center rounded-card bg-surface px-6 py-8 text-center shadow-card">
@@ -158,7 +222,7 @@ function PdfPages({ url, title, lang, className }: { url: string; title: string;
             </div>
           </div>
         ) : (
-          <div className="flex w-max min-w-full animate-fade-in flex-col items-center gap-4 py-4 pb-24" style={{ paddingInline: gutter }}>
+          <div className="flex w-max min-w-full animate-fade-in flex-col items-center gap-4 py-4" style={{ paddingInline: gutter }}>
             {sizes.map((s, i) => (
               <PdfPage key={i} doc={doc} number={i + 1} width={pageWidth} height={Math.round((pageWidth * s.h) / s.w)} total={sizes.length} />
             ))}
@@ -166,8 +230,11 @@ function PdfPages({ url, title, lang, className }: { url: string; title: string;
         )}
       </div>
       {doc && !failed && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-end px-3 sm:bottom-4 sm:px-5">
-          <div role="group" aria-label="Page size" className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-surface/95 p-0.5 sm:p-1 shadow-pop ring-1 ring-line/70 backdrop-blur-sm">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line/70 bg-surface px-2 sm:px-4">
+          <p className="text-[0.8125rem] tabular-nums text-muted sm:text-sm" aria-live="off">
+            Page {page} of {sizes.length}
+          </p>
+          <div role="group" aria-label="Page size" className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => setZoom(-1)}

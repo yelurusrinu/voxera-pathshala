@@ -2,13 +2,15 @@ import { statSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { findLanguage } from "@/lib/languages";
-import { canSee, readUploads, type UploadEntry } from "@/lib/upload/registry";
+import { findUpload, uploadIds, uploadText, visibleUploads, type UploadEntry } from "@/lib/upload/registry";
 import { CATALOG, type CatalogEntry } from "./catalog";
 import { attachMeanings, type MeaningFile } from "./meanings";
 import { cleanNotes } from "./notes";
 import { PARSER_VERSION, parseBook } from "./parse";
 import { buildIndex, type SearchIndex } from "./search";
 import type { Book, CatalogItem } from "./types";
+
+type Entry = CatalogEntry & { stamp?: string };
 
 interface Loaded {
   book: Book;
@@ -44,7 +46,8 @@ function mtime(file: string): number {
 }
 
 // Rebuilding data/ while `next dev` runs must not keep serving the old parse.
-function cacheKey(entry: CatalogEntry): string {
+function cacheKey(entry: Entry): string {
+  if (entry.stamp !== undefined) return `${entry.id}@db:${entry.stamp}`;
   const meanings = entry.verse ? mtime(meaningsPath(entry)) : 0;
   const notes = entry.kind === "textbook" ? mtime(notesPath(entry)) : 0;
   return `${entry.id}@${mtime(path.join(process.cwd(), "data", entry.file))}:${meanings}:${notes}`;
@@ -73,10 +76,17 @@ async function readNotes(entry: CatalogEntry): Promise<unknown[] | null> {
   }
 }
 
-function parseEntry(entry: CatalogEntry): Promise<Book> {
+async function readRaw(entry: Entry): Promise<string> {
+  if (entry.stamp === undefined) return readFile(path.join(process.cwd(), "data", entry.file), "utf8");
+  const text = await uploadText(entry.id);
+  if (text === null) throw new Error(`Book ${entry.id} is no longer in the database.`);
+  return text;
+}
+
+function parseEntry(entry: Entry): Promise<Book> {
   return remember(parsed, cacheKey(entry), async () => {
     const [raw, meanings, notes] = await Promise.all([
-      readFile(path.join(process.cwd(), "data", entry.file), "utf8"),
+      readRaw(entry),
       entry.verse ? readMeanings(entry) : null,
       entry.kind === "textbook" ? readNotes(entry) : null,
     ]);
@@ -111,7 +121,7 @@ function parseEntry(entry: CatalogEntry): Promise<Book> {
 const UPLOAD_COLORS = ["#B85F06", "#1f8f6b", "#b4532a", "#2E5E7E", "#8C4A2F", "#2f7a5f", "#a3366f", "#7a6a1f"];
 const LONG_SCRIPT_LANGS = new Set(["te", "hi", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or"]);
 
-function uploadEntry(u: UploadEntry): CatalogEntry {
+function uploadEntry(u: UploadEntry): Entry {
   let hash = 0x811c9dc5;
   for (const ch of u.id) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
   const added = new Date(u.addedAt);
@@ -126,6 +136,7 @@ function uploadEntry(u: UploadEntry): CatalogEntry {
     markers: true,
     maxChunkChars: LONG_SCRIPT_LANGS.has(u.lang ?? "") ? 1300 : undefined,
     uploaded: true,
+    stamp: u.updatedAt ?? u.addedAt,
   };
   if (u.ncert) {
     return {
@@ -152,21 +163,23 @@ function uploadEntry(u: UploadEntry): CatalogEntry {
   };
 }
 
-export function allBookIds(): Set<string> {
-  return new Set([...CATALOG.map((e) => e.id), ...readUploads().map((u) => u.id)]);
+export async function allBookIds(): Promise<Set<string>> {
+  return new Set([...CATALOG.map((e) => e.id), ...(await uploadIds())]);
 }
 
-export function catalogEntries(viewer: string | null): CatalogEntry[] {
+export async function catalogEntries(viewer: string | null): Promise<Entry[]> {
   const builtIn = new Set(CATALOG.map((e) => e.id));
-  return [...CATALOG, ...readUploads().filter((u) => !builtIn.has(u.id) && canSee(u, viewer)).map(uploadEntry)];
+  return [...CATALOG, ...(await visibleUploads(viewer)).filter((u) => !builtIn.has(u.id)).map(uploadEntry)];
 }
 
 export function forgetBook(id: string) {
   for (const cache of [parsed, indexed]) for (const k of cache.keys()) if (k.split("@")[0] === id) cache.delete(k);
 }
 
-export function loadBook(id: string, viewer: string | null): Promise<Loaded> | null {
-  const entry = catalogEntries(viewer).find((e) => e.id === id);
+export async function loadBook(id: string, viewer: string | null): Promise<Loaded | null> {
+  const builtIn = CATALOG.find((e) => e.id === id);
+  const upload = builtIn ? null : await findUpload(id, viewer);
+  const entry: Entry | null = builtIn ?? (upload ? uploadEntry(upload) : null);
   if (!entry) return null;
   return remember(indexed, cacheKey(entry), async () => {
     const book = await parseEntry(entry);
@@ -190,9 +203,9 @@ function readCounts(): Promise<Record<string, Counts>> {
   return countsOnDisk;
 }
 
-async function countsFor(entry: CatalogEntry): Promise<Counts> {
-  const info = await stat(path.join(process.cwd(), "data", entry.file));
-  const key = `${PARSER_VERSION}:${info.size}:${info.mtimeMs}:${entry.maxChunkChars ?? ""}:${entry.verse ?? ""}`;
+async function countsFor(entry: Entry): Promise<Counts> {
+  const version = entry.stamp !== undefined ? `db:${entry.stamp}` : await stat(path.join(process.cwd(), "data", entry.file)).then((i) => `${i.size}:${i.mtimeMs}`);
+  const key = `${PARSER_VERSION}:${version}:${entry.maxChunkChars ?? ""}:${entry.verse ?? ""}`;
   const saved = (await readCounts())[entry.id];
   if (saved?.key === key) return saved;
   const book = await parseEntry(entry);
@@ -207,7 +220,7 @@ async function countsFor(entry: CatalogEntry): Promise<Counts> {
 
 export async function listBooks(viewer: string | null): Promise<CatalogItem[]> {
   const items = await Promise.all(
-    catalogEntries(viewer).map(async (entry): Promise<CatalogItem | null> => {
+    (await catalogEntries(viewer)).map(async (entry): Promise<CatalogItem | null> => {
       try {
         const counts = await countsFor(entry);
         return {

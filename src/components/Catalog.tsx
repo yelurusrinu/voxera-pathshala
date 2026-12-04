@@ -13,11 +13,17 @@ import { Bookshelf, fetchBook, plainTitle, ShelfVolume, totalLessons, useReadPro
 import { Button, cx, EmptyState, IconButton, IndexTabs, SegmentedTabs } from "@/components/ui";
 import { ThemeCycleButton } from "@/components/ThemeSwitch";
 import { startImport, useNcertAdded } from "@/components/NcertLibrary";
+import { SUBJECT_HI, findNcertBook } from "@/lib/ncert/catalog";
 import { ncertShelf } from "@/lib/ncert/shelf";
 import { loadStats, minutesSince, streak } from "@/lib/stats";
 import { StudyDashboard } from "@/components/StudyDashboard";
 import { useSession } from "@/lib/auth-client";
 import { scoped } from "@/lib/profile";
+import { JoinClassDialog } from "@/components/home/JoinClass";
+import { MyClasses } from "@/components/home/MyClasses";
+import { MyProgress } from "@/components/home/MyProgress";
+import { Today } from "@/components/home/Today";
+import type { OpenAt } from "@/lib/home/classes";
 
 const NO_BOOKS: CatalogItem[] = [];
 const LAST_BOOK_KEY = "voxera:last-book";
@@ -32,26 +38,8 @@ const MEDIUMS = [
   { value: "Hindi", label: "हिन्दी", lang: "hi" },
 ];
 
-const SUBJECTS: [string, string][] = [
-  ["Mathematics", "गणित"],
-  ["Science", "विज्ञान"],
-  ["Social Science", "सामाजिक विज्ञान"],
-  ["Physics", "भौतिकी"],
-  ["Chemistry", "रसायन विज्ञान"],
-  ["Biology", "जीव विज्ञान"],
-  ["History", "इतिहास"],
-  ["Geography", "भूगोल"],
-  ["Political Science", "राजनीति विज्ञान"],
-  ["Economics", "अर्थशास्त्र"],
-  ["Accountancy", "लेखाशास्त्र"],
-  ["Business Studies", "व्यवसाय अध्ययन"],
-  ["Sociology", "समाजशास्त्र"],
-  ["Psychology", "मनोविज्ञान"],
-  ["English", "अंग्रेज़ी"],
-  ["Hindi", "हिंदी"],
-];
-const SUBJECT_RANK = new Map(SUBJECTS.map(([name], i) => [name, i]));
-const SUBJECT_HINDI = new Map(SUBJECTS);
+const SUBJECT_ORDER = Object.keys(SUBJECT_HI);
+const SUBJECT_RANK = new Map(SUBJECT_ORDER.map((name, i) => [name, i]));
 const LANGUAGE_SUBJECTS = new Set(["English", "Hindi"]);
 
 function loadSaved(key: string, allowed: string[], fallback: string): string {
@@ -106,7 +94,8 @@ function loadCollapsed(): boolean {
 function matches(book: CatalogItem, query: string): boolean {
   if (!query) return true;
   const subject = book.subject ?? "";
-  const haystack = `${plainTitle(book)} ${subject} ${SUBJECT_HINDI.get(subject) ?? ""}`.toLocaleLowerCase();
+  const entry = book.ncert ? findNcertBook(book.ncert) : undefined;
+  const haystack = `${plainTitle(book)} ${entry?.title ?? ""} ${subject} ${SUBJECT_HI[subject] ?? ""}`.toLocaleLowerCase();
   return query
     .toLocaleLowerCase()
     .split(/\s+/)
@@ -121,14 +110,18 @@ export function Catalog({
   onLanguage,
   onOpen,
   onBooksChanged,
+  link,
+  onLinkUsed,
 }: {
   books: CatalogItem[] | null;
   error: string | null;
   language: string;
   engine: Provider;
   onLanguage: (value: string) => void;
-  onOpen: (id: string, chunk?: number) => void;
+  onOpen: (id: string, chunk?: number, at?: OpenAt) => void;
   onBooksChanged: () => void;
+  link?: ({ book: string } & OpenAt) | null;
+  onLinkUsed?: () => void;
 }) {
   const wide = useMedia(WIDE);
   const [collapsed, setCollapsedState] = useState(loadCollapsed);
@@ -151,12 +144,12 @@ export function Catalog({
     );
   }, [books, progress, started]);
 
-  const open = (id: string, chunk?: number) => {
+  const open = (id: string, chunk?: number, at?: OpenAt) => {
     try {
       localStorage.setItem(scoped(LAST_BOOK_KEY), id);
       localStorage.setItem(scoped(RECENT_KEY), JSON.stringify([id, ...readList(scoped(RECENT_KEY)).filter((x) => x !== id)].slice(0, 12)));
     } catch {}
-    onOpen(id, chunk);
+    onOpen(id, chunk, at);
   };
 
   const listening = useMemo(() => {
@@ -174,7 +167,8 @@ export function Catalog({
     const last = lastBookId();
     return !!last && (readContext(last)?.furthestRead ?? -1) >= 0;
   }, []);
-  const student = useSession().data?.user as { name?: string; grade?: number | null; medium?: string } | undefined;
+  const student = useSession().data?.user as { name?: string; grade?: number | null; medium?: string; role?: string } | undefined;
+  const teacher = student?.role === "teacher";
   const [savedGrade, setGradeState] = useState(() => loadSaved(GRADE_KEY, DEFAULT_GRADES, ""));
   const [savedMedium, setMediumState] = useState(() => loadSaved(MEDIUM_KEY, MEDIUMS.map((m) => m.value), ""));
   const accountGrade = student?.grade && student.grade >= 6 && student.grade <= 12 ? `Class ${student.grade}` : "";
@@ -222,21 +216,35 @@ export function Catalog({
     return [...bySubject].sort(([a], [b]) => (SUBJECT_RANK.get(a) ?? 99) - (SUBJECT_RANK.get(b) ?? 99));
   }, [inClass, activeSubject, q]);
 
-  const openWhenReady = useRef<string | null>(null);
-  const pick = (id: string) => {
+  const openWhenReady = useRef<{ id: string; at?: OpenAt } | null>(null);
+  const openAt = (id: string, at?: OpenAt) => {
     const item = shelf.find((b) => b.id === id);
     if (item?.pending && item.ncert) {
-      openWhenReady.current = id;
+      openWhenReady.current = { id, at };
       startImport(item.ncert);
-    } else open(id);
+    } else open(id, undefined, at);
   };
+  const pick = (id: string) => openAt(id);
   useNcertAdded((id) => {
     onBooksChanged();
-    if (openWhenReady.current === id) {
+    const wait = openWhenReady.current;
+    if (wait?.id === id) {
       openWhenReady.current = null;
-      open(id);
+      open(id, undefined, wait.at);
     }
   });
+  useEffect(() => {
+    if (!link || !books) return;
+    onLinkUsed?.();
+    queueMicrotask(() => openAt(link.book, { lesson: link.lesson, teach: link.teach }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link, books]);
+
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [classRefresh, setClassRefresh] = useState(0);
+  const closeJoin = useCallback(() => setJoinOpen(false), []);
+  const [progressOpen, setProgressOpen] = useState(false);
+  const closeProgress = useCallback(() => setProgressOpen(false), []);
 
   const sidebar: SidebarData = useMemo(() => {
     const list = books ? shelf : [];
@@ -273,6 +281,7 @@ export function Catalog({
     onLanguage,
     onOpen: open,
     books: books ?? [],
+    onJoinClass: teacher ? undefined : () => setJoinOpen(true),
   };
 
   const mediumName = MEDIUMS.find((m) => m.value === medium)?.label ?? medium;
@@ -287,6 +296,7 @@ export function Catalog({
           <SidebarDrawerContent {...sidebarProps} onClose={closeDrawer} />
         </Drawer>
       )}
+      <JoinClassDialog open={joinOpen} onClose={closeJoin} onJoined={() => setClassRefresh((n) => n + 1)} />
       <main className="min-w-0 flex-1 overflow-y-auto">
         {!wide && (
           <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-2 sm:px-8 sm:pt-4">
@@ -338,10 +348,18 @@ export function Catalog({
             </p>
           )}
 
-          <section id="shelf" aria-labelledby="shelf-title" className="mt-5 scroll-mt-2 sm:mt-10">
-            <h2 id="shelf-title" className="sr-only">
-              {grade} books
+          {books && !teacher && <MyClasses books={books} refresh={classRefresh} onJoin={() => setJoinOpen(true)} />}
+
+          {books && (
+            <Today books={books} teacher={teacher} onOpenBook={open} onResumeTest={(row) => open(row.bookId, undefined, { resume: row })} onProgress={() => setProgressOpen(true)} />
+          )}
+          {progressOpen && books && <MyProgress books={books} onClose={closeProgress} onResume={(row) => open(row.bookId, undefined, { resume: row })} />}
+
+          <section id="shelf" aria-labelledby="shelf-title" className="mt-8 scroll-mt-2 sm:mt-12">
+            <h2 id="shelf-title" className="font-display text-xl font-semibold leading-tight text-ink sm:text-2xl">
+              All books
             </h2>
+            <p className="mb-3 mt-1 text-base text-muted sm:mb-4">Study on your own. Every NCERT book for every class, and you can download any of them.</p>
             <StickyTabs sticky={!wide}>
               <IndexTabs
                 label="Your class"
@@ -394,7 +412,7 @@ export function Catalog({
               />
             </div>
 
-            {subjects.length > 1 && <SubjectChips subjects={subjects} value={activeSubject} onChange={setSubject} />}
+            {subjects.length > 1 && <SubjectChips subjects={subjects} value={activeSubject} onChange={setSubject} hindi={medium === "Hindi"} />}
 
             {shown.length > 0 && (
               <p className="mt-6 text-sm text-muted sm:mt-8">
@@ -439,7 +457,7 @@ export function Catalog({
   );
 }
 
-function SubjectChips({ subjects, value, onChange }: { subjects: string[]; value: string; onChange: (name: string) => void }) {
+function SubjectChips({ subjects, value, onChange, hindi }: { subjects: string[]; value: string; onChange: (name: string) => void; hindi: boolean }) {
   const row = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
   useEffect(() => {
@@ -476,7 +494,7 @@ function SubjectChips({ subjects, value, onChange }: { subjects: string[]; value
                 on ? "border-ink bg-ink text-bg" : "border-line bg-surface text-muted hover:border-ink/40 hover:text-ink",
               )}
             >
-              {name}
+              <span lang={hindi ? "hi" : undefined}>{hindi ? (name === "All" ? "सभी" : (SUBJECT_HI[name] ?? name)) : name}</span>
             </button>
           );
         })}

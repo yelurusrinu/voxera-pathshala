@@ -105,6 +105,7 @@ export function buildDrill(kind: DrillKind, state: ContextState, book: BookBrief
     return weak.length ? { kind, items: weak, next: 0, title: "Revise weak topics" } : null;
   }
   if (kind === "test") {
+    if (given?.length) return { kind, items: given.slice(0, MAX_TEST), next: 0, title: `Whole-book test: ${book.title}` };
     const lessons = book.chapters.map((_, i) => (book.notes?.[i]?.quiz ?? []).map((x) => asItem(x, i))).filter((l) => l.length);
     const per = lessons.length > MAX_TEST / 2 ? 1 : 2;
     const items = lessons.flatMap((l) => l.slice(0, per)).slice(0, MAX_TEST);

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, GraduationCap, ListOrdered, Maximize2, MoreHorizontal, X } from "lucide-react";
+import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, GraduationCap, ListOrdered, Maximize2, MoreHorizontal, NotebookPen, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BookSidebar } from "@/components/BookSidebar";
 import { Drawer, useMedia } from "@/components/Drawer";
@@ -8,10 +8,16 @@ import { AssistantDock } from "@/components/AssistantDock";
 import { BookPages } from "@/components/BookPages";
 import { Button, cx, SegmentedTabs, SheetHeader } from "@/components/ui";
 import { Notebook } from "@/components/Notebook";
+import { NoteComposer, type NoteDraft } from "@/components/notes/NoteComposer";
+import { UndoToast } from "@/components/notes/UndoToast";
+import { saveNote, type MyNote } from "@/lib/notes/store";
+import { sentenceSpans, spanAt } from "@/lib/book/sentences";
 import { ChapterPdf, cleanLessonTitle, LessonPicker, lessonNumber, ncertLessons, OriginalPages } from "@/components/OriginalPages";
 import { useNcertAdded } from "@/components/NcertLibrary";
-import { StudyNotes } from "@/components/StudyNotes";
+import { fetchNotes, StudyNotes } from "@/components/StudyNotes";
 import { DrillCard } from "@/components/DrillCard";
+import type { AttemptRow } from "@/lib/learn/attempt";
+import { recordProgress } from "@/lib/learn/records";
 import { TeachingBoard } from "@/components/teach/TeachingBoard";
 import { findNcertBook } from "@/lib/ncert/catalog";
 import { TEACH_SUBJECTS } from "@/lib/teach/types";
@@ -109,6 +115,10 @@ interface SessionProps {
   onEngine: (value: Provider) => void;
   onLanguage: (value: string) => void;
   onExit: () => void;
+  initialLesson?: number;
+  initialTeach?: string;
+  initialQuiz?: boolean;
+  resume?: AttemptRow;
 }
 
 export function BookSession({ bookId, onExit, ...rest }: SessionProps & { bookId: string; openAt?: number }) {
@@ -162,6 +172,10 @@ function Session({
   onLanguage,
   onExit,
   openAt,
+  initialLesson,
+  initialTeach,
+  initialQuiz,
+  resume,
 }: SessionProps & { book: Book; openAt?: number }) {
   const v = useVoxera(book, engine, language || null);
   const wideLayout = useMedia(WIDE);
@@ -169,7 +183,18 @@ function Session({
   const [sideDrawer, setSideDrawer] = useState(false);
   const [moreTools, setMoreTools] = useState(false);
   const closeSideDrawer = useCallback(() => setSideDrawer(false), []);
-  const [visibleChapter, setVisibleChapter] = useState(0);
+  const wanted = initialLesson !== undefined && openAt === undefined ? initialLesson : undefined;
+  const initialPos =
+    wanted === undefined
+      ? -1
+      : book.chapters.reduce((best, _, i) => (best < 0 || Math.abs(lessonNumber(book, i) - wanted) < Math.abs(lessonNumber(book, best) - wanted) ? i : best), -1);
+  const initial = initialPos >= 0 ? book.chapters[initialPos] : undefined;
+  const [startNotice, setStartNotice] = useState(() =>
+    wanted !== undefined && initialPos >= 0 && lessonNumber(book, initialPos) !== wanted
+      ? `Lesson ${wanted} is not on this device yet, so this is the nearest one, lesson ${lessonNumber(book, initialPos)}.`
+      : null,
+  );
+  const [visibleChapter, setVisibleChapter] = useState(initial?.index ?? 0);
   const setSidebar = (open: boolean) => {
     setSidebarState(open);
     try {
@@ -193,14 +218,14 @@ function Session({
   const [notesFor, setNotesFor] = useState<number | null>(null);
   const [pagesFor, setPagesFor] = useState<number | null>(null);
   const [view, setViewState] = useState<ReaderView>(loadView);
-  const [textStart, setTextStart] = useState<number | undefined>(undefined);
+  const [textStart, setTextStart] = useState<number | undefined>(initial?.firstChunk);
   const chapterOf = (chunk: number) => book.chunks[chunk]?.chapterIndex ?? book.chapters[0]?.index ?? 0;
   const tutorChapter = chapterOf(v.ctx.position);
   const focusKey = v.focus ? v.focus.n : -1;
   const [follow, setFollow] = useState(() => ({
     tutor: tutorChapter,
     focus: focusKey,
-    chapter: v.focus ? chapterOf(v.focus.chunk) : tutorChapter,
+    chapter: initial?.index ?? (v.focus ? chapterOf(v.focus.chunk) : tutorChapter),
   }));
   if (follow.tutor !== tutorChapter || follow.focus !== focusKey) {
     const chapter = follow.focus !== focusKey && v.focus ? chapterOf(v.focus.chunk) : tutorChapter;
@@ -208,7 +233,14 @@ function Session({
   }
   const ncertBook = book.ncert ? { ...book, ncert: book.ncert } : null;
   const teachable = Boolean(book.ncert && TEACH_SUBJECTS.includes(findNcertBook(book.ncert.code)?.subject ?? ""));
-  const [teaching, setTeaching] = useState(false);
+  const [teaching, setTeaching] = useState(() => Boolean(initialTeach && teachable));
+  const [composer, setComposer] = useState<NoteDraft | null>(null);
+  const [undo, setUndo] = useState<MyNote | null>(null);
+  const [jumpTo, setJumpTo] = useState<{ chapter: number; page: number; id: number } | null>(null);
+  const pageRef = useRef<number | undefined>(undefined);
+  const onPdfPage = useCallback((n: number) => {
+    pageRef.current = n;
+  }, []);
   const showBook = ncertBook !== null && view === "book";
   const setView = (next: ReaderView) => {
     if (next === "book" && view !== "book") setFollow((f) => ({ ...f, chapter: visibleChapter }));
@@ -285,7 +317,42 @@ function Session({
       void sharePassage(book, text);
       return;
     }
+    if (action === "note") {
+      const spans = sentenceSpans(text);
+      const span = spanAt(spans, offset);
+      const quote = (span ? text.slice(span.start, span.end) : text.slice(offset, offset + 300)).trim();
+      setComposer({ bookId: book.id, lesson: chapterOf(chunk), quote });
+      return;
+    }
     setTranslating(chunk);
+  };
+
+  const addLessonNote = () => {
+    const index = book.chapters[lessonIndex]?.index ?? 0;
+    setComposer({ bookId: book.id, lesson: index, ...(showBook && pageRef.current ? { page: pageRef.current } : {}) });
+  };
+
+  const openNote = (n: MyNote) => {
+    const target = book.chapters.find((c) => c.index === n.lesson);
+    if (!target) return;
+    const probe = n.quote?.slice(0, 60);
+    const chunk = probe ? book.chunks.findIndex((c) => c.chapterIndex === n.lesson && c.text.includes(probe)) : -1;
+    if (showBook) {
+      setFollow((f) => ({ ...f, chapter: n.lesson }));
+      if (n.page) setJumpTo({ chapter: n.lesson, page: n.page, id: Date.now() });
+    } else if (chunk >= 0) {
+      v.showPassage(chunk);
+    } else {
+      setTextStart(target.firstChunk);
+      v.focusOn(target.firstChunk, true);
+    }
+  };
+
+  const whereLabel = (draft: NoteDraft) => {
+    const position = book.chapters.findIndex((c) => c.index === draft.lesson);
+    const chapter = book.chapters[position];
+    if (!chapter) return book.title;
+    return `Lesson ${lessonNumber(book, position)}: ${cleanLessonTitle(chapter.title)}${draft.page ? ` · page ${draft.page}` : ""}`;
   };
 
   const listenTo = (label: string, text: string) =>
@@ -350,6 +417,78 @@ function Session({
   const lesson = book.chapters[lessonIndex];
   const lessonNo = lessonNumber(book, lessonIndex);
   const lessonTotal = ncertLessons(book).total;
+  const furthestRead = v.ctx.furthestRead;
+  useEffect(() => {
+    if (book.ncert) recordProgress(book.id, lessonNo, 1, false);
+  }, [book, lessonNo]);
+  useEffect(() => {
+    if (!book.ncert || furthestRead < 0) return;
+    book.chapters.forEach((c, i) => {
+      if (c.firstChunk > furthestRead) return;
+      recordProgress(book.id, lessonNumber(book, i), Math.min(furthestRead, c.lastChunk) - c.firstChunk + 1, c.lastChunk <= furthestRead);
+    });
+  }, [book, furthestRead]);
+  const [quizNote, setQuizNote] = useState<string | null>(null);
+  const beginDrill = v.beginDrill;
+  const startQuiz = useCallback(
+    async (chapter: number) => {
+      if (book.notes?.[chapter]?.quiz.length) {
+        beginDrill("quiz", chapter);
+        return;
+      }
+      setQuizNote("Getting your quiz ready…");
+      try {
+        const notes = await fetchNotes(book, chapter);
+        if (!notes.quiz.length) throw new Error("empty");
+        const items = notes.quiz.map((x) => ({ idea: x.q, chapter, q: x.q, a: x.a, ...(x.options ? { options: x.options, correct: x.correct } : {}) }));
+        setQuizNote(null);
+        beginDrill("quiz", chapter, items);
+      } catch {
+        setQuizNote("Could not prepare this quiz right now. Please try again in a moment.");
+      }
+    },
+    [beginDrill, book],
+  );
+  const startTest = useCallback(async () => {
+    if (book.notes?.some((n) => n?.quiz.length)) {
+      if (!beginDrill("test", 0)) setQuizNote("There are no questions for this book yet.");
+      return;
+    }
+    setQuizNote("Getting your test ready…");
+    try {
+      const picks = book.chapters.map((_, i) => i).slice(0, 5);
+      const lists = await Promise.all(picks.map((i) => fetchNotes(book, i).then((n) => n.quiz.slice(0, 2).map((x) => ({ idea: x.q, chapter: i, q: x.q, a: x.a, ...(x.options ? { options: x.options, correct: x.correct } : {}) }))).catch(() => [])));
+      const items = lists.flat();
+      if (!items.length) throw new Error("empty");
+      setQuizNote(null);
+      beginDrill("test", 0, items);
+    } catch {
+      setQuizNote("Could not prepare this test right now. Please try again in a moment.");
+    }
+  }, [beginDrill, book]);
+  useEffect(() => {
+    if (!quizNote || quizNote.endsWith("…")) return;
+    const id = setTimeout(() => setQuizNote(null), 6000);
+    return () => clearTimeout(id);
+  }, [quizNote]);
+  const quizOpened = useRef(false);
+  useEffect(() => {
+    if (!initialQuiz || initialPos < 0 || quizOpened.current) return;
+    quizOpened.current = true;
+    void startQuiz(initialPos);
+  }, [initialQuiz, initialPos, startQuiz]);
+
+  const resumed = useRef(false);
+  const resumeAttempt = v.resumeAttempt;
+  useEffect(() => {
+    if (!resume || resumed.current) return;
+    resumed.current = true;
+    resumeAttempt(resume);
+  }, [resume, resumeAttempt]);
+  const goToLesson = (chapter: number) => {
+    v.endDrill();
+    pickLesson(Math.max(0, chapter));
+  };
   const lessonsOpen = wideLayout ? sidebar : sideDrawer;
   const { teachSay, teachNote, teachListen } = v;
   const teachVoice = useMemo(() => ({ live, say: teachSay, note: teachNote, listen: teachListen }), [live, teachSay, teachNote, teachListen]);
@@ -414,7 +553,22 @@ function Session({
               Lessons
             </Button>
             <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} />
+            <div>
+              <button
+                type="button"
+                onClick={addLessonNote}
+                title="Write a note about this lesson"
+                aria-label="Add a note"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-btn px-2.5 text-sm font-semibold text-ink transition-colors hover:bg-soft active:translate-y-px sm:px-3"
+              >
+                <NotebookPen size={20} aria-hidden="true" />
+                <span className="hidden sm:inline">Add note</span>
+              </button>
+            </div>
             <Notebook
+              current={shownChapter}
+              onAddNote={addLessonNote}
+              onOpenNote={openNote}
               book={book}
               furthestRead={v.ctx.furthestRead}
               language={insightLanguage}
@@ -425,9 +579,9 @@ function Session({
               onOpenPassage={v.showPassage}
               onDeleteBookmark={v.deleteBookmark}
               onNotes={setNotesFor}
-              onQuiz={(chapter) => v.beginDrill("quiz", chapter)}
+              onQuiz={(chapter) => void startQuiz(chapter)}
               onCards={(chapter) => v.beginDrill("cards", chapter)}
-              onTest={() => v.beginDrill("test", 0)}
+              onTest={() => void startTest()}
               onRevise={() => v.beginDrill("revise", 0)}
               doubts={v.ctx.doubts ?? []}
               tests={v.ctx.tests ?? []}
@@ -561,10 +715,24 @@ function Session({
               )}
             </div>
           )}
+          {startNotice && (
+            <p role="status" className="mx-2 mb-2 flex items-center gap-2 rounded-btn bg-soft py-1 pl-3 pr-1 text-sm text-ink sm:mx-4 lg:mx-5">
+              <span className="min-w-0 flex-1">{startNotice}</span>
+              <button type="button" onClick={() => setStartNotice(null)} aria-label="Dismiss" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface/60">
+                <X size={16} aria-hidden />
+              </button>
+            </p>
+          )}
           <div className="flex min-h-0 flex-1">
           <div className={cx("flex min-h-0 min-w-0 flex-1 flex-col", teaching && teachable && "max-lg:hidden")}>
           {showBook && ncertBook ? (
-            <ChapterPdf book={ncertBook} chapter={follow.chapter} className="min-h-0 flex-1" />
+            <ChapterPdf
+              book={ncertBook}
+              chapter={follow.chapter}
+              className="min-h-0 flex-1"
+              onPage={onPdfPage}
+              scrollTo={jumpTo && jumpTo.chapter === follow.chapter ? jumpTo : undefined}
+            />
           ) : (
           <div className={cx("min-h-0 flex-1 px-3 pb-3 sm:px-6 lg:px-20", !ncertBook && "pt-3")}>
             <BookPages
@@ -588,7 +756,7 @@ function Session({
           </div>
           {teaching && teachable && book.ncert && (
             <aside aria-label="Teach me" className="flex min-h-0 w-full flex-col lg:w-[30rem] lg:shrink-0 lg:border-l lg:border-line/70">
-              <TeachingBoard code={book.ncert.code} lesson={lessonNo} lang={teachLang} voice={teachVoice} onClose={() => setTeaching(false)} />
+              <TeachingBoard code={book.ncert.code} lesson={lessonNo} lang={teachLang} voice={teachVoice} initialUnit={initialTeach} onClose={() => setTeaching(false)} />
             </aside>
           )}
           </div>
@@ -704,7 +872,11 @@ function Session({
           drill={v.ctx.drill}
           onPick={v.answerOption}
           onSelf={v.markSelf}
+          onText={v.answerText}
           onClose={v.endDrill}
+          onPause={v.pauseDrill}
+          onDoubt={v.askTestDoubt}
+          onGoToLesson={goToLesson}
           voice={v.status === "idle" ? "off" : v.status === "connecting" ? "thinking" : v.status}
           spoken={[...v.entries].reverse().find((e) => e.role === "assistant")?.text ?? ""}
           onAgain={() => {
@@ -713,6 +885,23 @@ function Session({
           }}
         />
       )}
+      {quizNote && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(5rem,env(safe-area-inset-bottom))] z-[70] flex justify-center px-3">
+          <div role="status" className="pointer-events-auto rounded-btn bg-ink px-4 py-3 text-[0.95rem] font-medium text-bg shadow-pop">
+            {quizNote}
+          </div>
+        </div>
+      )}
+      {composer && (
+        <NoteComposer
+          key={composer.quote ?? composer.page ?? "new"}
+          draft={composer}
+          where={whereLabel(composer)}
+          onClose={() => setComposer(null)}
+          onDeleted={setUndo}
+        />
+      )}
+      {undo && <UndoToast message="Note deleted." onUndo={() => saveNote(undo)} onDone={() => setUndo(null)} />}
       {pagesFor !== null && book.ncert && (
         <OriginalPages book={{ ...book, ncert: book.ncert }} chapter={pagesFor} onChapter={setPagesFor} onClose={() => setPagesFor(null)} />
       )}

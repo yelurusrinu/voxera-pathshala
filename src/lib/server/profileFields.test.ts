@@ -35,3 +35,14 @@ describe("sanitizeUserWrite", () => {
     expect(sanitizeUserWrite({ email: "a@example.test" })).toEqual({ email: "a@example.test" });
   });
 });
+
+describe("role", () => {
+  it("defaults to student and accepts only student or teacher", async () => {
+    const { cleanRole, parseProfilePatch, sanitizeUserWrite } = await import("./profileFields");
+    expect(cleanRole("teacher")).toBe("teacher");
+    expect(cleanRole("admin")).toBe("student");
+    expect(sanitizeUserWrite({ role: "admin" }).role).toBe("student");
+    expect(parseProfilePatch({ role: "teacher" })).toEqual({ role: "teacher" });
+    expect(typeof parseProfilePatch({ role: "admin" })).toBe("string");
+  });
+});

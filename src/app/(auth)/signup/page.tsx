@@ -16,6 +16,8 @@ export default function Page() {
           <Suspense fallback={<AuthLink href="/login">Log in</AuthLink>}>
             <SwitchLink href="/login">Log in</SwitchLink>
           </Suspense>
+          <br />
+          Teacher? <AuthLink href="/teacher/signup">Make a teacher account</AuthLink>
         </>
       }
     >

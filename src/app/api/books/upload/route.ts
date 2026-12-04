@@ -7,7 +7,7 @@ import { refund, spend } from "@/lib/server/usage";
 import { convertUpload, detectFormat, MAX_UPLOAD_BYTES } from "@/lib/upload/convert";
 import { readPdf } from "@/lib/upload/pdf";
 import { sameOrigin } from "@/lib/upload/origin";
-import { addUpload, isUploadId, newUploadId, readUploads, removeUpload } from "@/lib/upload/registry";
+import { addUpload, isUploadId, newUploadId, removeUpload } from "@/lib/upload/registry";
 import { UploadError } from "@/lib/upload/text";
 
 const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024;
@@ -61,22 +61,28 @@ export async function POST(request: Request) {
     return fail("invalid", "The book could not be read.", 422);
   }
 
-  const taken = allBookIds();
+  const taken = await allBookIds();
   const id = newUploadId(converted.title, (candidate) => taken.has(candidate));
-  await addUpload(
-    {
-      id,
-      title: converted.title,
-      author: converted.author,
-      language: converted.language,
-      lang: converted.lang,
-      addedAt: new Date().toISOString(),
-      source: "upload",
-      owner: user.id,
-      ...(field(form, "kind") === "textbook" ? { kind: "textbook" as const } : {}),
-    },
-    converted.text,
-  );
+  try {
+    await addUpload(
+      {
+        id,
+        title: converted.title,
+        author: converted.author,
+        language: converted.language,
+        lang: converted.lang,
+        addedAt: new Date().toISOString(),
+        source: "upload",
+        owner: user.id,
+        ...(field(form, "kind") === "textbook" ? { kind: "textbook" as const } : {}),
+      },
+      converted.text,
+    );
+  } catch (err) {
+    await refund(user.id, "upload");
+    console.error("book save failed", err instanceof Error ? err.message : err);
+    return fail("server", "The book could not be saved. Try again.", 500);
+  }
 
   const book = (await listBooks(user.id)).find((b) => b.id === id);
   if (!book) {
@@ -93,8 +99,7 @@ export async function DELETE(request: NextRequest) {
   if (user instanceof Response) return user;
   const id = request.nextUrl.searchParams.get("id");
   if (CATALOG.some((e) => e.id === id)) return fail("forbidden", "Built-in books cannot be removed.", 403);
-  if (!isUploadId(id) || !readUploads().some((e) => e.id === id && e.owner === user.id)) return fail("not_found", "No such uploaded book.", 404);
-  await removeUpload(id);
+  if (!isUploadId(id) || !(await removeUpload(id, user.id))) return fail("not_found", "No such uploaded book.", 404);
   forgetBook(id);
   return Response.json({ ok: true, id });
 }

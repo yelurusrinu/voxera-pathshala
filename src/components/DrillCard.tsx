@@ -1,8 +1,8 @@
 "use client";
 
-import { Check as CheckIcon, CircleAlert, ClipboardCheck, Layers, Mic, PencilLine, RotateCcw, X } from "lucide-react";
+import { ArrowUp, BookOpen, Check as CheckIcon, CircleAlert, ClipboardCheck, Layers, MessageCircleQuestion, Mic, Pause, PencilLine, RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, cx, Spinner } from "@/components/ui";
 import type { CheckResult, Drill, DrillItem } from "@/lib/context/manager";
 
@@ -66,20 +66,124 @@ function Feedback({ item, result, answer }: { item: DrillItem; result: CheckResu
   );
 }
 
+function TypedAnswer({ onText, onSkip }: { onText: (text: string) => void; onSkip: () => void }) {
+  const id = useId();
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="mt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) onText(text);
+      }}
+    >
+      <label htmlFor={id} className="text-sm font-semibold text-ink">
+        Your answer
+      </label>
+      <textarea
+        id={id}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={1000}
+        rows={3}
+        placeholder="Write it in your own words"
+        className="mt-1 min-h-24 w-full rounded-xl border border-line bg-soft px-4 py-3 text-base text-ink placeholder:text-muted focus:border-violet focus:bg-surface"
+      />
+      <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+        <Button type="submit" size="lg" disabled={!text.trim()}>
+          Check my answer
+        </Button>
+        <Button type="button" size="lg" variant="secondary" onClick={onSkip}>
+          I don&apos;t know
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function TestDoubt({ onAsk, silent }: { onAsk: (text: string) => void; silent: boolean }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState(false);
+  if (!open) {
+    return (
+      <Button variant="ghost" onClick={() => setOpen(true)} icon={<MessageCircleQuestion size={18} aria-hidden="true" />} className="mt-3 -ml-3 min-h-11 text-violet-strong">
+        Ask a doubt
+      </Button>
+    );
+  }
+  return (
+    <form
+      className="mt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!text.trim()) return;
+        onAsk(text);
+        setText("");
+        setSent(true);
+      }}
+    >
+      <label htmlFor={id} className="text-sm font-semibold text-ink">
+        Ask a doubt
+      </label>
+      <div className="mt-1 flex items-center gap-2">
+        <input
+          id={id}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSent(false);
+          }}
+          maxLength={500}
+          placeholder="What is confusing you?"
+          autoComplete="off"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-soft px-4 text-base text-ink placeholder:text-muted focus:border-violet focus:bg-surface"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim()}
+          aria-label="Send doubt"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-violet text-on-accent transition hover:bg-violet-strong active:scale-95 disabled:opacity-40"
+        >
+          <ArrowUp size={20} aria-hidden="true" />
+        </button>
+      </div>
+      <p className="mt-1.5 text-sm text-muted" aria-live="polite">
+        {silent
+          ? sent
+            ? "Saved in your Doubts. Ask your tutor about it in the lesson after this quiz."
+            : "Your doubt is saved in Doubts so you can ask about it after the quiz."
+          : sent
+            ? "The teacher will explain the idea, without giving the answer."
+            : "The teacher explains the idea but will not give you the answer."}
+      </p>
+    </form>
+  );
+}
+
 export function DrillCard({
   drill,
   onPick,
   onSelf,
+  onText,
   onClose,
   onAgain,
+  onPause,
+  onDoubt,
+  onGoToLesson,
   voice,
   spoken,
 }: {
   drill: Drill;
   onPick: (index: number) => void;
   onSelf: (knew: boolean) => void;
+  onText?: (text: string) => void;
   onClose: () => void;
   onAgain: () => void;
+  onPause?: () => void;
+  onDoubt?: (text: string) => void;
+  onGoToLesson?: (chapter: number) => void;
   voice: "off" | "thinking" | "speaking" | "listening";
   spoken: string;
 }) {
@@ -105,6 +209,7 @@ export function DrillCard({
   if (reached && revealedFor < drill.next) setRevealedFor(drill.next);
   const showQuestion = reached || revealedFor >= drill.next;
   const showFeedback = voice !== "thinking";
+  const pausable = active && !!onPause && (drill.kind === "quiz" || drill.kind === "test");
 
   return (
     <section
@@ -120,9 +225,15 @@ export function DrillCard({
             <div className="text-sm font-semibold text-violet-strong">{KIND_LABEL[drill.kind]}</div>
             <div className="font-display truncate text-lg font-semibold leading-tight text-ink">{drill.title}</div>
           </div>
-          <Button variant="ghost" onClick={onClose} icon={<X size={18} aria-hidden="true" />} className="-mr-2 px-3 text-muted hover:text-ink">
-            Close
-          </Button>
+          {pausable ? (
+            <Button variant="secondary" onClick={onPause} icon={<Pause size={18} aria-hidden="true" />} title="Save your answers and come back later" className="-mr-1 px-3">
+              Pause
+            </Button>
+          ) : (
+            <Button variant="ghost" onClick={onClose} icon={<X size={18} aria-hidden="true" />} className="-mr-2 px-3 text-muted hover:text-ink">
+              Close
+            </Button>
+          )}
         </div>
         <div className="mt-3 flex items-center gap-3">
           <ol aria-hidden="true" className="flex flex-1 gap-1">
@@ -215,13 +326,19 @@ export function DrillCard({
                     </button>
                   ))}
                 </div>
-                <p className="mt-3 text-sm text-muted">Tap an answer, or say it aloud.</p>
+                <p className="mt-3 text-sm text-muted">{voice === "off" ? "Tap an answer." : "Tap an answer, or say it aloud."}</p>
+              </>
+            ) : onText ? (
+              <>
+                <TypedAnswer key={drill.next} onText={onText} onSkip={() => onSelf(false)} />
+                {voice !== "off" && <p className="mt-2 text-sm text-muted">You can also say your answer aloud.</p>}
               </>
             ) : (
               <p className="mt-4 flex items-center gap-2 rounded-[14px] bg-soft px-4 py-3 text-base text-ink">
                 <Mic size={18} aria-hidden="true" className="text-violet-strong" /> Say your answer aloud.
               </p>
             )}
+            {onDoubt && drill.kind !== "revise" && <TestDoubt key={drill.next} onAsk={onDoubt} silent={voice === "off"} />}
           </div>
         )}
 
@@ -292,6 +409,11 @@ export function DrillCard({
                           <div className="mt-1 text-ink">
                             <span className="font-semibold">Why:</span> {item.a}
                           </div>
+                        )}
+                        {onGoToLesson && r && r !== "understood" && (
+                          <Button variant="soft" size="sm" onClick={() => onGoToLesson(item.chapter)} icon={<BookOpen size={16} aria-hidden="true" />} className="mt-2 min-h-11">
+                            Go to this lesson
+                          </Button>
                         )}
                       </div>
                     </div>

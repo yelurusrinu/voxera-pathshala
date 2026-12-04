@@ -1,6 +1,6 @@
 import type { CatalogItem } from "@/lib/book/types";
 import { findLanguage } from "@/lib/languages";
-import { NCERT_BOOKS, ncertBookId, type NcertBook } from "./catalog";
+import { findNcertBook, NCERT_BOOKS, ncertBookId, type NcertBook } from "./catalog";
 
 const SUBJECT_COLORS: Record<string, string> = {
   Science: "#2f7a5f",
@@ -21,7 +21,14 @@ const SUBJECT_COLORS: Record<string, string> = {
   Hindi: "#c2410c",
 };
 
-export const shelfTitle = (b: NcertBook) => `${b.title} · Class ${b.cls}`;
+export const shelfTitle = (b: NcertBook) => `${b.medium === "Hindi" && b.titleHi ? b.titleHi : b.title} · Class ${b.cls}`;
+
+export const subjectLang = (book: CatalogItem) => (subjectLabel(book) !== book.subject ? "hi" : undefined);
+
+export function subjectLabel(book: CatalogItem): string | undefined {
+  const entry = book.ncert ? findNcertBook(book.ncert) : undefined;
+  return entry?.medium === "Hindi" ? entry.subjectHi : book.subject;
+}
 
 export function pendingItem(b: NcertBook): CatalogItem {
   const language = findLanguage(b.medium);
@@ -48,6 +55,6 @@ export function ncertShelf(downloaded: CatalogItem[]): CatalogItem[] {
   const have = new Map(downloaded.filter((b) => b.ncert).map((b) => [b.ncert!, b]));
   return NCERT_BOOKS.map((b) => {
     const got = have.get(b.code);
-    return got ? { ...got, color: SUBJECT_COLORS[b.subject] ?? got.color } : pendingItem(b);
+    return got ? { ...got, title: b.medium === "Hindi" ? shelfTitle(b) : got.title, color: SUBJECT_COLORS[b.subject] ?? got.color } : pendingItem(b);
   });
 }

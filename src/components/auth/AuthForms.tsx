@@ -3,9 +3,9 @@
 import { Eye, EyeOff, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { Button, SegmentedTabs, TextField, cx } from "@/components/ui";
-import { authClient, googleEnabled, safeNext, signIn, signUp } from "@/lib/auth-client";
+import { authClient, googleEnabled, resendVerification, safeNext, signIn, signInStudent, signInTeacher, signUpStudent, signUpTeacher } from "@/lib/auth-client";
 
 type AuthError = { code?: string; message?: string; status?: number } | null | undefined;
 
@@ -16,7 +16,16 @@ const ERRORS: Record<string, string> = {
   PASSWORD_TOO_SHORT: "Your password needs at least 8 characters.",
   INVALID_EMAIL: "That email address does not look right.",
   INVALID_TOKEN: "This reset link has expired or was already used. Ask for a new one.",
+  INVALID_USERNAME_OR_PASSWORD: "That username and password do not match. Check them and try again, or ask your teacher for a new password.",
+  USERNAME_IS_ALREADY_TAKEN: "That username is taken. Try another one.",
+  USERNAME_TOO_SHORT: "A username needs 3 to 20 letters, numbers or _.",
+  USERNAME_TOO_LONG: "A username needs 3 to 20 letters, numbers or _.",
+  INVALID_USERNAME: "A username needs 3 to 20 letters, numbers or _.",
+  USERNAME_IS_INVALID: "A username needs 3 to 20 letters, numbers or _.",
+  EMAIL_NOT_VERIFIED: "Please confirm your email first. Open the link we sent you, or ask for a new one below.",
 };
+
+const PLAIN = new Set(["BLOCKED", "WRONG_DOOR_TEACHER", "WRONG_DOOR_STUDENT", "TEACHER_GOOGLE"]);
 
 const GOOGLE_ERRORS: Record<string, string> = {
   account_not_linked: "There is already an account with this email. Log in with your email and password.",
@@ -27,11 +36,10 @@ const GOOGLE_ERRORS: Record<string, string> = {
 function message(error: AuthError): string {
   if (!error) return "";
   if (error.status === 429) return "Too many tries. Please wait a minute and try again.";
-  return (error.code && ERRORS[error.code]) || "Something went wrong. Please try again.";
-}
-
-function useNext() {
-  return safeNext(useSearchParams().get("next"));
+  if (error.code && ERRORS[error.code]) return ERRORS[error.code];
+  // Our own sign-up and door checks already speak plain words; Better Auth's internal messages do not.
+  if (error.message && (PLAIN.has(error.code ?? "") || error.code === "BAD_REQUEST" || error.status === 400)) return error.message;
+  return "Something went wrong. Please try again.";
 }
 
 function Banner({ text, tone = "danger" }: { text: string; tone?: "danger" | "ok" }) {
@@ -163,44 +171,99 @@ function GoogleButton({ next, onError }: { next: string; onError: (text: string)
   );
 }
 
-export function LoginForm() {
+type Door = "student" | "teacher";
+
+const CHECK_KEY = "pathshala:check-email";
+
+function rememberCheck(email: string, as: Door) {
+  try {
+    sessionStorage.setItem(CHECK_KEY, JSON.stringify({ email, as }));
+  } catch {}
+}
+
+function WrongDoor({ code }: { code: string }) {
+  const teacher = code === "WRONG_DOOR_TEACHER" || code === "TEACHER_GOOGLE";
+  return (
+    <div role="alert" className="rounded-btn border border-danger-line bg-danger-soft px-3.5 py-3 text-sm leading-relaxed text-ink">
+      {teacher ? "This is a teacher account. " : "This is a student account. "}
+      <Link href={teacher ? "/teacher/login" : "/login"} className="font-semibold text-violet-strong underline underline-offset-2">
+        {teacher ? "Log in at Pathshala for Teachers" : "Log in on the student page"}
+      </Link>
+    </div>
+  );
+}
+
+function ResendLink({ email, as }: { email: string; as: Door }) {
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (sent) return <Banner tone="ok" text="If this email needs confirming, a new link is on its way. Check your inbox and spam folder." />;
+  return (
+    <Button
+      variant="secondary"
+      size="md"
+      fullWidth
+      loading={busy}
+      onClick={async () => {
+        setBusy(true);
+        await resendVerification(email, as);
+        setBusy(false);
+        setSent(true);
+      }}
+    >
+      Send the link again
+    </Button>
+  );
+}
+
+function LoginFormFor({ door }: { door: Door }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = useNext();
-  const google = params.getAll("error").includes("google")
+  const asked = safeNext(params.get("next"), "");
+  const google = params.getAll("error").length
     ? GOOGLE_ERRORS[params.getAll("error").find((c) => GOOGLE_ERRORS[c]) ?? ""] ?? "Google sign-in did not finish. Please try again."
     : "";
-  const [email, setEmail] = useState("");
+  const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(google);
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const teacher = door === "teacher";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    setCode("");
     setBusy(true);
-    const { error: failed } = await signIn.email({ email: email.trim(), password });
-    if (failed) {
+    const result = teacher ? await signInTeacher(login, password) : await signInStudent(login, password);
+    if (!result.ok) {
       setBusy(false);
-      setError(message(failed));
+      setCode(result.code);
+      setError(message(result));
       return;
     }
-    router.replace(next);
+    router.replace(asked || (result.role === "teacher" ? "/teacher" : "/library"));
     router.refresh();
   };
 
+  const wrongDoor = code.startsWith("WRONG_DOOR") || code === "TEACHER_GOOGLE";
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       {params.get("reset") === "1" && <Banner tone="ok" text="Your password is changed. Please log in." />}
-      <Banner text={error} />
-      <GoogleButton next={next} onError={setError} />
-      <TextField label="Email" type="email" name="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      {wrongDoor ? <WrongDoor code={code} /> : <Banner text={error} />}
+      {code === "EMAIL_NOT_VERIFIED" && <ResendLink email={login.trim()} as={door} />}
+      {!teacher && <GoogleButton next={asked || "/library"} onError={setError} />}
+      {teacher ? (
+        <TextField label="Organization email" type="email" name="email" autoComplete="email" inputMode="email" required value={login} onChange={(e) => setLogin(e.target.value)} />
+      ) : (
+        <TextField label="Email or username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={login} onChange={(e) => setLogin(e.target.value)} />
+      )}
       <PasswordField label="Password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       <div className="-mt-2 text-right">
         <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-semibold text-violet-strong underline-offset-2 hover:underline">
           Forgot your password?
         </Link>
       </div>
+      {!teacher && <p className="-mt-3 text-sm leading-relaxed text-muted">Signed up with a username? Ask your teacher to reset your password.</p>}
       <Button type="submit" size="lg" loading={busy} fullWidth>
         Log in
       </Button>
@@ -208,12 +271,17 @@ export function LoginForm() {
   );
 }
 
+export const LoginForm = () => <LoginFormFor door="student" />;
+export const TeacherLoginForm = () => <LoginFormFor door="teacher" />;
+
 export function SignupForm() {
   const router = useRouter();
-  const next = useNext();
+  const asked = safeNext(useSearchParams().get("next"), "");
   const gradeId = useId();
+  const [how, setHow] = useState<"email" | "username">("email");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [grade, setGrade] = useState(10);
   const [medium, setMedium] = useState<"English" | "Hindi">("English");
@@ -224,23 +292,58 @@ export function SignupForm() {
     e.preventDefault();
     setError("");
     if (password.length < 8) return setError(ERRORS.PASSWORD_TOO_SHORT);
+    if (how === "username" && !/^[a-z0-9_]{3,20}$/.test(username.trim().toLowerCase())) return setError(ERRORS.USERNAME_IS_INVALID);
     setBusy(true);
-    const { error: failed } = await signUp.email({ name: name.trim(), email: email.trim(), password, grade, medium });
-    if (failed) {
+    const result = await signUpStudent({ name, password, grade, medium, ...(how === "email" ? { email } : { username }) });
+    if (!result.ok) {
       setBusy(false);
-      setError(message(failed));
-      return;
+      return setError(message(result));
     }
-    router.replace(next);
+    if (result.needsVerification) {
+      rememberCheck(email.trim(), "student");
+      return router.replace("/check-email");
+    }
+    router.replace(asked || "/library");
     router.refresh();
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <Banner text={error} />
-      <GoogleButton next={next} onError={setError} />
+      <GoogleButton next={asked || "/library"} onError={setError} />
       <TextField label="Your name" name="name" autoComplete="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-      <TextField label="Email" type="email" name="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <div>
+        <span className="mb-1.5 block text-sm font-semibold text-ink">Sign up with</span>
+        <SegmentedTabs
+          label="Sign up with"
+          tone="accent"
+          fullWidth
+          value={how}
+          onChange={setHow}
+          options={[
+            { value: "email", label: "Email" },
+            { value: "username", label: "Username" },
+          ]}
+        />
+      </div>
+      {how === "email" ? (
+        <TextField label="Email (school or personal)" type="email" name="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      ) : (
+        <>
+          <TextField
+            label="Username (3 to 20 letters, numbers or _)"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            maxLength={20}
+            value={username}
+            onChange={(e) => setUsername(e.target.value.toLowerCase())}
+          />
+          <p className="-mt-2 text-sm leading-relaxed text-muted">No email needed. If you forget your password, your teacher can give you a new one.</p>
+        </>
+      )}
       <PasswordField label="Password (at least 8 characters)" name="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
       <ClassSelect id={gradeId} value={grade} onChange={setGrade} />
       <MediumPicker value={medium} onChange={setMedium} />
@@ -248,6 +351,105 @@ export function SignupForm() {
         Create my account
       </Button>
     </form>
+  );
+}
+
+export function TeacherSignupForm() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [school, setSchool] = useState("");
+  const [subjects, setSubjects] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (password.length < 8) return setError(ERRORS.PASSWORD_TOO_SHORT);
+    setBusy(true);
+    const result = await signUpTeacher({ name, email, password, school, subjects });
+    if (!result.ok) {
+      setBusy(false);
+      return setError(message(result));
+    }
+    if (result.needsVerification) {
+      rememberCheck(email.trim(), "teacher");
+      return router.replace("/check-email");
+    }
+    router.replace("/teacher");
+    router.refresh();
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <Banner text={error} />
+      <TextField label="Your name" name="name" autoComplete="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      <TextField label="Organization email" type="email" name="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <p className="-mt-2 text-sm leading-relaxed text-muted">Use the email your school gave you. Personal emails like Gmail or Yahoo are not accepted.</p>
+      <TextField label="School or organization" name="organization" autoComplete="organization" required maxLength={120} value={school} onChange={(e) => setSchool(e.target.value)} />
+      <TextField label="Subjects you teach (optional)" name="subjects" maxLength={200} placeholder="For example: Science, Mathematics" value={subjects} onChange={(e) => setSubjects(e.target.value)} />
+      <PasswordField label="Password (at least 8 characters)" name="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+      <Button type="submit" size="lg" loading={busy} fullWidth>
+        Create my teacher account
+      </Button>
+    </form>
+  );
+}
+
+const subscribeNoop = () => () => {};
+
+function readCheck(): string {
+  try {
+    return sessionStorage.getItem(CHECK_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function CheckEmail() {
+  const raw = useSyncExternalStore(subscribeNoop, readCheck, () => "");
+  let saved: { email: string; as: Door } | null = null;
+  try {
+    saved = raw ? (JSON.parse(raw) as { email: string; as: Door }) : null;
+  } catch {}
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="status" className="rounded-card border border-line bg-surface p-5 shadow-card">
+        <MailCheck size={28} aria-hidden="true" className="text-violet-strong" />
+        <h2 className="mt-3 font-display text-xl font-semibold text-ink">Check your email</h2>
+        <p className="mt-1.5 text-base leading-relaxed text-muted">
+          We sent a link to {saved?.email ? <span className="font-semibold text-ink">{saved.email}</span> : "your email"}. Open it to confirm your account, then you can log in. It may take a minute, and it may land in spam.
+        </p>
+      </div>
+      {saved?.email && <ResendLink email={saved.email} as={saved.as} />}
+      <AuthLink href={saved?.as === "teacher" ? "/teacher/login" : "/login"}>Go to log in</AuthLink>
+    </div>
+  );
+}
+
+export function VerifiedNotice() {
+  const params = useSearchParams();
+  const teacher = params.get("as") === "teacher";
+  if (params.get("error")) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Banner text="This link has expired or was already used. Log in and we will offer to send a new one." />
+        <AuthLink href={teacher ? "/teacher/login" : "/login"}>Go to log in</AuthLink>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Banner tone="ok" text="Your email is confirmed. Thank you!" />
+      <Link
+        href={teacher ? "/teacher" : "/library"}
+        className="inline-flex min-h-14 items-center justify-center rounded-[14px] bg-accent-fill px-6 text-lg font-semibold text-on-accent hover:bg-accent-fill-strong"
+      >
+        {teacher ? "Open my classes" : "Start learning"}
+      </Link>
+    </div>
   );
 }
 

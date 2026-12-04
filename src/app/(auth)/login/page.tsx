@@ -18,6 +18,8 @@ export default function Page() {
           >
             <SwitchLink href="/signup">Create an account</SwitchLink>
           </Suspense>
+          <br />
+          Teacher? <AuthLink href="/teacher/login">Log in at Pathshala for Teachers</AuthLink>
         </>
       }
     >

@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { getMigrations } from "better-auth/db/migration";
+import { username } from "better-auth/plugins";
 import pg from "pg";
 
 if (!process.env.DATABASE_URL) {
@@ -23,9 +24,13 @@ const options = {
     additionalFields: {
       grade: { type: "number", required: false, input: true },
       medium: { type: "string", required: false, defaultValue: "English", input: true },
+      role: { type: "string", required: false, defaultValue: "student", input: true },
+      school: { type: "string", required: false, input: true },
+      subjects: { type: "string", required: false, input: true },
+      teacher_status: { type: "string", required: false, input: false },
     },
   },
-  plugins: [],
+  plugins: [username({ displayUsername: false })],
 };
 
 try {
@@ -36,8 +41,12 @@ try {
   } else {
     console.log("Auth tables are up to date.");
   }
-  await pool.query(await readFile(new URL("../db/app.sql", import.meta.url), "utf8"));
-  console.log("App tables are up to date.");
+  const dir = new URL("../db/", import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort((a, b) => (a === "app.sql" ? -1 : b === "app.sql" ? 1 : a.localeCompare(b)));
+  for (const f of files) {
+    await pool.query(await readFile(new URL(f, dir), "utf8"));
+    console.log(`${f} applied.`);
+  }
 } finally {
   await pool.end();
 }

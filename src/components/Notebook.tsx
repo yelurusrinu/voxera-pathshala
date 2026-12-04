@@ -24,9 +24,12 @@ import { createPortal } from "react-dom";
 import { cleanLessonTitle, lessonNumber, ncertLessons } from "@/components/OriginalPages";
 import type { Book } from "@/lib/book/types";
 import { REVIEW_DAYS, type Bookmark, type Check, type CheckResult, type Doubt, type TestResult } from "@/lib/context/manager";
+import { ClassNotes } from "@/components/teacher/ClassNotes";
+import { MyNotes } from "@/components/notes/MyNotes";
+import { useNotes, type MyNote } from "@/lib/notes/store";
 import { sharePassage } from "@/lib/share";
 
-type Tab = "summaries" | "characters" | "progress" | "doubts" | "tests" | "bookmarks";
+type Tab = "mine" | "summaries" | "characters" | "progress" | "doubts" | "tests" | "bookmarks";
 type Load<T> = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; value: T };
 
 const STORY_TABS: { value: Tab; label: string }[] = [
@@ -36,7 +39,8 @@ const STORY_TABS: { value: Tab; label: string }[] = [
 ];
 
 const STUDY_TABS: { value: Tab; label: string }[] = [
-  { value: "summaries", label: "Notes" },
+  { value: "mine", label: "My notes" },
+  { value: "summaries", label: "Study" },
   { value: "doubts", label: "Doubts" },
   { value: "progress", label: "Progress" },
   { value: "tests", label: "Tests" },
@@ -89,6 +93,8 @@ export function Notebook({
   onRevise,
   doubts,
   tests,
+  onAddNote,
+  onOpenNote,
 }: {
   book: Book;
   furthestRead: number;
@@ -107,10 +113,17 @@ export function Notebook({
   onRevise: () => void;
   doubts: Doubt[];
   tests: TestResult[];
+  onAddNote: () => void;
+  onOpenNote: (note: MyNote) => void;
 }) {
   const [now] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>("summaries");
+  const [tab, setTab] = useState<Tab>(book.kind === "textbook" ? "mine" : "summaries");
+  const myNotes = useNotes(book.id);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) tabsRef.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [tab, open]);
   const [summaries, setSummaries] = useState<Record<number, Load<string>>>({});
   const [characters, setCharacters] = useState<Load<{ name: string; who: string }[]>>({ status: "idle" });
   const [charactersFor, setCharactersFor] = useState("");
@@ -214,9 +227,9 @@ export function Notebook({
         />
 
         <div className="shrink-0 px-4 pt-3 sm:px-5">
-          <div className="flex flex-wrap gap-1 rounded-[14px] bg-soft p-1" role="tablist" aria-label="Notebook sections">
+          <div ref={tabsRef} className="flex gap-1 overflow-x-auto rounded-[14px] bg-soft p-1 [scrollbar-width:none]" role="tablist" aria-label="Notebook sections">
             {tabs.map((t) => {
-              const count = t.value === "bookmarks" ? bookmarks.length : t.value === "doubts" ? doubts.length : 0;
+              const count = t.value === "bookmarks" ? bookmarks.length : t.value === "doubts" ? doubts.length : t.value === "mine" ? myNotes.length : 0;
               const on = tab === t.value;
               return (
                 <button
@@ -226,7 +239,7 @@ export function Notebook({
                   aria-selected={on}
                   onClick={() => showTab(t.value)}
                   className={cx(
-                    "inline-flex min-h-11 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[0.95rem] font-semibold transition-[background-color,color,box-shadow] duration-150",
+                    "inline-flex min-h-11 shrink-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[0.95rem] font-semibold transition-[background-color,color,box-shadow] duration-150",
                     on ? "bg-raised text-ink shadow-raise ring-1 ring-line/80" : "text-muted hover:bg-surface/60 hover:text-ink",
                   )}
                 >
@@ -246,6 +259,14 @@ export function Notebook({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-2 sm:px-5" aria-live="polite">
+          {isTextbook && (tab === "mine" || tab === "summaries") && hereIndex >= 0 && (
+            <ClassNotes bookId={book.id} lesson={lessonNumber(book, hereIndex)} className="mb-3" />
+          )}
+
+          {tab === "mine" && isTextbook && (
+            <MyNotes book={book} onAdd={pick(onAddNote)} onOpen={(n) => pick(() => onOpenNote(n))()} />
+          )}
+
           {tab === "summaries" && isTextbook && (
             <ul className="divide-y divide-line/70">
               {book.chapters.map((chapter, index) => {

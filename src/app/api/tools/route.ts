@@ -36,17 +36,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid tool request." }, { status: 400 });
   }
 
-  const loading = loadBook(body.bookId, user.id);
-  if (!loading) return Response.json({ error: "No such book." }, { status: 404 });
+  const deps = await loadBook(body.bookId, user.id).catch(() => undefined);
+  if (deps === null) return Response.json({ error: "No such book." }, { status: 404 });
+  if (!deps) return Response.json({ error: "The book could not be loaded." }, { status: 500 });
   const limited = await spend(user.id, "tool");
   if (limited) return limited;
-
-  let deps;
-  try {
-    deps = await loading;
-  } catch {
-    return Response.json({ error: "The book could not be loaded." }, { status: 500 });
-  }
 
   if (name === "search_book") {
     const query = typeof args.query === "string" ? args.query.slice(0, 300) : "";

@@ -45,6 +45,8 @@ import {
   markDrill,
   type DrillKind,
   endDrill,
+  dropDrill,
+  resumeDrill,
   startDrill,
   type Drill,
   type DrillItem,
@@ -53,9 +55,14 @@ import { asksToStart, isResetRequest, isStopRequest } from "@/lib/context/comman
 import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
+import { saveNote } from "@/lib/notes/store";
+import { parseNoteCommand, type VoiceNote } from "@/lib/notes/voice";
 import { isLocalTool, isServerTool, SILENT_TOOLS, TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 import { alreadyChecked, armedNotes, buildDrill, isQuestion, lessonQuizNote, detectLearner, drillRequests, drillStartNote, drillStep, finishedChapter, gradeKey, ideaOf, isDoubt, isDrillStop, isSkip, optionResult, verdictNote } from "@/lib/study";
 import { loadLearner, saveLearner } from "@/lib/learner";
+import { chapterNumber, drillFromAttempt, resumeNote, testDoubtNote, type AttemptRow } from "@/lib/learn/attempt";
+import { answerDoubt, createDoubt } from "@/lib/learn/records";
+import { createAttemptTracker } from "@/lib/learn/tracker";
 import {
   createTransport,
   type Provider,
@@ -268,6 +275,21 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     [],
   );
 
+  const tracker = useMemo(() => createAttemptTracker(book.id, book), [book]);
+  useEffect(() => {
+    if (book.ncert) tracker.sync(ctx.drill);
+  }, [ctx.drill, tracker, book.ncert]);
+
+  const pendingDoubt = useRef<Promise<string | null> | null>(null);
+  const noteDoubt = useCallback(
+    (text: string, chapter: number, source: "lesson" | "test") => {
+      updateCtx((s) => addDoubt(s, text, chapter, Date.now()));
+      const b = bookRef.current;
+      if (b.ncert) pendingDoubt.current = createDoubt({ bookId: b.id, chapter: chapterNumber(b, chapter), source, question: text.trim().replace(/\s+/g, " ") });
+    },
+    [updateCtx],
+  );
+
   const settle = useCallback(
     (pending: PendingAnswer, result: CheckResult) => {
       const chapter = bookRef.current.chapters[pending.item.chapter];
@@ -295,8 +317,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
           return null;
         }
         if (isQuestion(text)) {
-          const lesson = currentLesson(ctxRef.current, bookRef.current);
-          updateCtx((s) => addDoubt(s, text, lesson, Date.now()));
+          noteDoubt(text, currentLesson(ctxRef.current, bookRef.current), "test");
           return null;
         }
         const open = answerOpen.current;
@@ -323,20 +344,18 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         updateCtx((s) => startDrill(s, next));
         return null;
       }
-      if (isDoubt(text)) {
-        updateCtx((s) => addDoubt(s, text, lesson, Date.now()));
-      }
+      if (isDoubt(text)) noteDoubt(text, lesson, "lesson");
       const chapter = pendingCheck.current;
       if (chapter === null) return null;
       pendingCheck.current = null;
       if (!isSkip(text)) checkAnswer.current = { chapter, answer: text };
       return null;
     },
-    [drillFor, updateCtx],
+    [drillFor, noteDoubt, updateCtx],
   );
 
   const judge = useCallback(
-    (body: Record<string, unknown>, onResult: (result: CheckResult, idea: string) => void, skippedIsMiss = false) => {
+    (body: Record<string, unknown>, onResult: (result: CheckResult, idea: string) => void, skippedIsMiss = false, onFail?: () => void) => {
       const book = bookRef.current;
       void fetch("/api/check", {
         method: "POST",
@@ -348,8 +367,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
           if (bookRef.current.id !== book.id) return;
           if (data?.result === "understood" || data?.result === "partly" || data?.result === "revise") onResult(data.result, data.idea);
           else if (data?.result === "skipped" && skippedIsMiss) onResult("revise", data.idea);
+          else onFail?.();
         })
-        .catch(() => {});
+        .catch(() => {
+          if (bookRef.current.id === book.id) onFail?.();
+        });
     },
     [],
   );
@@ -382,7 +404,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (transport) {
         transport.armNotes([{ text: start }]);
         sendTextRef.current(label);
-      } else sendTextRef.current(`${label}\n\n[App note: ${start}]`, { shown: label });
+      }
       return true;
     },
     [drillFor, updateCtx],
@@ -407,6 +429,29 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       }
     },
     [updateCtx],
+  );
+
+  const answerText = useCallback(
+    (text: string) => {
+      const drill = ctxRef.current.drill;
+      if (!isDrillActive(drill)) return;
+      const index = drill.next;
+      const item = drill.items[index];
+      const answer = text.trim().slice(0, 1000);
+      if (!answer || item.options) return;
+      const pending: PendingAnswer = { item, index, answer, asked: item.q ?? item.idea };
+      updateCtx((s) => advanceDrill(s, answer));
+      judge(
+        { chapter: item.chapter, answer, question: item.q ?? item.idea, expected: item.a },
+        (result) => settle(pending, result),
+        true,
+        () => {
+          settle(pending, "revise");
+          setNotice("Could not check one answer, so it is marked to revise. Your answer is saved.");
+        },
+      );
+    },
+    [judge, settle, updateCtx],
   );
 
   const answerOption = useCallback(
@@ -587,6 +632,46 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     setStatus("listening");
   }, [noteInterruption]);
 
+  const armDrillNote = useCallback((note: string, label: string, shown?: string) => {
+    const transport = transportRef.current;
+    if (transport) {
+      transport.armNotes([{ text: note }]);
+      sendTextRef.current(label);
+    } else sendTextRef.current(`${label}\n\n[App note: ${note}]`, { shown: shown ?? label });
+  }, []);
+
+  const pauseDrill = useCallback(() => {
+    tracker.sync(ctxRef.current.drill);
+    void tracker.flush();
+    updateCtx(dropDrill);
+    if (transportRef.current) interrupt();
+  }, [interrupt, tracker, updateCtx]);
+
+  const resumeAttempt = useCallback(
+    (row: AttemptRow) => {
+      const drill = drillFromAttempt(row, bookRef.current);
+      if (!drill) return false;
+      const at = Date.now();
+      tracker.adopt(row.id, at);
+      pendingCheck.current = null;
+      updateCtx((s) => resumeDrill(s, drill, at));
+      if (isDrillActive(drill) && transportRef.current) armDrillNote(resumeNote(drill), "Let's continue my test");
+      return true;
+    },
+    [armDrillNote, tracker, updateCtx],
+  );
+
+  const askTestDoubt = useCallback(
+    (text: string) => {
+      const drill = ctxRef.current.drill;
+      const clean = text.trim();
+      if (!isDrillActive(drill) || !clean) return;
+      noteDoubt(clean, drill.items[drill.next]?.chapter ?? currentLesson(ctxRef.current, bookRef.current), "test");
+      if (transportRef.current) armDrillNote(testDoubtNote(drill), clean);
+    },
+    [armDrillNote, noteDoubt],
+  );
+
   useEffect(() => {
     if (!narrationRun) return;
     const id = setInterval(() => {
@@ -714,6 +799,36 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     return () => clearInterval(id);
   }, [flushPaced]);
 
+  const keepVoiceNote = useCallback((heard: VoiceNote, said: string) => {
+    const current = bookRef.current;
+    const spoken = speakingRef.current;
+    const state = ctxRef.current;
+    const chunk = spoken?.chunk ?? (state.furthestRead >= 0 ? state.position : null);
+    const text = chunk !== null ? current.chunks[chunk]?.text : undefined;
+    let quote: string | undefined;
+    if (chunk !== null && text) {
+      const at = spoken?.chunk === chunk ? spoken.start : (state.resumeOffset ?? 0);
+      const span = spanAt(sentenceSpans(text), at);
+      const start = span?.start ?? sentenceStartAtOrBefore(text, at);
+      quote = text.slice(start, span?.end ?? start + 200).trim();
+    }
+    const saved = saveNote({
+      bookId: current.id,
+      lesson: (chunk !== null ? current.chunks[chunk]?.chapterIndex : undefined) ?? current.chapters[0]?.index ?? 0,
+      text: heard.text,
+      quote,
+      type: heard.type,
+    });
+    if (!saved) {
+      setNotice("That note was not saved. Say “note this” and then what you want to remember.");
+      return;
+    }
+    setNotice("Saved to your notes.");
+    transportRef.current?.sendText(
+      `[The listener said: "${said.slice(0, 200)}". That note is already saved in their notebook. Say only a very short "Noted" in the listener's language, then wait. Do not read on or explain.]`,
+    );
+  }, []);
+
   const applyTranscript = useCallback(
     (id: string, role: Entry["role"], chunk: string, opts: { append: boolean; final: boolean }) => {
       const text = opts.append ? (buffers.current.get(id) ?? "") + chunk : chunk;
@@ -742,6 +857,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (!opts.final) return;
       buffers.current.delete(id);
       updateCtx((s) => ({ ...addTurn(s, { id, role, text: clean }), lastSeenAt: Date.now() }));
+      if (role === "assistant" && pendingDoubt.current) {
+        const doubt = pendingDoubt.current;
+        pendingDoubt.current = null;
+        void answerDoubt(doubt, clean);
+      }
       if (role === "user") {
         setChoices([]);
         if (isStopRequest(clean)) {
@@ -755,6 +875,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         halted.current = false;
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
         if (teachListener.current?.(clean)) return;
+        const asNote = parseNoteCommand(clean);
+        if (asNote) {
+          keepVoiceNote(asNote, clean);
+          return;
+        }
         if (isResetRequest(clean)) {
           resetMemory();
           transportRef.current?.sendText(resetNote(clean));
@@ -764,7 +889,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         hearStudy(clean);
       }
     },
-    [hearStudy, interrupt, resetMemory, updateCtx],
+    [hearStudy, interrupt, keepVoiceNote, resetMemory, updateCtx],
   );
 
   useEffect(() => {
@@ -1599,6 +1724,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     stop,
     sendText,
     beginDrill,
+    pauseDrill,
+    answerText,
+    resumeAttempt,
+    askTestDoubt,
     answerOption,
     markSelf,
     teachSay,

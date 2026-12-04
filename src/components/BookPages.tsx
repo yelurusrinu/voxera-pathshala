@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Languages, Lightbulb, Play, Share2, Sparkles, WholeWord, X } from "lucide-react";
+import { Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Languages, Lightbulb, Play, Share2, Sparkles, StickyNote, WholeWord, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   DEFAULT_LAYOUT,
@@ -29,7 +29,7 @@ const PAGE_CHROME_Y = 92;
 const READING_FONT = 'Georgia, "Iowan Old Style", var(--font-devanagari), var(--font-telugu), serif';
 
 export type PassageAction = "read" | "explain" | "simplify";
-export type PassageExtra = "save" | "word" | "share" | "translate";
+export type PassageExtra = "save" | "note" | "word" | "share" | "translate";
 
 export type Speaking = {
   chunk: number;
@@ -544,6 +544,7 @@ function PageView({
           {(
             [
               ["save", BookmarkPlus, "Save line", "Save this line"],
+              ["note", StickyNote, "Add note", "Write a note about this line"],
               ["word", WholeWord, "Meaning", "Meaning of the tapped word"],
               ["translate", Languages, "Translate", "Show in my language"],
               ["share", Share2, "Share", "Share this line"],
@@ -555,7 +556,7 @@ function PageView({
                 <Icon size={16} aria-hidden /> {short}
               </ToolbarButton>
             ))}
-          <ToolbarButton label="Close" onClick={() => onSelect(null)}>
+          <ToolbarButton label="Close" wide onClick={() => onSelect(null)}>
             <X size={16} aria-hidden /> Close
           </ToolbarButton>
         </div>
@@ -643,11 +644,13 @@ function ToolbarButton({
   label,
   onClick,
   primary = false,
+  wide = false,
 }: {
   children: React.ReactNode;
   label: string;
   onClick: () => void;
   primary?: boolean;
+  wide?: boolean;
 }) {
   return (
     <button
@@ -658,7 +661,7 @@ function ToolbarButton({
         primary
           ? "col-span-4 bg-violet font-semibold text-on-accent hover:bg-violet-strong"
           : "hover:bg-soft hover:text-violet-strong max-sm:flex-col max-sm:gap-0.5 max-sm:px-1 max-sm:py-1.5 max-sm:text-xs"
-      }`}
+      } ${wide ? "max-sm:col-span-4" : ""}`}
     >
       {children}
     </button>

@@ -9,6 +9,7 @@ import { startImport, stopImport, useNcertJobs, type Job } from "@/components/Nc
 import { useMedia } from "@/components/Drawer";
 import { Button, cx } from "@/components/ui";
 import { scoped } from "@/lib/profile";
+import { subjectLabel, subjectLang } from "@/lib/ncert/shelf";
 
 export function bookSize(book: CatalogItem) {
   if (book.ncert) return { bw: 182, bh: 252, bd: 26 };
@@ -351,7 +352,7 @@ function BookCard({
         {book.subject && (
           <p className="flex items-center gap-1.5 truncate text-xs font-semibold uppercase tracking-[0.06em] text-muted">
             <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: book.color }} />
-            {book.subject}
+            <span lang={subjectLang(book)}>{subjectLabel(book)}</span>
           </p>
         )}
         <h4

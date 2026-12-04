@@ -5,7 +5,19 @@ import { ShelfStrip } from "@/components/site/ShelfStrip";
 
 const footerLink = "inline-flex min-h-11 items-center underline underline-offset-2 hover:text-ink";
 
-export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
+export function AuthShell({
+  title,
+  subtitle,
+  children,
+  footer,
+  teacher = false,
+}: {
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  teacher?: boolean;
+}) {
   return (
     <div className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex min-w-0 flex-col">
@@ -13,6 +25,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
           <Link href="/" aria-label="Voxera Pathshala home" className="inline-flex min-h-11 items-center rounded-btn">
             <Logo tagline={false} size={30} />
           </Link>
+          {teacher && <span className="ml-3 rounded-full bg-violet-soft px-3 py-1 text-sm font-semibold text-violet-strong">Pathshala for Teachers</span>}
         </header>
         <main className="flex flex-1 flex-col items-center justify-center px-4 py-6 sm:px-8">
           <div className="w-full max-w-[420px]">
@@ -36,8 +49,10 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       </div>
       <aside aria-hidden="true" className="hidden flex-col justify-center gap-8 bg-soft px-12 py-10 lg:flex">
         <div className="mx-auto w-full max-w-[460px]">
-          <p className="font-display text-3xl font-semibold leading-snug text-ink">Your NCERT books, read and explained like a teacher is sitting beside you.</p>
-          <p className="mt-3 text-base text-muted">Class 6 to 12. English and Hindi.</p>
+          <p className="font-display text-3xl font-semibold leading-snug text-ink">
+            {teacher ? "Make a class, share a code, and see how your students are doing in your books." : "Your NCERT books, read and explained like a teacher is sitting beside you."}
+          </p>
+          <p className="mt-3 text-base text-muted">{teacher ? "Homework, class notes and announcements in one place." : "Class 6 to 12. English and Hindi."}</p>
           <ShelfStrip count={3} className="mt-10 grid-cols-3" />
         </div>
       </aside>

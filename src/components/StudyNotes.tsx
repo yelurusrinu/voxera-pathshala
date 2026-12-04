@@ -42,7 +42,7 @@ async function translateNotes(book: Book, chapter: number, notes: LessonNotes, l
   return data.notes;
 }
 
-async function fetchNotes(book: Book, chapter: number): Promise<LessonNotes> {
+export async function fetchNotes(book: Book, chapter: number): Promise<LessonNotes> {
   const given = book.notes?.[chapter];
   if (given) return given;
   try {

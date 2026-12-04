@@ -3,6 +3,7 @@
 import { Check, Lightbulb } from "lucide-react";
 import { useState, type FormEvent, type Ref } from "react";
 import { Button } from "@/components/ui";
+import { Chem } from "./Tex";
 import { checkAnswer } from "@/lib/teach/check";
 import type { TryIt as TryItData } from "@/lib/teach/types";
 
@@ -43,7 +44,7 @@ export function TryIt({
     <form onSubmit={submit} className="mt-2 rounded-card bg-violet-soft/60 p-3 sm:p-4">
       <p className="font-semibold text-ink">
         <span className="text-violet-strong">You try: </span>
-        {data.prompt}
+        <Chem text={data.prompt} />
       </p>
       <div className="mt-2 flex gap-2">
         <input

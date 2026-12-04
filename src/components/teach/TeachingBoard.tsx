@@ -9,7 +9,9 @@ import type { SpeechLang } from "@/lib/teach/speech";
 import type { TeachPlan, TeachResponse, Unit } from "@/lib/teach/types";
 import { atEnd, boardNote, initialBoard, isWaiting, reduceBoard, stepView, type BoardAction, type BoardState } from "@/lib/teach/board";
 import { parseTeachCommand, type TeachCommand } from "@/lib/teach/voice";
-import { chemTex, Tex } from "./Tex";
+import { markTeachDone, isMathsBook, unitId } from "@/lib/teach/done";
+import { ncertBookId } from "@/lib/ncert/catalog";
+import { Chem, ChemContext, chemTex, Tex } from "./Tex";
 import { TryIt } from "./TryIt";
 
 export interface TeachVoice {
@@ -40,7 +42,7 @@ function shortTitle(u: Unit): string {
   return u.title.length > 22 ? `${u.title.slice(0, 20)}…` : u.title;
 }
 
-export function TeachingBoard({ code, lesson, lang, voice, onClose }: { code: string; lesson: number; lang: SpeechLang; voice: TeachVoice; onClose: () => void }) {
+export function TeachingBoard({ code, lesson, lang, voice, onClose, initialUnit }: { code: string; lesson: number; lang: SpeechLang; voice: TeachVoice; onClose: () => void; initialUnit?: string }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [online, setOnline] = useState(true);
@@ -100,7 +102,7 @@ export function TeachingBoard({ code, lesson, lang, voice, onClose }: { code: st
         </p>
       )}
       {load.state === "ready" ? (
-        <Board key={`${code}/${lesson}`} plan={load.plan} lang={lang} voice={voice} />
+        <Board key={`${code}/${lesson}`} plan={load.plan} lang={lang} voice={voice} initialUnit={initialUnit} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
           {load.state === "error" ? (
@@ -129,8 +131,11 @@ export function TeachingBoard({ code, lesson, lang, voice, onClose }: { code: st
 const smooth = (): ScrollBehavior =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-function Board({ plan, lang, voice }: { plan: TeachPlan; lang: SpeechLang; voice: TeachVoice }) {
-  const [s, setS] = useState<BoardState>(initialBoard);
+function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: SpeechLang; voice: TeachVoice; initialUnit?: string }) {
+  const [s, setS] = useState<BoardState>(() => {
+    const at = initialUnit === undefined ? -1 : plan.units.findIndex((_, i) => unitId(i) === initialUnit);
+    return at > 0 ? { ...initialBoard, unit: at } : initialBoard;
+  });
   const tryInput = useRef<HTMLInputElement>(null);
   const focusRef = useRef<HTMLElement | null>(null);
   const chips = useRef<(HTMLButtonElement | null)[]>([]);
@@ -139,6 +144,10 @@ function Board({ plan, lang, voice }: { plan: TeachPlan; lang: SpeechLang; voice
   const unit = units[s.unit];
   const worked = unit.kind === "worked_example";
   const waiting = isWaiting(units, s);
+  const finished = worked && s.step >= unit.steps.length;
+  useEffect(() => {
+    if (finished) markTeachDone(ncertBookId(plan.bookId), plan.lesson, unitId(s.unit));
+  }, [finished, plan.bookId, plan.lesson, s.unit]);
 
   const run = (action: BoardAction | null, by: "button" | "voice", label: string) => {
     const next = action ? reduceBoard(units, s, action) : s;
@@ -188,6 +197,7 @@ function Board({ plan, lang, voice }: { plan: TeachPlan; lang: SpeechLang; voice
   const nextLabel = worked && waiting ? "Show me" : worked && s.step < unit.steps.length ? (s.step < 0 ? "Start" : "Next step") : "Next";
 
   return (
+    <ChemContext.Provider value={!isMathsBook(plan.bookId)}>
     <div className="flex min-h-0 flex-1 flex-col">
       <nav aria-label="Lesson parts" className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-b border-line/70 px-3 py-2 sm:px-4">
         {units.map((u, i) => (
@@ -267,6 +277,7 @@ function Board({ plan, lang, voice }: { plan: TeachPlan; lang: SpeechLang; voice
       </div>
       {voice.live && <p className="px-4 pb-2 text-center text-xs text-muted">Say “next step”, “why”, “repeat” or “let me try”.</p>}
     </div>
+    </ChemContext.Provider>
   );
 }
 
@@ -275,7 +286,7 @@ function Lines({ say, show, plain }: { say: string[]; show: string[]; plain: boo
     <>
       {say.map((s, i) => (
         <p key={`s${i}`} className="mt-2 text-[1.0625rem] leading-relaxed text-ink">
-          {s}
+          <Chem text={s} />
         </p>
       ))}
       {show.length > 0 && (
@@ -317,7 +328,7 @@ function Worked({
     <div className="mt-3">
       <div className="rounded-card bg-soft p-3 sm:p-4">
         <p className="text-sm font-semibold text-violet-strong">Question</p>
-        <p className="mt-1 text-[1.0625rem] leading-relaxed text-ink">{unit.question}</p>
+        <p className="mt-1 text-[1.0625rem] leading-relaxed text-ink"><Chem text={unit.question ?? ""} /></p>
         {(unit.known.length > 0 || unit.find) && (
           <dl className="mt-3 grid gap-1 text-[0.9375rem]">
             {unit.known.length > 0 && (
@@ -329,7 +340,7 @@ function Worked({
             {unit.find && (
               <div className="flex flex-wrap gap-x-2">
                 <dt className="font-semibold text-muted">We find:</dt>
-                <dd>{unit.find}</dd>
+                <dd><Chem text={unit.find} /></dd>
               </div>
             )}
           </dl>
@@ -368,13 +379,13 @@ function Worked({
                   {s.show && <Tex tex={s.show} block plain={plain} className="mt-1 text-[1.125rem] text-ink" />}
                   {s.tryIt && state.solved.includes(i) && <p className="mt-1 font-semibold text-success">Yes! You got it.</p>}
                   {s.tryIt && state.skipped.includes(i) && <p className="mt-1 text-sm font-semibold text-muted">Here is the step. Try the next one yourself!</p>}
-                  <p className="mt-1 text-[1.0625rem] leading-relaxed text-ink">{s.say}</p>
+                  <p className="mt-1 text-[1.0625rem] leading-relaxed text-ink"><Chem text={s.say} /></p>
                   {isCurrent && s.why && (
                     <>
                       <Button variant="ghost" size="sm" onClick={onWhy} aria-expanded={why} icon={<CircleHelp size={16} aria-hidden />} className="mt-1 -ml-2">
                         {why ? "Hide why" : "Why?"}
                       </Button>
-                      {why && <p className="mt-1 rounded-btn bg-violet-soft/60 px-3 py-2 text-ink">{s.why}</p>}
+                      {why && <p className="mt-1 rounded-btn bg-violet-soft/60 px-3 py-2 text-ink"><Chem text={s.why} /></p>}
                     </>
                   )}
                 </>
@@ -397,7 +408,7 @@ function Worked({
           {unit.check && (
             <p className="mt-2 text-ink">
               <span className="font-semibold">Check it: </span>
-              {unit.check}
+              <Chem text={unit.check} />
             </p>
           )}
           <p className="mt-2 text-sm text-muted">Well done for working through this one!</p>
@@ -418,7 +429,7 @@ function Plain({ unit, plain, hints, solution, onHint, onSolution }: { unit: Uni
           <Tex tex={chemTex(unit.equation)} block />
         </div>
       )}
-      {unit.question && <p className="mt-3 rounded-card bg-soft p-3 text-[1.0625rem] leading-relaxed text-ink">{unit.question}</p>}
+      {unit.question && <p className="mt-3 rounded-card bg-soft p-3 text-[1.0625rem] leading-relaxed text-ink"><Chem text={unit.question} /></p>}
       <Lines say={unit.say} show={unit.show} plain={plain} />
       {table && (
         <table className="mt-3 w-full max-w-sm border-collapse text-left text-[0.9375rem]">
@@ -455,7 +466,7 @@ function Plain({ unit, plain, hints, solution, onHint, onSolution }: { unit: Uni
               <Lightbulb size={18} aria-hidden className="mt-0.5 shrink-0 text-violet-strong" />
               <span>
                 <span className="font-semibold">Hint {i + 1}: </span>
-                {h}
+                <Chem text={h} />
               </span>
             </p>
           ))}

@@ -2,10 +2,11 @@
 
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { cx } from "@/components/ui";
 import { splitProse } from "@/lib/teach/board";
 import { plainEquation } from "@/lib/teach/chem";
+import { formulaParts } from "@/lib/teach/formula";
 
 export function chemTex(eq: string): string {
   const body = plainEquation(eq)
@@ -44,5 +45,18 @@ export function Tex({ tex, block = false, plain = false, className }: { tex: str
         ),
       )}
     </span>
+  );
+}
+
+export const ChemContext = createContext(true);
+
+export function Chem({ text }: { text: string }) {
+  const on = useContext(ChemContext);
+  const parts = useMemo(() => (on ? formulaParts(text) : null), [text, on]);
+  if (!parts || parts.length === 1) return <>{text}</>;
+  return (
+    <>
+      {parts.map((p, i) => (p.sub ? <sub key={i}>{p.text}</sub> : <span key={i}>{p.text}</span>))}
+    </>
   );
 }

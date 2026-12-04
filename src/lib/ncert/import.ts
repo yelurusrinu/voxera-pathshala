@@ -65,7 +65,7 @@ export async function importNcert(book: NcertBook, emit: (e: ImportEvent) => voi
   }
   const id = ncertBookId(book.code);
   const language = findLanguage(book.medium);
-  await addUpload(
+  const saved = await addUpload(
     {
       id,
       title: shelfTitle(book),
@@ -76,6 +76,7 @@ export async function importNcert(book: NcertBook, emit: (e: ImportEvent) => voi
       source: "upload",
       kind: "textbook",
       ncert: book.code,
+      ...(book.titleHi ? { titleHi: book.titleHi } : {}),
       subject: book.subject,
       grade: `Class ${book.cls}`,
       complete,
@@ -84,5 +85,5 @@ export async function importNcert(book: NcertBook, emit: (e: ImportEvent) => voi
     toMarkedText(chapters),
   );
   forgetBook(id);
-  emit({ type: "done", id, chapters: chapters.length, complete });
+  emit({ type: "done", id, chapters: saved.chapterFiles?.length ?? chapters.length, complete: saved.complete !== false });
 }

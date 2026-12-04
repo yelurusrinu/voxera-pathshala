@@ -69,14 +69,10 @@ export async function POST(request: Request) {
     return fail("Invalid request.", 400);
   }
 
-  const loading = loadBook(body.bookId, user.id);
-  if (!loading) return fail("No such book.", 404);
-  let book: Book;
-  try {
-    book = (await loading).book;
-  } catch {
-    return fail("The book could not be loaded.", 500);
-  }
+  const loaded = await loadBook(body.bookId, user.id).catch(() => undefined);
+  if (loaded === null) return fail("No such book.", 404);
+  if (!loaded) return fail("The book could not be loaded.", 500);
+  const book: Book = loaded.book;
 
   let from: number;
   let to: number;

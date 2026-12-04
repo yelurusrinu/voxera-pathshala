@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { query, transaction, type Tx } from "@/lib/server/db";
+import { entryToRow, joinChapters, mergeChapters, numberedChapters, rowToEntry, splitChapters, type BookRow, type ChapterPart, type ChapterRow } from "./bookRows";
 
 export interface UploadEntry {
   id: string;
@@ -10,9 +10,11 @@ export interface UploadEntry {
   language: string;
   lang?: string;
   addedAt: string;
+  updatedAt?: string;
   source: "upload";
   kind?: "story" | "textbook";
   ncert?: string;
+  titleHi?: string;
   subject?: string;
   grade?: string;
   complete?: boolean;
@@ -53,84 +55,110 @@ export function uploadFile(id: string, dir = uploadsDir()): string {
   return path.join(dir, `${id}.txt`);
 }
 
-const indexFile = (dir: string) => path.join(dir, "index.json");
-
-let cached: { dir: string; mtime: number; entries: UploadEntry[] } | null = null;
-
-function valid(e: unknown): e is UploadEntry {
-  const r = e as UploadEntry;
-  return (
-    !!r &&
-    isUploadId(r.id) &&
-    typeof r.title === "string" &&
-    typeof r.author === "string" &&
-    typeof r.language === "string" &&
-    (r.owner === undefined || typeof r.owner === "string")
-  );
-}
-
 // NCERT books are shared; anything else is private to its owner, and ownerless uploads are visible to nobody.
 export function canSee(entry: UploadEntry, viewer: string | null): boolean {
   if (entry.ncert && !entry.owner) return true;
   return !!viewer && entry.owner === viewer;
 }
 
-export function readUploads(dir = uploadsDir()): UploadEntry[] {
-  let mtime: number;
-  try {
-    mtime = statSync(indexFile(dir)).mtimeMs;
-  } catch {
-    return [];
+const COLUMNS =
+  "id, ncert_code, title, title_hi, author, subject, grade, medium, lang, kind, owner, chapters, complete, chapter_files, source, created_at, updated_at";
+const VISIBLE = "((owner is null and ncert_code is not null) or owner = $1)";
+
+export async function readUploads(): Promise<UploadEntry[]> {
+  return (await query<BookRow>(`select ${COLUMNS} from books order by created_at, id`)).map(rowToEntry);
+}
+
+export async function visibleUploads(viewer: string | null): Promise<UploadEntry[]> {
+  const rows = await query<BookRow>(`select ${COLUMNS} from books where ${VISIBLE} order by created_at, id`, [viewer]);
+  return rows.map(rowToEntry);
+}
+
+export async function findUpload(id: string, viewer: string | null): Promise<UploadEntry | null> {
+  if (!isUploadId(id)) return null;
+  const rows = await query<BookRow>(`select ${COLUMNS} from books where id = $2 and ${VISIBLE}`, [viewer, id]);
+  return rows.length ? rowToEntry(rows[0]) : null;
+}
+
+export async function uploadIds(): Promise<Set<string>> {
+  return new Set((await query<{ id: string }>("select id from books")).map((r) => r.id));
+}
+
+export async function uploadText(id: string): Promise<string | null> {
+  const rows = await query<{ title: string | null; text: string | null }>(
+    "select c.title, c.text from books b left join chapters c on c.book_id = b.id where b.id = $1 order by c.n",
+    [id],
+  );
+  if (!rows.length) return null;
+  return joinChapters(rows.filter((r): r is ChapterPart => r.text !== null));
+}
+
+export async function ncertChapterFiles(bookIds: string[]): Promise<Record<string, number[]>> {
+  const rows = await query<{ id: string; chapter_files: number[] }>(
+    "select id, chapter_files from books where id = any($1::text[]) and owner is null and cardinality(chapter_files) > 0",
+    [bookIds],
+  );
+  return Object.fromEntries(rows.map((r) => [r.id, r.chapter_files]));
+}
+
+async function writeChapters(tx: Tx, bookId: string, chapters: ChapterRow[]) {
+  await tx("delete from chapters where book_id = $1", [bookId]);
+  if (!chapters.length) return;
+  await tx(
+    "insert into chapters (book_id, n, number, title, text) select $1, * from unnest($2::int[], $3::int[], $4::text[], $5::text[])",
+    [bookId, chapters.map((c) => c.n), chapters.map((c) => c.number), chapters.map((c) => c.title), chapters.map((c) => c.text)],
+  );
+}
+
+function rowValues(row: Omit<BookRow, "updated_at">): unknown[] {
+  return [
+    row.id, row.ncert_code, row.title, row.title_hi, row.author, row.subject, row.grade, row.medium, row.lang,
+    row.kind, row.owner, row.chapters, row.complete, row.chapter_files, row.source, row.created_at,
+  ];
+}
+
+const INSERT = `insert into books (${COLUMNS.replace(", updated_at", "")}, updated_at)
+  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, now())`;
+
+// Shared NCERT books merge by chapter number when an import stops early, so a partial re-import never loses chapters.
+export async function saveBook(tx: Tx, entry: UploadEntry, text: string): Promise<UploadEntry> {
+  if (!isUploadId(entry.id)) throw new Error("Invalid upload id.");
+  const fresh = numberedChapters(entry, splitChapters(text.replaceAll("\0", "")));
+  if (entry.owner || !entry.ncert) {
+    if (!entry.owner) throw new Error("An uploaded book needs an owner.");
+    const inserted = await tx(`${INSERT} on conflict (id) do nothing returning id`, rowValues(entryToRow(entry, fresh)));
+    if (!inserted.length) throw new Error("That book id is already taken.");
+    await writeChapters(tx, entry.id, fresh);
+    return { ...entry, complete: true };
   }
-  if (cached && cached.dir === dir && cached.mtime === mtime) return cached.entries;
-  let entries: UploadEntry[] = [];
-  try {
-    const raw = JSON.parse(readFileSync(indexFile(dir), "utf8")) as unknown;
-    entries = Array.isArray(raw) ? raw.filter(valid) : [];
-  } catch {
-    entries = [];
-  }
-  cached = { dir, mtime, entries };
-  return entries;
+
+  const placeholder = { ...entryToRow(entry, [], false), chapter_files: null };
+  await tx(`${INSERT} on conflict (id) do nothing`, rowValues(placeholder));
+  const [held] = await tx<{ owner: string | null; complete: boolean }>("select owner, complete from books where id = $1 for update", [entry.id]);
+  if (!held || held.owner) throw new Error("That book id belongs to a private book.");
+  const freshComplete = entry.complete !== false;
+  const chapters = freshComplete
+    ? fresh
+    : mergeChapters(await tx<ChapterRow>("select n, number, title, text from chapters where book_id = $1 order by n", [entry.id]), fresh);
+  const row = entryToRow(entry, chapters, freshComplete || held.complete);
+  await tx(
+    `update books set ncert_code = $2, title = $3, title_hi = $4, author = $5, subject = $6, grade = $7, medium = $8, lang = $9,
+      kind = $10, owner = $11, chapters = $12, complete = $13, chapter_files = $14, source = $15, updated_at = now() where id = $1`,
+    rowValues(row).slice(0, 15),
+  );
+  await writeChapters(tx, entry.id, chapters);
+  return { ...entry, complete: row.complete, chapterFiles: row.chapter_files ?? [] };
 }
 
-let queue: Promise<unknown> = Promise.resolve();
-
-function serial<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task, task);
-  queue = run.catch(() => {});
-  return run;
+export function addUpload(entry: UploadEntry, text: string): Promise<UploadEntry> {
+  return transaction((tx) => saveBook(tx, entry, text));
 }
 
-async function writeIndex(dir: string, entries: UploadEntry[]) {
-  const tmp = `${indexFile(dir)}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tmp, JSON.stringify(entries, null, 2) + "\n");
-  await rename(tmp, indexFile(dir));
-  cached = null;
-}
-
-export function addUpload(entry: UploadEntry, text: string, dir = uploadsDir()): Promise<UploadEntry> {
-  return serial(async () => {
-    const file = uploadFile(entry.id, dir);
-    await mkdir(dir, { recursive: true });
-    await writeFile(file, text);
-    try {
-      await writeIndex(dir, [...readUploads(dir).filter((e) => e.id !== entry.id), entry]);
-    } catch (err) {
-      await rm(file, { force: true });
-      throw err;
-    }
-    return entry;
-  });
-}
-
-export function removeUpload(id: string, dir = uploadsDir()): Promise<boolean> {
-  return serial(async () => {
-    if (!isUploadId(id)) return false;
-    const entries = readUploads(dir);
-    if (!entries.some((e) => e.id === id)) return false;
-    await writeIndex(dir, entries.filter((e) => e.id !== id));
-    await rm(uploadFile(id, dir), { force: true });
-    return true;
-  });
+export async function removeUpload(id: string, owner?: string): Promise<boolean> {
+  if (!isUploadId(id)) return false;
+  const rows = await query(
+    owner === undefined ? "delete from books where id = $1 returning id" : "delete from books where id = $1 and owner = $2 returning id",
+    owner === undefined ? [id] : [id, owner],
+  );
+  return rows.length > 0;
 }

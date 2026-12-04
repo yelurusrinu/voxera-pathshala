@@ -21,9 +21,9 @@ export async function POST(request: Request) {
   if (typeof body?.bookId !== "string" || !Number.isInteger(body?.chapter) || !answer) {
     return Response.json({ error: "Invalid request." }, { status: 400 });
   }
-  const loading = loadBook(body.bookId, user.id);
-  if (!loading) return Response.json({ error: "No such book." }, { status: 404 });
-  const { book } = await loading;
+  const loaded = await loadBook(body.bookId, user.id);
+  if (!loaded) return Response.json({ error: "No such book." }, { status: 404 });
+  const { book } = loaded;
   const chapter = book.chapters[body.chapter as number];
   if (!chapter) return Response.json({ error: "No such chapter." }, { status: 400 });
 

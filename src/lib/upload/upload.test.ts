@@ -1,13 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parseBook } from "@/lib/book/parse";
 import { convertUpload } from "./convert";
 import { parseEpub } from "./epub";
 import { htmlBlocks } from "./html";
-import { addUpload, isUploadId, newUploadId, readUploads, removeUpload, slugify, uploadFile } from "./registry";
+import { isUploadId, newUploadId, slugify, uploadFile } from "./registry";
 import { decodeText, parseTxt } from "./text";
 import { readZip } from "./zip";
 
@@ -230,33 +227,5 @@ describe("upload ids", () => {
       expect(isUploadId(bad)).toBe(false);
       expect(() => uploadFile(bad, "/tmp")).toThrow();
     }
-  });
-});
-
-describe("registry", () => {
-  let dir = "";
-  afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  });
-
-  it("adds and removes entries with their text files", async () => {
-    dir = mkdtempSync(path.join(tmpdir(), "voxera-uploads-"));
-    const entry = { id: "a-book-abc123", title: "A Book", author: "Me", language: "English", lang: "en", addedAt: "2026-01-01T00:00:00.000Z", source: "upload" as const };
-    await addUpload(entry, "# One\n\nText", dir);
-    await addUpload({ ...entry, id: "b-book-def456" }, "# Two\n\nText", dir);
-    expect(readUploads(dir).map((e) => e.id)).toEqual(["a-book-abc123", "b-book-def456"]);
-    expect(readFileSync(path.join(dir, "a-book-abc123.txt"), "utf8")).toBe("# One\n\nText");
-
-    expect(await removeUpload("a-book-abc123", dir)).toBe(true);
-    expect(await removeUpload("a-book-abc123", dir)).toBe(false);
-    expect(await removeUpload("../index", dir)).toBe(false);
-    expect(readUploads(dir).map((e) => e.id)).toEqual(["b-book-def456"]);
-    expect(existsSync(path.join(dir, "a-book-abc123.txt"))).toBe(false);
-    expect(JSON.parse(readFileSync(path.join(dir, "index.json"), "utf8"))).toHaveLength(1);
-  });
-
-  it("returns nothing for a missing or corrupt index", () => {
-    dir = mkdtempSync(path.join(tmpdir(), "voxera-uploads-"));
-    expect(readUploads(dir)).toEqual([]);
   });
 });

@@ -138,7 +138,7 @@ export function AssistantDock({
   const paused = status === "listening" && muted;
   const typed = doubt.trim().length > 0;
   const tool =
-    "h-[3.25rem] shrink-0 flex-col items-center justify-center gap-1 rounded-btn px-1.5 text-[11px] font-semibold leading-none transition-[background-color,color,transform] duration-150 active:scale-95";
+    "h-[3.25rem] shrink-0 flex-col items-center justify-center gap-1 rounded-btn px-1.5 text-[0.8125rem] font-semibold leading-none transition-[background-color,color,transform] duration-150 active:scale-95";
   const toolIdle = "text-muted hover:bg-soft hover:text-ink";
   const toolOn = "bg-violet-soft text-violet-strong";
   const row = "flex min-h-12 w-full items-center gap-3 rounded-btn px-3 text-left text-base font-medium transition-colors";

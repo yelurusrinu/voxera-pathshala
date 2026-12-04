@@ -346,6 +346,10 @@ export function endDrill(state: ContextState, at = Date.now()): ContextState {
   return state.drill ? { ...saveTest(state, at), drill: null } : state;
 }
 
+export const dropDrill = (state: ContextState): ContextState => (state.drill ? { ...state, drill: null } : state);
+
+export const resumeDrill = (state: ContextState, drill: Drill, at: number): ContextState => ({ ...state, drill: { ...drill, run: at, saved: false } });
+
 export const MAX_DOUBTS = 100;
 
 export function addDoubt(state: ContextState, text: string, chapter: number, at: number): ContextState {
