@@ -243,6 +243,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const awaitingGrade = useRef(new Map<string, PendingAnswer>());
   const answerOpen = useRef<PendingAnswer | null>(null);
   const sendTextRef = useRef<(raw: string, opts?: { shown?: string }) => void>(() => {});
+  const teachListener = useRef<((heard: string) => boolean) | null>(null);
   const readInFlight = useRef(-1);
   const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
   const sleepNow = useRef<() => void>(() => {});
@@ -753,6 +754,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         readsSinceListener.current = 0;
         halted.current = false;
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
+        if (teachListener.current?.(clean)) return;
         if (isResetRequest(clean)) {
           resetMemory();
           transportRef.current?.sendText(resetNote(clean));
@@ -1566,6 +1568,20 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     }));
   }, [stop, updateCtx]);
 
+  const teachSay = useCallback((label: string, note: string) => {
+    const transport = transportRef.current;
+    if (!transport) return false;
+    transport.armNotes([{ text: note }]);
+    sendTextRef.current(label);
+    return true;
+  }, []);
+  const teachNote = useCallback((note: string) => {
+    transportRef.current?.armNotes([{ text: note }]);
+  }, []);
+  const teachListen = useCallback((fn: ((heard: string) => boolean) | null) => {
+    teachListener.current = fn;
+  }, []);
+
   return {
     status,
     error,
@@ -1585,6 +1601,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     beginDrill,
     answerOption,
     markSelf,
+    teachSay,
+    teachNote,
+    teachListen,
     endDrill: () => updateCtx((s) => endDrill(s)),
     askAboutPassage,
     toggleMute,

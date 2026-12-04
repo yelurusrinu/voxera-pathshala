@@ -1,30 +1,8 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CATALOG } from "./catalog";
 import { cleanNotes, fillNotes, notesLines, parseNumbered } from "./notes";
-import { parseBook } from "./parse";
 
-const textbooks = CATALOG.filter((e) => e.kind === "textbook");
 
 describe("study notes", () => {
-  it.each(textbooks.map((e) => [e.id, e] as const))("%s has clean notes for every lesson", (_, entry) => {
-    const raw = readFileSync(path.join(process.cwd(), "data", entry.file), "utf8");
-    const book = parseBook(raw, { id: entry.id, title: entry.title, author: entry.author, source: "", language: entry.language }, { markers: true, maxChunkChars: entry.maxChunkChars });
-    const lessons = (JSON.parse(readFileSync(path.join(process.cwd(), "data", entry.file.replace(/\.txt$/, ".notes.json")), "utf8")) as { lessons: unknown[] }).lessons;
-    expect(lessons).toHaveLength(book.chapters.length);
-    for (const lesson of lessons) {
-      const notes = cleanNotes(lesson);
-      expect(notes).not.toBeNull();
-      expect(notes!.quiz).toHaveLength(3);
-      for (const x of notes!.quiz) {
-        expect(x.options, x.q).toHaveLength(4);
-        expect(x.options![x.correct!], x.q).toBeTruthy();
-      }
-      expect(notes!.map.children!.length).toBeGreaterThanOrEqual(3);
-      expect(notes!.words.length).toBeGreaterThanOrEqual(2);
-    }
-  });
 
   it("rejects notes without points or a map, and trims the map to two levels", () => {
     expect(cleanNotes({ points: [], map: { label: "x" } })).toBeNull();

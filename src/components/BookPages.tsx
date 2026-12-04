@@ -1,7 +1,6 @@
 "use client";
 
 import { Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Languages, Lightbulb, Play, Share2, Sparkles, WholeWord, X } from "lucide-react";
-import { ChapterMenu } from "@/components/ChapterMenu";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   DEFAULT_LAYOUT,
@@ -13,18 +12,21 @@ import {
   type PageLayout,
 } from "@/lib/book/paginate";
 import { segmentItem } from "@/lib/book/segments";
+import { cleanLessonTitle } from "@/components/OriginalPages";
 import { sentenceSpans, spanAt, type Span } from "@/lib/book/sentences";
 import type { Book } from "@/lib/book/types";
 
 const WIDE = "(min-width: 1024px)";
 
+const FONT_SIZE = 18;
 // Measured in Chrome for Georgia at 16px over three books: at 7.5px per character one line
 // overflowed on some pages; 7.8 leaves about a line spare and never overflowed.
-const CHAR_WIDTH = 7.8;
-const LINE_HEIGHT = 28;
-const FONT_SIZE = 16;
-const PAGE_PAD_X = 44;
-const PAGE_CHROME_Y = 84;
+const CHAR_WIDTH = (7.8 * FONT_SIZE) / 16;
+const LINE_HEIGHT = 32;
+const PAGE_PAD_X_WIDE = 44;
+const PAGE_PAD_X_NARROW = 20;
+const PAGE_CHROME_Y = 92;
+const READING_FONT = 'Georgia, "Iowan Old Style", var(--font-devanagari), var(--font-telugu), serif';
 
 export type PassageAction = "read" | "explain" | "simplify";
 export type PassageExtra = "save" | "word" | "share" | "translate";
@@ -95,14 +97,15 @@ export function BookPages({
   readingCount,
   scale,
   speaking,
-  furthestRead,
   onMarkRead,
   onAsk,
   onExtra,
   storyMode = false,
   onChapter,
+  startChunk,
 }: {
   onChapter?: (index: number) => void;
+  startChunk?: number;
   book: Book;
   cited: number[];
   focus: { chunk: number; n: number; user: boolean } | null;
@@ -126,7 +129,7 @@ export function BookPages({
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const pageWidth = (wide ? width / 2 : width) - PAGE_PAD_X * 2;
+      const pageWidth = (wide ? width / 2 : width) - (wide ? PAGE_PAD_X_WIDE : PAGE_PAD_X_NARROW) * 2;
       const next = {
         charsPerLine: Math.max(20, Math.floor(pageWidth / (CHAR_WIDTH * scale))),
         lines: Math.max(9, Math.floor((height - PAGE_CHROME_Y) / (LINE_HEIGHT * scale))),
@@ -140,7 +143,7 @@ export function BookPages({
   }, [wide, scale]);
 
   const pages = useMemo(() => paginate(book, layout), [book, layout]);
-  const [view, setView] = useState(() => ({ pages, index: pageOfChunk(pages, position) }));
+  const [view, setView] = useState(() => ({ pages, index: pageOfChunk(pages, startChunk ?? position) }));
   const [seenFocus, setSeenFocus] = useState(focus);
   const speakingKey = speaking ? speakingKeyOf(speaking) : null;
   const [seenSpeaking, setSeenSpeaking] = useState<string | null>(null);
@@ -284,34 +287,16 @@ export function BookPages({
     onAsk,
     onExtra,
     storyMode,
+    total: pages.length,
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mx-auto mb-2.5 flex w-full max-w-5xl items-center justify-between gap-3">
-        <ChapterMenu
-          chapters={book.chapters.map((c) => ({
-            index: c.index,
-            ...splitTitle(c.title),
-            read: c.lastChunk <= furthestRead,
-          }))}
-          current={visibleChapter}
-          onChoose={(index) => {
-            const chapter = book.chapters.find((c) => c.index === index);
-            if (chapter) goTo(pageOfChunk(pages, chapter.firstChunk));
-          }}
-        />
-        <span className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-xs tabular-nums text-muted">
-          Page {current.number}
-          {second ? `–${second.number}` : ""} of {pages.length}
-        </span>
-      </div>
-
       <div className="relative mx-auto flex min-h-0 w-full max-w-5xl flex-1">
-        <TurnButton side="left" disabled={left <= 0} onClick={() => goTo(left - step)} />
+        <TurnButton side="left" disabled={left <= 0} tucked={selected !== null} onClick={() => goTo(left - step)} />
         <div
           ref={spreadRef}
-          className={`flex min-h-0 flex-1 overflow-hidden rounded-lg border bg-paper shadow-spread transition-[border-color,box-shadow] duration-300 ${
+          className={`flex min-h-0 flex-1 overflow-hidden rounded-[14px] border bg-paper shadow-spread transition-[border-color,box-shadow] duration-300 ${
             storyMode ? "border-violet/40 ring-4 ring-violet/10" : "border-paper-line"
           }`}
         >
@@ -328,7 +313,7 @@ export function BookPages({
               ))}
           </div>
         </div>
-        <TurnButton side="right" disabled={left + step >= pages.length} onClick={() => goTo(left + step)} />
+        <TurnButton side="right" disabled={left + step >= pages.length} tucked={selected !== null} onClick={() => goTo(left + step)} />
       </div>
     </div>
   );
@@ -337,10 +322,12 @@ export function BookPages({
 function TurnButton({
   side,
   disabled,
+  tucked,
   onClick,
 }: {
   side: "left" | "right";
   disabled: boolean;
+  tucked: boolean;
   onClick: () => void;
 }) {
   return (
@@ -349,11 +336,12 @@ function TurnButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={side === "left" ? "Previous page" : "Next page"}
-      className={`absolute top-1/2 z-10 -translate-y-1/2 rounded-full border border-line bg-surface p-2.5 text-ink shadow-raise transition hover:border-violet hover:text-violet active:scale-95 disabled:pointer-events-none disabled:opacity-0 ${
-        side === "left" ? "-left-4 lg:-left-14" : "-right-4 lg:-right-14"
-      }`}
+      title={side === "left" ? "Previous page" : "Next page"}
+      className={`absolute z-[5] flex size-11 items-center justify-center rounded-full text-muted transition hover:text-violet-strong active:scale-95 disabled:pointer-events-none disabled:opacity-0 max-lg:bottom-0 max-lg:hover:bg-soft lg:top-1/2 lg:-translate-y-1/2 lg:border lg:border-line/80 lg:bg-surface lg:shadow-card lg:hover:border-violet/60 ${
+        tucked ? "max-lg:hidden" : ""
+      } ${side === "left" ? "left-1 lg:-left-16" : "right-1 lg:-right-16"}`}
     >
-      {side === "left" ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+      {side === "left" ? <ChevronLeft size={22} /> : <ChevronRight size={22} />}
     </button>
   );
 }
@@ -370,6 +358,7 @@ function PageView({
   speaking,
   gutter,
   ending,
+  total,
   onSelect,
   onMarkRead,
   onAsk,
@@ -377,6 +366,7 @@ function PageView({
   storyMode = false,
 }: {
   ending: Ending;
+  total: number;
   page: Page;
   book: Book;
   citedSet: Set<number>;
@@ -429,28 +419,29 @@ function PageView({
       box.scrollTo({ top: bottom - box.clientHeight, behavior: "smooth" });
   }, [speakingKey]);
 
+  const selectedKey = selectedHere?.key;
+  useEffect(() => {
+    if (selectedKey) scrollRef.current?.querySelector<HTMLElement>("[data-selected]")?.scrollIntoView({ block: "nearest" });
+  }, [selectedKey]);
+
   return (
     <article
       lang={book.lang ?? (book.language === "Telugu" ? "te" : undefined)}
       className={`flex min-w-0 flex-1 flex-col ${gutter === "left" ? "border-l border-paper-line" : ""}`}
       style={{ backgroundImage: shade }}
     >
-      <div className="h-10 truncate px-11 pt-5 text-center text-[10px] uppercase tracking-[0.22em] text-muted">
-        {page.startsChapter ? book.title : name}
+      <div className="h-10 truncate px-5 pt-3.5 text-center text-[0.8125rem] italic text-muted lg:px-11" style={{ fontFamily: READING_FONT }}>
+        {page.startsChapter ? book.title : cleanLessonTitle(name)}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-11 pt-2 [scrollbar-width:none]">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 [scrollbar-width:none] lg:px-11">
         {page.startsChapter && (
           <div
             className="flex flex-col items-center justify-center text-center"
             style={{ height: HEADING_LINES * LINE_HEIGHT * scale }}
           >
-            {kicker && <div className="text-[11px] uppercase tracking-[0.3em] text-violet">{kicker}</div>}
-            <h2 className="mt-2 line-clamp-2 font-serif text-[26px] leading-tight text-page-ink">{name}</h2>
-            <div className="mt-3 flex items-center gap-1.5" aria-hidden>
-              <span className="h-px w-6 bg-page-ink/20" />
-              <span className="size-1 rotate-45 bg-violet/60" />
-              <span className="h-px w-6 bg-page-ink/20" />
-            </div>
+            {kicker && <div className="text-sm font-semibold text-violet-strong">{kicker}</div>}
+            <h2 className="font-display mt-1 line-clamp-2 text-[1.625rem] font-semibold leading-tight text-page-ink lg:text-[2rem]">{cleanLessonTitle(name)}</h2>
+            <span aria-hidden className="mt-3 h-0.5 w-10 rounded-full bg-violet/60" />
           </div>
         )}
         {page.items.map((item, k) => {
@@ -470,10 +461,10 @@ function PageView({
             <div key={key} className="relative">
               {isCurrent && firstOfChunk && (
                 <Bookmark
-                  size={13}
+                  size={14}
                   fill="currentColor"
-                  aria-label="Your reading position"
-                  className="absolute -left-6 top-2 text-violet"
+                  aria-label="Your place in the book"
+                  className="absolute -left-4 top-2.5 text-violet lg:-left-6"
                 />
               )}
               <p
@@ -481,6 +472,7 @@ function PageView({
                 tabIndex={0}
                 data-chunk={item.chunk}
                 data-reading={isBeingRead || undefined}
+                data-selected={isSelected || undefined}
                 onClick={(e) => {
                   const at = caretOffset(e.currentTarget, e.clientX, e.clientY);
                   pick(Math.max(item.offset, Math.min(end, item.offset + (at ?? 0))));
@@ -491,18 +483,13 @@ function PageView({
                     onSelect(isSelected ? null : { chunk: item.chunk, key, offset: item.offset });
                   }
                 }}
-                className={`-mx-2 cursor-pointer whitespace-pre-line rounded px-2 font-serif text-page-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet/50 ${
+                className={`-mx-2 cursor-pointer whitespace-pre-line rounded-md px-2 text-page-ink [text-wrap:pretty] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet/50 ${
                   item.continued ? "" : "[text-indent:1.4em]"
                 } ${
-                  isCited
-                      ? "bg-cite"
-                      : isBeingRead
-                      ? "bg-violet/[0.08]"
-                      : isSelected
-                        ? ""
-                        : "hover:bg-ink/[0.045]"
+                  isCited ? "bg-cite" : isBeingRead ? "bg-violet/[0.06]" : isSelected ? "" : "hover:bg-ink/[0.04]"
                 }`}
                 style={{
+                  fontFamily: READING_FONT,
                   fontSize: FONT_SIZE * scale,
                   lineHeight: `${LINE_HEIGHT * scale}px`,
                   marginBottom: 0.4 * LINE_HEIGHT * scale,
@@ -521,10 +508,10 @@ function PageView({
                 .map((v) => (
                   <p
                     key={v.start}
-                    className="-mt-1 mb-2 rounded-r-lg border-l-2 border-violet/50 bg-violet/[0.06] px-3 py-1.5 font-sans text-page-ink/80"
-                    style={{ fontSize: FONT_SIZE * scale * 0.82, lineHeight: `${LINE_HEIGHT * scale * 0.85}px` }}
+                    className="-mt-1 mb-2 rounded-r-lg border-l-4 border-violet/50 bg-violet/[0.06] px-3 py-1.5 font-sans text-page-ink"
+                    style={{ fontSize: FONT_SIZE * scale * 0.85, lineHeight: `${LINE_HEIGHT * scale * 0.85}px` }}
                   >
-                    <span className="mr-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-violet">భావం</span>
+                    <span className="mr-1.5 font-medium text-violet">భావం</span>
                     {v.meaning}
                   </p>
                 ))}
@@ -532,69 +519,62 @@ function PageView({
           );
         })}
       </div>
-      <div className="flex h-9 items-start justify-center font-serif text-xs text-muted">
-        {selectedHere ? (
-          <div
-            role="toolbar"
-            aria-label="Ask about this passage"
-            className="flex max-w-full items-center overflow-x-auto whitespace-nowrap rounded-full border border-line bg-surface px-1 font-sans [scrollbar-width:none] text-xs text-ink shadow-pop"
-          >
-            <ToolbarButton label="Read from here" onClick={() => act(() => onAsk(selectedHere.chunk, "read", selectedHere.offset))}>
-              <Play size={13} /> Read<span className="hidden sm:inline"> from here</span>
-            </ToolbarButton>
-            {!storyMode && (
-              <>
-                <ToolbarButton label="Explain" onClick={() => act(() => onAsk(selectedHere.chunk, "explain", selectedHere.offset))}>
-                  <Lightbulb size={13} /> <span className="hidden sm:inline">Explain</span>
-                </ToolbarButton>
-                <ToolbarButton label="Simpler" onClick={() => act(() => onAsk(selectedHere.chunk, "simplify", selectedHere.offset))}>
-                  <Sparkles size={13} /> <span className="hidden sm:inline">Simpler</span>
-                </ToolbarButton>
-              </>
-            )}
-            <ToolbarButton label="I'm here" onClick={() => act(() => onMarkRead(selectedHere.chunk))}>
-              <Bookmark size={13} /> <span className="hidden sm:inline">I&apos;m here</span>
-            </ToolbarButton>
-            <span className="mx-0.5 h-4 w-px bg-line" />
-            {(
-              [
-                ["save", BookmarkPlus, "Save this line"],
-                ["word", WholeWord, "Meaning of the tapped word"],
-                ["translate", Languages, "Show in my language"],
-                ["share", Share2, "Share this line"],
-              ] as const
-            ).filter(([action]) => !(storyMode && action === "word")).map(([action, Icon, label]) => (
-              <button
-                key={action}
-                type="button"
-                aria-label={label}
-                title={label}
-                onClick={() => act(() => onExtra(selectedHere.chunk, action, selectedHere.offset))}
-                className="shrink-0 rounded-full p-1.5 text-ink/70 transition hover:bg-soft hover:text-violet"
-              >
-                <Icon size={13} />
-              </button>
+      {selectedHere && (
+        <div
+          role="toolbar"
+          aria-label="What to do with this line"
+          className="mx-2 mb-2 grid grid-cols-4 gap-1 rounded-[18px] border border-line/70 bg-surface p-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center font-sans text-ink shadow-pop animate-[fade-up_160ms_ease-out] lg:mx-6"
+        >
+          <ToolbarButton primary label="Read from here" onClick={() => act(() => onAsk(selectedHere.chunk, "read", selectedHere.offset))}>
+            <Play size={16} aria-hidden /> Read from here
+          </ToolbarButton>
+          {!storyMode && (
+            <>
+              <ToolbarButton label="Explain" onClick={() => act(() => onAsk(selectedHere.chunk, "explain", selectedHere.offset))}>
+                <Lightbulb size={16} aria-hidden /> Explain
+              </ToolbarButton>
+              <ToolbarButton label="Explain more simply" onClick={() => act(() => onAsk(selectedHere.chunk, "simplify", selectedHere.offset))}>
+                <Sparkles size={16} aria-hidden /> Simpler
+              </ToolbarButton>
+            </>
+          )}
+          <ToolbarButton label="Mark my place here" onClick={() => act(() => onMarkRead(selectedHere.chunk))}>
+            <Bookmark size={16} aria-hidden /> My place
+          </ToolbarButton>
+          {(
+            [
+              ["save", BookmarkPlus, "Save line", "Save this line"],
+              ["word", WholeWord, "Meaning", "Meaning of the tapped word"],
+              ["translate", Languages, "Translate", "Show in my language"],
+              ["share", Share2, "Share", "Share this line"],
+            ] as const
+          )
+            .filter(([action]) => !(storyMode && action === "word"))
+            .map(([action, Icon, short, label]) => (
+              <ToolbarButton key={action} label={label} onClick={() => act(() => onExtra(selectedHere.chunk, action, selectedHere.offset))}>
+                <Icon size={16} aria-hidden /> {short}
+              </ToolbarButton>
             ))}
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => onSelect(null)}
-              className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ) : ending ? (
-          <span className="flex items-center gap-2 pt-1">
-            <span aria-hidden className="h-px w-5 bg-page-ink/20" />
-            <span className="font-sans text-[10px] font-medium uppercase tracking-[0.2em] text-violet">
+          <ToolbarButton label="Close" onClick={() => onSelect(null)}>
+            <X size={16} aria-hidden /> Close
+          </ToolbarButton>
+        </div>
+      )}
+      <div className={`h-11 items-center justify-center text-[0.8125rem] tabular-nums text-muted ${selectedHere ? "hidden" : "flex"}`}>
+        {ending ? (
+          <span className="flex items-center gap-2">
+            <span className="font-semibold text-violet-strong">
               {ending === "book" ? (book.lang === "te" ? "సమాప్తం" : "The end") : endOfPart(book)}
             </span>
-            <span aria-hidden className="h-px w-5 bg-page-ink/20" />
-            <span>{page.number}</span>
+            <span aria-hidden>·</span>
+            <span>
+              Page {page.number} of {total}
+            </span>
           </span>
         ) : (
-          <span className="pt-1.5">{page.number}</span>
+          <span>
+            Page {page.number} of {total}
+          </span>
         )}
       </div>
     </article>
@@ -649,7 +629,7 @@ function ItemText({
       <span
         key={`s${first}`}
         data-speaking
-        className="rounded-sm bg-speak text-speak-ink [box-decoration-break:clone]"
+        className="rounded bg-speak text-speak-ink ring-2 ring-violet/30 [box-decoration-break:clone]"
       >
         {segments.slice(first, k + 1).map((seg, n) => render(seg, first + n))}
       </span>,
@@ -658,14 +638,27 @@ function ItemText({
   return <>{out}</>;
 }
 
-function ToolbarButton({ children, label, onClick }: { children: React.ReactNode; label: string; onClick: () => void }) {
+function ToolbarButton({
+  children,
+  label,
+  onClick,
+  primary = false,
+}: {
+  children: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={label}
       title={label}
-      className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 transition hover:bg-violet/10 hover:text-violet sm:px-2.5"
+      className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium transition ${
+        primary
+          ? "col-span-4 bg-violet font-semibold text-on-accent hover:bg-violet-strong"
+          : "hover:bg-soft hover:text-violet-strong max-sm:flex-col max-sm:gap-0.5 max-sm:px-1 max-sm:py-1.5 max-sm:text-xs"
+      }`}
     >
       {children}
     </button>

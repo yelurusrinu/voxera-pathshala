@@ -4,7 +4,7 @@
 
 A voice-first tutor for India, built for the *Inclusive education* theme of the Scaler × Wispr hackathon *India Runs on Voice*. A student opens a textbook and talks: Voxera reads the lesson aloud, answers doubts in simple words with everyday Indian examples, explains in Telugu, Hindi or nine other languages, and checks understanding by asking the student to explain the idea back.
 
-Everything runs **on your own computer**. There are **no API keys and no cloud calls**: Whisper hears, a local model thinks, an Indic voice speaks.
+The voice and model can run **on your own computer** with **no API keys**: Whisper hears, a local model thinks, an Indic voice speaks. Students sign in with an email and password, so their class, progress and notes follow them to any device.
 
 ## The problem
 
@@ -24,7 +24,7 @@ Today, a student stuck on a textbook line types a question into a search box or 
    - "revise my weak topics" re-teaches what you missed.
 7. **Spaced revision.** A missed idea comes back after 1, 3 and 7 days until you get it right.
 8. **Study notes for every lesson:** key points (with Listen), key words, a **mind map** and practice questions with answers and reasons. One tap shows the notes **in your language** (Telugu, Hindi, Tamil and others, translated on your computer).
-9. **My study** on the home screen shows each unit's progress, your score, streak, ideas to revise today and your doubts. **Share with parent or teacher** sends a progress report (or opens WhatsApp). Several children can use one phone: each profile keeps its own class, progress and streak.
+9. **My study** on the home screen shows each unit's progress, your score, streak, ideas to revise today and your doubts. **Share with parent or teacher** sends a progress report (or opens WhatsApp). Each student has their own account, so brothers and sisters sharing a phone each keep their own class, progress and streak.
 
 Say "stop", "ఆపు" or "रुको" to pause. It always resumes from the exact sentence where you stopped.
 
@@ -33,22 +33,42 @@ Say "stop", "ఆపు" or "रुको" to pause. It always resumes from the e
 Needs macOS or Linux with about 16 GB RAM and about 10 GB free disk. Tested on an Apple M2 with 16 GB.
 
 ```bash
-brew install whisper-cpp ollama uv     # or the Linux equivalents
+brew install whisper-cpp ollama uv postgresql@17   # or the Linux equivalents
 pnpm install
-cp .env.example .env.local             # local URLs only; no keys
+cp .env.example .env.local             # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+createdb pathshala                     # matches DATABASE_URL in .env.local
+pnpm db:migrate                        # creates the account tables; safe to run again
 ./local-voice/start.sh                 # first run downloads Whisper large-v3-turbo (~0.6 GB) and gemma4:e2b (~7.5 GB)
 pnpm dev                               # in another terminal: http://localhost:3211
 ```
 
-Open **http://localhost:3211**, pick **Biology**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
+Open **http://localhost:3211**, tap **Start learning** to create an account, pick **Biology**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
 
 ### Run with Docker
 
 ```bash
+echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
 docker compose up
 ```
 
-One command starts the web app, the voice server (whisper.cpp + TTS), Ollama, and a one-shot job that pulls `gemma4:e2b`. The first run builds the images (Python deps incl. CPU torch) and downloads about 0.6 GB of Whisper, about 7.5 GB of model and the TTS voice weights; named volumes keep them for later runs. Give Docker about 12 GB RAM (gemma4:e2b alone loads at ~7.5 GB). Open http://localhost:3211 once the voice log says `local voice ready`. On a Mac, Docker runs the model on CPU, slower than native, so the native setup above is faster there.
+`docker compose up` starts Postgres, the web app (it runs `pnpm db:migrate` before starting), the voice server (whisper.cpp + TTS), Ollama, and a one-shot job that pulls `gemma4:e2b`. The first run builds the images (Python deps incl. CPU torch) and downloads about 0.6 GB of Whisper, about 7.5 GB of model and the TTS voice weights; named volumes keep them for later runs. Give Docker about 12 GB RAM (gemma4:e2b alone loads at ~7.5 GB). Open http://localhost:3211 once the voice log says `local voice ready`. On a Mac, Docker runs the model on CPU, slower than native, so the native setup above is faster there.
+
+## Accounts
+
+Sign-up and login use [Better Auth](https://www.better-auth.com) with email and password (8+ characters) against Postgres. Each student sets a class (6–12) and a medium (English or Hindi). Progress, notes and settings saved in the browser are copied to the account, so they follow the student to another device. Books a student uploads are private to them; NCERT books are shared by everyone. Daily limits stop one account from using up the voice and model budget.
+
+| Variable | Needed | What it does |
+|---|---|---|
+| `DATABASE_URL` | yes | Postgres connection, e.g. `postgres://localhost:5432/pathshala` |
+| `BETTER_AUTH_SECRET` | yes | Signs sessions; 32+ random characters |
+| `BETTER_AUTH_URL` | yes | The address students open, e.g. `http://localhost:3211` |
+| `DATABASE_SSL` | no | `true` for hosted Postgres that needs SSL |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Shows "Continue with Google" when both are set. Google signs in to an existing password account only if its email is confirmed |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | Sends password reset emails; without a key the link is printed in the server log |
+| `IMPORT_TOKEN` | no | Lets `node scripts/import-ncert.mjs` download NCERT books without a login |
+| `LIMIT_<KIND>_PER_DAY` | no | Daily limit per student for `VOICE` (60), `TEACH` (200), `INSIGHT` (100), `UPLOAD` (10), `IMPORT` (20), `TOOL` (1500); `0` turns it off |
+
+Run `pnpm db:migrate` after pulling changes; it only adds what is missing.
 
 ## Try saying
 
@@ -140,7 +160,11 @@ Every book is a study unit, labelled by subject and class, and is legally sharea
 | Civics | Our Constitution: Preamble, Rights (Art. 14–21A) and Duties (Art. 51A) | 8–10, exams | English | Constitution of India, text as on 9 Sep 2020, via Wikisource (public domain) |
 | Telugu reading | భారత నీతికథలు, ఆర్యకథానిధి | 4 and up | Telugu | Telugu Wikisource (public domain); Voxera retells the old literary Telugu in everyday Telugu |
 
-Teachers and students can add their own notes or books (.txt or .epub) from the shelf.
+Teachers and students can add their own notes or books (.txt, .epub or .pdf) from the shelf. An uploaded book is visible only to the account that added it.
+
+### NCERT textbooks
+
+**NCERT textbooks** on the shelf lists the official books for Classes 6–12, in English and Hindi medium. Pick a class and tap **Add to shelf**: Voxera downloads the book from ncert.nic.in one chapter at a time (one request every 1.5 s), cleans up the PDF layout and teaches it like any other textbook. The PDFs are cached in `data/ncert/` and the text in `data/uploads/`. Neither is committed, because NCERT holds the copyright. If ncert.nic.in stops sending PDFs partway through, the chapters already downloaded are kept and the book is marked *more to download*.
 
 ## Tests
 

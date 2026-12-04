@@ -1,15 +1,20 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, PanelLeft, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, GraduationCap, ListOrdered, Maximize2, MoreHorizontal, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BookSidebar } from "@/components/BookSidebar";
 import { Drawer, useMedia } from "@/components/Drawer";
 import { AssistantDock } from "@/components/AssistantDock";
 import { BookPages } from "@/components/BookPages";
-import { LogoMark } from "@/components/Logo";
+import { Button, cx, SegmentedTabs, SheetHeader } from "@/components/ui";
 import { Notebook } from "@/components/Notebook";
+import { ChapterPdf, cleanLessonTitle, LessonPicker, lessonNumber, ncertLessons, OriginalPages } from "@/components/OriginalPages";
+import { useNcertAdded } from "@/components/NcertLibrary";
 import { StudyNotes } from "@/components/StudyNotes";
 import { DrillCard } from "@/components/DrillCard";
+import { TeachingBoard } from "@/components/teach/TeachingBoard";
+import { findNcertBook } from "@/lib/ncert/catalog";
+import { TEACH_SUBJECTS } from "@/lib/teach/types";
 import { TranslationPanel } from "@/components/TranslationPanel";
 import { SearchPanel } from "@/components/SearchPanel";
 import { SettingsMenu } from "@/components/SettingsMenu";
@@ -18,7 +23,6 @@ import { Transcript } from "@/components/Transcript";
 import { useVoxera } from "@/hooks/useVoxera";
 import { nextStart } from "@/lib/book/tools";
 import type { Book } from "@/lib/book/types";
-import { describePosition } from "@/lib/context/manager";
 import { findLanguage, LANGUAGES } from "@/lib/languages";
 import { loadCaptions, saveCaptions } from "@/lib/captions";
 import { loadTextSize, saveTextSize, scaleOf } from "@/lib/textSize";
@@ -33,6 +37,17 @@ import { loadVoiceFocus, saveVoiceFocus } from "@/lib/voiceFocus";
 import type { Provider } from "@/lib/voice/types";
 
 const DRAWER_KEY = "voxera:conversation-open";
+const VIEW_KEY = "voxera:reader-view";
+
+type ReaderView = "book" | "text";
+
+function loadView(): ReaderView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "text" ? "text" : "book";
+  } catch {
+    return "book";
+  }
+}
 const SIDEBAR_KEY = "voxera:book-sidebar";
 
 function loadSidebar(): boolean {
@@ -54,14 +69,6 @@ function loadDrawer(): boolean {
   }
 }
 
-const PROMPTS = [
-  "Continue where we stopped",
-  "Who are the main characters so far?",
-  "What has happened so far?",
-];
-
-const STUDY_PROMPTS = ["Continue where we stopped", "Explain this lesson simply", "Quiz me on this lesson", "Flashcards for key words", "Test me on the whole book", "Revise my weak topics"];
-
 function wordAt(text: string, offset: number): string {
   const isWord = (ch: string) => /[\p{L}\p{M}\p{N}'’-]/u.test(ch);
   let start = Math.min(Math.max(0, offset), text.length - 1);
@@ -73,6 +80,14 @@ function wordAt(text: string, offset: number): string {
 }
 
 const STATS_TICK_S = 15;
+
+// SearchPanel, Notebook and SettingsMenu hide their trigger labels on phones; these selectors
+// depend on their `div > button > span` trigger markup and must change with it.
+const PHONE_TOOLBAR = cx(
+  "max-sm:ml-0 max-sm:basis-full max-sm:gap-0.5 max-sm:*:flex-1",
+  "max-sm:[&>div>button]:w-full max-sm:[&>div>button]:flex-col max-sm:[&>div>button]:gap-0.5 max-sm:[&>div>button]:px-1 max-sm:[&>div>button]:py-1 max-sm:[&>div>button]:text-xs",
+  "max-sm:[&>div>button>span]:not-sr-only max-sm:[&>div>button>span]:inline",
+);
 
 function quickReplies(language: string | null, reading: boolean, started: boolean, study = false): string[] {
   if (reading) return study ? ["Explain simply", "Give an everyday example", "Continue reading"] : ["Explain that", "Continue reading", "Recap so far"];
@@ -99,6 +114,11 @@ interface SessionProps {
 export function BookSession({ bookId, onExit, ...rest }: SessionProps & { bookId: string; openAt?: number }) {
   const [book, setBook] = useState<Book | null>(null);
   const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  useNcertAdded((id) => {
+    if (id === bookId) setVersion((n) => n + 1);
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -114,20 +134,16 @@ export function BookSession({ bookId, onExit, ...rest }: SessionProps & { bookId
     return () => {
       cancelled = true;
     };
-  }, [bookId]);
+  }, [bookId, version]);
 
   if (failed) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="font-serif text-2xl text-ink">This book could not be opened.</p>
-        <p className="text-sm text-muted">Check that the server is running, then try again.</p>
-        <button
-          type="button"
-          onClick={onExit}
-          className="mt-2 flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink transition hover:border-violet hover:text-violet"
-        >
-          <ArrowLeft size={15} /> Back to the library
-        </button>
+      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="font-display text-2xl font-semibold text-ink">This book could not be opened.</p>
+        <p className="text-base text-muted">Check your internet connection, then try again.</p>
+        <Button variant="secondary" onClick={onExit} icon={<ArrowLeft size={18} aria-hidden />} className="mt-2">
+          Back to books
+        </Button>
       </div>
     );
   }
@@ -151,6 +167,7 @@ function Session({
   const wideLayout = useMedia(WIDE);
   const [sidebar, setSidebarState] = useState(loadSidebar);
   const [sideDrawer, setSideDrawer] = useState(false);
+  const [moreTools, setMoreTools] = useState(false);
   const closeSideDrawer = useCallback(() => setSideDrawer(false), []);
   const [visibleChapter, setVisibleChapter] = useState(0);
   const setSidebar = (open: boolean) => {
@@ -174,6 +191,45 @@ function Session({
   const [speed, setSpeed] = useState(loadSpeed);
   const [translating, setTranslating] = useState<number | null>(null);
   const [notesFor, setNotesFor] = useState<number | null>(null);
+  const [pagesFor, setPagesFor] = useState<number | null>(null);
+  const [view, setViewState] = useState<ReaderView>(loadView);
+  const [textStart, setTextStart] = useState<number | undefined>(undefined);
+  const chapterOf = (chunk: number) => book.chunks[chunk]?.chapterIndex ?? book.chapters[0]?.index ?? 0;
+  const tutorChapter = chapterOf(v.ctx.position);
+  const focusKey = v.focus ? v.focus.n : -1;
+  const [follow, setFollow] = useState(() => ({
+    tutor: tutorChapter,
+    focus: focusKey,
+    chapter: v.focus ? chapterOf(v.focus.chunk) : tutorChapter,
+  }));
+  if (follow.tutor !== tutorChapter || follow.focus !== focusKey) {
+    const chapter = follow.focus !== focusKey && v.focus ? chapterOf(v.focus.chunk) : tutorChapter;
+    setFollow({ tutor: tutorChapter, focus: focusKey, chapter });
+  }
+  const ncertBook = book.ncert ? { ...book, ncert: book.ncert } : null;
+  const teachable = Boolean(book.ncert && TEACH_SUBJECTS.includes(findNcertBook(book.ncert.code)?.subject ?? ""));
+  const [teaching, setTeaching] = useState(false);
+  const showBook = ncertBook !== null && view === "book";
+  const setView = (next: ReaderView) => {
+    if (next === "book" && view !== "book") setFollow((f) => ({ ...f, chapter: visibleChapter }));
+    if (next === "text" && view !== "text") {
+      const target = book.chapters.find((c) => c.index === follow.chapter);
+      setTextStart(target && follow.chapter !== tutorChapter ? target.firstChunk : undefined);
+    }
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {}
+  };
+  const openLessonAt = (chunk: number) => {
+    v.notePlace(chunk, null);
+    v.focusOn(chunk, true);
+  };
+  const pickLesson = (index: number) => {
+    const target = book.chapters.find((c) => c.index === index);
+    setFollow((f) => ({ ...f, chapter: index }));
+    if (target) openLessonAt(target.firstChunk);
+  };
   const live = v.status !== "idle" && v.status !== "connecting";
   const otherLanguage =
     v.ctx.language && v.ctx.language !== book.language
@@ -190,8 +246,8 @@ function Session({
   }, [speed]);
 
   useEffect(() => {
-    void fetch("/api/warm", { method: "POST" }).catch(() => {});
-  }, []);
+    void fetch("/api/warm", { method: "POST", body: JSON.stringify({ engine }) }).catch(() => {});
+  }, [engine]);
 
   useEffect(() => {
     if (!live) return;
@@ -288,111 +344,143 @@ function Session({
     const fresh = lastEntry.text.slice(captionsFrom.offset).replace(/^\S*\s*/, "");
     return fresh ? { ...lastEntry, text: fresh } : null;
   })();
-  const activeTopic = v.ctx.topics.find((t) => t.id === v.ctx.activeTopicId);
+  const shownChapter = showBook ? follow.chapter : visibleChapter;
+  const lessonIndex = Math.max(0, book.chapters.findIndex((c) => c.index === shownChapter));
+  const reading = showBook && v.speaking ? book.chunks[v.speaking.chunk]?.text : undefined;
+  const lesson = book.chapters[lessonIndex];
+  const lessonNo = lessonNumber(book, lessonIndex);
+  const lessonTotal = ncertLessons(book).total;
+  const lessonsOpen = wideLayout ? sidebar : sideDrawer;
+  const { teachSay, teachNote, teachListen } = v;
+  const teachVoice = useMemo(() => ({ live, say: teachSay, note: teachNote, listen: teachListen }), [live, teachSay, teachNote, teachListen]);
+  const teachLang = (v.ctx.language ?? book.language) === "Hindi" ? "hi" : "en";
 
   return (
     <div className="flex h-full flex-col">
-      <header className="relative flex items-center justify-between gap-2 border-b border-line px-2 py-2.5 transition-colors sm:gap-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-          <button
-            type="button"
+      <header className="relative z-20 border-b border-line/70 bg-surface/95 backdrop-blur-sm">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 py-1.5 sm:gap-x-3 sm:px-4 sm:py-2 lg:px-5">
+          <Button
+            variant="ghost"
             onClick={onExit}
-            aria-label="Back to the library"
-            title="Back to the library"
-            className="rounded-full p-2 text-ink transition hover:bg-soft active:scale-95"
+            title="Back to books"
+            aria-label="Back to books"
+            icon={<ArrowLeft size={20} aria-hidden />}
+            className="px-2.5 text-muted hover:text-ink max-sm:w-11 max-sm:px-0 sm:px-3"
           >
-            <ArrowLeft size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            aria-label="Contents and saved lines"
-            aria-expanded={wideLayout ? sidebar : sideDrawer}
-            title="Contents and saved lines"
-            className={`rounded-full p-2 transition hover:bg-soft active:scale-95 ${
-              (wideLayout ? sidebar : sideDrawer) ? "text-violet" : "text-ink"
-            }`}
-          >
-            <PanelLeft size={18} />
-          </button>
-          <LogoMark size={28} className="hidden shrink-0 xl:block" />
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <span lang={book.lang} className="truncate font-serif text-base text-ink">{book.title}</span>
-            </div>
-            <div className="truncate text-xs text-muted">
-              {book.author} · {describePosition(v.ctx, book).replace("The listener has", "You have")}
-              {activeTopic ? ` · Topic: ${activeTopic.title}` : ""}
-            </div>
+            <span className="max-sm:sr-only">Back</span>
+          </Button>
+          <span aria-hidden className="h-8 w-px bg-line max-sm:hidden" />
+          <div className="min-w-0 flex-1 sm:basis-48">
+            <h1 lang={book.lang} className="font-display truncate text-[1.0625rem] font-semibold leading-tight text-ink sm:text-xl">
+              {book.title}
+            </h1>
+            {lesson && (
+              <p className="mt-0.5 truncate text-[0.8125rem] text-muted sm:text-sm">
+                <span className="font-semibold text-violet-strong">
+                  Lesson {lessonNo} of {lessonTotal}
+                </span>
+                <span className={cx(ncertBook && "max-sm:hidden")}>
+                  <span aria-hidden className="mx-1.5 text-line">
+                    ●
+                  </span>
+                  <span lang={book.lang}>{cleanLessonTitle(lesson.title)}</span>
+                </span>
+              </p>
+            )}
           </div>
-        </div>
+          <Button
+            variant="ghost"
+            onClick={() => setMoreTools((o) => !o)}
+            aria-expanded={moreTools}
+            aria-label={moreTools ? "Hide tools" : "More tools: Search, Notes, Settings"}
+            title={moreTools ? "Hide tools" : "Search, Notes and Settings"}
+            icon={moreTools ? <X size={20} aria-hidden /> : <MoreHorizontal size={22} aria-hidden />}
+            className={cx("w-11 px-0 text-muted hover:text-ink sm:hidden", moreTools && "bg-violet-soft text-violet-strong")}
+          />
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} />
-          <Notebook
-            book={book}
-            furthestRead={v.ctx.furthestRead}
-            language={insightLanguage}
-            bookmarks={v.ctx.bookmarks ?? []}
-            checks={v.ctx.checks ?? []}
-            learner={v.ctx.learner ?? null}
-            onListen={(title, text) => listenTo(`summary of ${title}`, text)}
-            onOpenPassage={v.showPassage}
-            onDeleteBookmark={v.deleteBookmark}
-            onNotes={setNotesFor}
-            onQuiz={(chapter) => v.beginDrill("quiz", chapter)}
-            onCards={(chapter) => v.beginDrill("cards", chapter)}
-            onTest={() => v.beginDrill("test", 0)}
-            onRevise={() => v.beginDrill("revise", 0)}
-            doubts={v.ctx.doubts ?? []}
-            tests={v.ctx.tests ?? []}
-          />
-          <SettingsMenu
-            textSize={textSize}
-            level={v.ctx.level}
-            spoilerGuard={v.ctx.spoilerGuard}
-            guided={v.ctx.guided}
-            answerLength={v.ctx.answerLength ?? "brief"}
-            pace={v.ctx.pace ?? "normal"}
-            onAnswerLength={v.setAnswerLength}
-            speed={speed}
-            onSpeed={(value) => {
-              setSpeed(value);
-              saveSpeed(value);
-            }}
-            kids={v.ctx.kids ?? false}
-            onKids={v.setKids}
-            onPace={v.setPace}
-            onGuided={v.setGuided}
-            onTextSize={(value) => {
-              setTextSize(value);
-              saveTextSize(value);
-            }}
-            onLevel={v.setLevel}
-            onSpoilerGuard={v.setSpoilerGuard}
-            onReset={v.resetConversation}
-            engine={engine}
-            engines={engines}
-            onEngine={onEngine}
-            voiceFocus={voiceFocus}
-            onVoiceFocus={(value) => {
-              setFocus(value);
-              saveVoiceFocus(value);
-            }}
-          />
-          <ShortcutsHelp />
+          <div
+            role="toolbar"
+            aria-label="Reading tools"
+            className={cx("ml-auto flex shrink-0 items-center gap-0.5", moreTools ? PHONE_TOOLBAR : "max-sm:hidden")}
+          >
+            <Button
+              variant="ghost"
+              onClick={toggleSidebar}
+              title="List of lessons"
+              aria-expanded={lessonsOpen}
+              icon={<ListOrdered size={20} aria-hidden />}
+              className={cx("px-2.5 max-sm:hidden sm:px-3", lessonsOpen && "bg-violet-soft text-violet-strong hover:bg-violet-soft hover:text-violet-strong")}
+            >
+              Lessons
+            </Button>
+            <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} />
+            <Notebook
+              book={book}
+              furthestRead={v.ctx.furthestRead}
+              language={insightLanguage}
+              bookmarks={v.ctx.bookmarks ?? []}
+              checks={v.ctx.checks ?? []}
+              learner={v.ctx.learner ?? null}
+              onListen={(title, text) => listenTo(`summary of ${title}`, text)}
+              onOpenPassage={v.showPassage}
+              onDeleteBookmark={v.deleteBookmark}
+              onNotes={setNotesFor}
+              onQuiz={(chapter) => v.beginDrill("quiz", chapter)}
+              onCards={(chapter) => v.beginDrill("cards", chapter)}
+              onTest={() => v.beginDrill("test", 0)}
+              onRevise={() => v.beginDrill("revise", 0)}
+              doubts={v.ctx.doubts ?? []}
+              tests={v.ctx.tests ?? []}
+            />
+            <SettingsMenu
+              textSize={textSize}
+              level={v.ctx.level}
+              spoilerGuard={v.ctx.spoilerGuard}
+              guided={v.ctx.guided}
+              answerLength={v.ctx.answerLength ?? "brief"}
+              pace={v.ctx.pace ?? "normal"}
+              onAnswerLength={v.setAnswerLength}
+              speed={speed}
+              onSpeed={(value) => {
+                setSpeed(value);
+                saveSpeed(value);
+              }}
+              kids={v.ctx.kids ?? false}
+              onKids={v.setKids}
+              onPace={v.setPace}
+              onGuided={v.setGuided}
+              onTextSize={(value) => {
+                setTextSize(value);
+                saveTextSize(value);
+              }}
+              onLevel={v.setLevel}
+              onSpoilerGuard={v.setSpoilerGuard}
+              onReset={v.resetConversation}
+              engine={engine}
+              engines={engines}
+              onEngine={onEngine}
+              voiceFocus={voiceFocus}
+              onVoiceFocus={(value) => {
+                setFocus(value);
+                saveVoiceFocus(value);
+              }}
+            />
+            <span className="contents [&>div>button]:hidden">
+              <ShortcutsHelp />
+            </span>
+          </div>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
         {wideLayout && sidebar && (
-          <aside aria-label="Book sidebar" className="w-[16.25rem] shrink-0 border-r border-line bg-surface">
+          <aside aria-label="Lessons" className="w-[19rem] shrink-0 border-r border-line/70 bg-surface">
             <BookSidebar
                 book={book}
                 furthestRead={v.ctx.furthestRead}
-                current={visibleChapter}
+                current={shownChapter}
                 bookmarks={v.ctx.bookmarks ?? []}
-                onChapter={(chunk) => v.focusOn(chunk, true)}
+                onChapter={openLessonAt}
                 onPassage={v.showPassage}
                 onClose={() => setSidebar(false)}
                 variant="panel"
@@ -400,14 +488,14 @@ function Session({
           </aside>
         )}
         {!wideLayout && (
-          <Drawer open={sideDrawer} onClose={closeSideDrawer} label="Book sidebar">
+          <Drawer open={sideDrawer} onClose={closeSideDrawer} label="Lessons">
             <BookSidebar
                 book={book}
                 furthestRead={v.ctx.furthestRead}
-                current={visibleChapter}
+                current={shownChapter}
                 bookmarks={v.ctx.bookmarks ?? []}
                 onChapter={(chunk) => {
-                  v.focusOn(chunk, true);
+                  openLessonAt(chunk);
                   closeSideDrawer();
                 }}
                 onPassage={(chunk) => {
@@ -420,7 +508,65 @@ function Session({
           </Drawer>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 px-6 pt-3 sm:px-16">
+          {ncertBook && (
+            <div className="flex items-center gap-2 px-2 py-2 sm:gap-3 sm:px-4 lg:px-5">
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-expanded={lessonsOpen}
+                aria-label={`Lesson ${lessonNo} of ${lessonTotal}: ${lesson ? cleanLessonTitle(lesson.title) : ""}. Show all lessons`}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[22px] border border-line/80 bg-surface py-1 pl-3 pr-2.5 text-left shadow-raise transition-colors hover:border-violet/50 sm:hidden"
+              >
+                <ListOrdered size={18} aria-hidden className="shrink-0 text-violet-strong" />
+                <span lang={book.lang} className={cx("line-clamp-2 min-w-0 flex-1 text-[0.875rem] font-semibold leading-tight text-ink", teachable && "max-[480px]:hidden")}>
+                  {lesson ? cleanLessonTitle(lesson.title) : "Lessons"}
+                </span>
+                {teachable && <span className="min-w-0 flex-1 whitespace-nowrap text-[0.875rem] font-semibold text-ink min-[481px]:hidden">Lesson {lessonNo}</span>}
+                <ChevronDown size={18} aria-hidden className="shrink-0 text-muted" />
+              </button>
+              <LessonPicker book={book} chapter={shownChapter} onChapter={pickLesson} className="min-w-0 flex-1 max-sm:hidden sm:max-w-lg" />
+              <SegmentedTabs
+                label="Show the book as"
+                value={view}
+                onChange={setView}
+                className="ml-auto shrink-0 [&_[aria-checked=true]]:text-violet-strong [&_[aria-checked=true]]:ring-violet/35"
+                options={[
+                  { value: "book", label: "Book", title: "The original NCERT pages", icon: <BookOpen size={16} aria-hidden className="max-sm:hidden" /> },
+                  { value: "text", label: "Text", title: "Plain text that highlights each word as it is read", icon: <AlignLeft size={16} aria-hidden className="max-sm:hidden" /> },
+                ]}
+              />
+              {teachable && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setTeaching((t) => !t)}
+                  aria-pressed={teaching}
+                  title="A teacher's board that explains this lesson step by step"
+                  icon={<GraduationCap size={18} aria-hidden />}
+                  className={cx("shrink-0 px-2.5 sm:px-3", teaching ? "bg-violet-soft text-violet-strong hover:bg-violet-soft" : "text-muted hover:text-ink")}
+                >
+                  Teach me
+                </Button>
+              )}
+              {showBook && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setPagesFor(follow.chapter)}
+                  title="Show the pages full screen"
+                  aria-label="Full screen"
+                  icon={<Maximize2 size={18} aria-hidden />}
+                  className="shrink-0 px-2.5 text-muted hover:text-ink max-sm:hidden sm:px-3"
+                >
+                  Full screen
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex min-h-0 flex-1">
+          <div className={cx("flex min-h-0 min-w-0 flex-1 flex-col", teaching && teachable && "max-lg:hidden")}>
+          {showBook && ncertBook ? (
+            <ChapterPdf book={ncertBook} chapter={follow.chapter} className="min-h-0 flex-1" />
+          ) : (
+          <div className={cx("min-h-0 flex-1 px-3 pb-3 sm:px-6 lg:px-20", !ncertBook && "pt-3")}>
             <BookPages
               book={book}
               cited={v.cited}
@@ -435,8 +581,36 @@ function Session({
               onAsk={v.askAboutPassage}
               onChapter={setVisibleChapter}
               onExtra={onExtra}
+              startChunk={textStart}
             />
           </div>
+          )}
+          </div>
+          {teaching && teachable && book.ncert && (
+            <aside aria-label="Teach me" className="flex min-h-0 w-full flex-col lg:w-[30rem] lg:shrink-0 lg:border-l lg:border-line/70">
+              <TeachingBoard code={book.ncert.code} lesson={lessonNo} lang={teachLang} voice={teachVoice} onClose={() => setTeaching(false)} />
+            </aside>
+          )}
+          </div>
+          {reading && v.speaking && !(teaching && teachable && !wideLayout) && (
+            <div className="mx-2 mb-2 flex items-center gap-2 rounded-btn bg-speak px-3 py-1.5 shadow-raise sm:mx-4 sm:px-4 lg:mx-5">
+              <p lang={book.lang} className="line-clamp-2 min-w-0 flex-1 text-sm text-speak-ink sm:text-base">
+                <span className="mr-1.5 font-semibold">Reading:</span>
+                {v.speaking.word ? (
+                  <>
+                    {reading.slice(v.speaking.start, v.speaking.word.start)}
+                    <mark className="rounded bg-violet px-0.5 text-on-accent">{reading.slice(v.speaking.word.start, v.speaking.word.end)}</mark>
+                    {reading.slice(v.speaking.word.end, v.speaking.end)}
+                  </>
+                ) : (
+                  reading.slice(v.speaking.start, v.speaking.end)
+                )}
+              </p>
+              <Button variant="ghost" size="sm" onClick={() => setView("text")} className="shrink-0">
+                Show in text
+              </Button>
+            </div>
+          )}
 
           <AssistantDock
             status={v.status}
@@ -451,7 +625,7 @@ function Session({
             }}
             message={v.error ?? v.notice}
             isError={Boolean(v.error)}
-            replies={v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0, book.kind === "textbook")}
+            replies={teaching && teachable && !wideLayout ? [] : v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0, book.kind === "textbook")}
             onDismissMessage={v.dismissMessage}
             language={v.ctx.language ?? ""}
             getLevel={v.getLevel}
@@ -475,32 +649,22 @@ function Session({
         {drawer && (
           <button
             type="button"
-            aria-label="Close conversation"
+            aria-label="Close chat"
             onClick={() => setDrawer(false)}
             className="fixed inset-0 z-30 cursor-default bg-[rgb(var(--shade)/0.35)] lg:hidden"
           />
         )}
         <aside
-          aria-label="Conversation"
+          aria-label="Chat with the teacher"
           inert={!drawer}
-          className={`fixed inset-x-0 bottom-0 z-40 h-[70dvh] overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-pop transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-auto lg:shrink-0 lg:translate-y-0 lg:rounded-none lg:border-t-0 lg:shadow-none lg:transition-[width] ${
-            drawer ? "translate-y-0 lg:w-[25rem] lg:border-l" : "pointer-events-none translate-y-full lg:w-0"
+          className={`fixed inset-x-0 bottom-0 z-40 h-[70dvh] overflow-hidden rounded-t-[22px] border-t border-line/70 bg-surface shadow-pop transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-auto lg:shrink-0 lg:translate-y-0 lg:rounded-none lg:border-t-0 lg:shadow-none lg:transition-[width] ${
+            drawer ? "translate-y-0 lg:w-[25rem] lg:border-l lg:border-line/70" : "pointer-events-none translate-y-full lg:w-0"
           }`}
         >
           <div className="flex h-full flex-col lg:w-[25rem]">
             <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line lg:hidden" />
-            <div className="flex items-center justify-between border-b border-line px-5 py-3">
-              <h2 className="text-sm font-medium text-ink">Conversation</h2>
-              <button
-                type="button"
-                onClick={() => setDrawer(false)}
-                aria-label="Close conversation"
-                className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <SheetHeader title="Chat with the teacher" hint="Everything you and the teacher said" onClose={() => setDrawer(false)} />
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
               <Transcript
                 entries={v.entries}
                 onOpenPassage={(chunk) => {
@@ -509,39 +673,27 @@ function Session({
                 }}
               />
             </div>
-            <div className="border-t border-line px-5 py-4">
-              <div className="mb-3 flex flex-wrap gap-2">
-                {(book.kind === "textbook" ? STUDY_PROMPTS : PROMPTS).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => v.sendText(p, { detect: true })}
-                    disabled={v.status === "connecting"}
-                    className="rounded-full border border-line px-3 py-1.5 text-xs text-ink/80 transition hover:border-violet hover:text-violet disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
+            <div className="border-t border-line px-4 py-3 sm:px-5 lg:hidden">
               <form onSubmit={submit} className="flex items-center gap-2">
                 <input
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={2000}
-                  placeholder="Type a question about the book"
-                  aria-label="Type a question"
-                  className="min-w-0 flex-1 rounded-full border border-line bg-soft px-4 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-muted focus:border-violet focus:bg-surface"
+                  placeholder="Type your doubt here"
+                  aria-label="Ask a doubt"
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-soft px-4 text-base text-ink transition-colors placeholder:text-muted focus:border-violet focus:bg-surface"
                 />
                 <button
                   type="submit"
                   disabled={!draft.trim() || v.status === "connecting"}
                   aria-label="Send"
-                  className="rounded-full bg-violet p-2.5 text-on-accent transition hover:bg-violet-strong active:scale-95 disabled:opacity-40"
+                  title="Send"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-violet text-on-accent transition hover:bg-violet-strong active:scale-95 disabled:opacity-40"
                 >
-                  <ArrowUp size={16} />
+                  <ArrowUp size={20} aria-hidden />
                 </button>
               </form>
-              <p className="mt-2 text-[11px] text-muted">Typed questions are answered aloud.</p>
+              <p className="mt-2 text-sm text-muted">The teacher answers out loud.</p>
             </div>
           </div>
         </aside>
@@ -560,6 +712,9 @@ function Session({
             v.beginDrill(d.kind, d.items[0]?.chapter ?? 0, d.kind === "quiz" || d.kind === "cards" ? d.items : undefined);
           }}
         />
+      )}
+      {pagesFor !== null && book.ncert && (
+        <OriginalPages book={{ ...book, ncert: book.ncert }} chapter={pagesFor} onChapter={setPagesFor} onClose={() => setPagesFor(null)} />
       )}
       {notesFor !== null && (
         <StudyNotes
@@ -599,39 +754,30 @@ function Session({
 function BookSkeleton({ onExit }: { onExit: () => void }) {
   return (
     <div className="flex h-full flex-col" aria-busy="true" aria-label="Opening the book">
-      <header className="flex items-center gap-3 border-b border-line px-2 py-2.5 sm:px-6">
-        <button
-          type="button"
-          onClick={onExit}
-          aria-label="Back to the library"
-          className="rounded-full p-2 text-ink transition hover:bg-soft"
-        >
-          <ArrowLeft size={18} />
-        </button>
+      <header className="flex items-center gap-3 border-b border-line/70 bg-surface px-2 py-2 sm:px-4 lg:px-5">
+        <Button variant="ghost" onClick={onExit} title="Back to books" icon={<ArrowLeft size={20} aria-hidden />} className="px-2.5 text-muted hover:text-ink sm:px-3">
+          Back
+        </Button>
         <div className="flex flex-col gap-2">
           <div className="skeleton h-4 w-48 rounded-full" />
-          <div className="skeleton h-3 w-72 max-w-[60vw] rounded-full" />
+          <div className="skeleton h-3 w-64 max-w-[55vw] rounded-full" />
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col px-6 pb-6 pt-3 sm:px-16">
-        <div className="mx-auto mb-2.5 flex w-full max-w-5xl items-center justify-between">
-          <div className="skeleton h-12 w-56 rounded-2xl" />
-          <div className="skeleton h-6 w-28 rounded-full" />
-        </div>
+        <p className="mx-auto mb-3 w-full max-w-5xl text-base text-muted">Opening the book…</p>
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 overflow-hidden rounded-lg border border-paper-line bg-paper shadow-spread">
           {[0, 1].map((side) => (
-            <div key={side} className={`flex-1 px-11 pt-14 ${side ? "border-l border-paper-line max-lg:hidden" : ""}`}>
+            <div key={side} className={`flex-1 px-5 pt-14 lg:px-11 ${side ? "border-l border-paper-line max-lg:hidden" : ""}`}>
               {Array.from({ length: 9 }, (_, i) => (
                 <div
                   key={i}
-                  className="skeleton mb-4 h-3.5 rounded-full"
+                  className="skeleton mb-5 h-4 rounded-full"
                   style={{ width: `${i % 4 === 3 ? 62 : 92 - ((i * 7) % 12)}%`, animationDelay: `${i * 60}ms` }}
                 />
               ))}
             </div>
           ))}
         </div>
-        <div className="mx-auto mt-6 skeleton size-[76px] rounded-full" />
       </div>
     </div>
   );

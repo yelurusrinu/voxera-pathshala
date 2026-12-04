@@ -1,16 +1,9 @@
 import { GEMINI_LIVE_MODEL, GEMINI_LIVE_VOICE, GEMINI_TOKEN_URL, LOCAL_LLM, LOCAL_VOICE_URL, MAX_INSTRUCTIONS_CHARS } from "@/lib/realtime/config";
 import { geminiKey, voiceEngine } from "@/lib/realtime/keys";
+import { readJson } from "@/lib/server/body";
+import { crossOrigin, requireUser, sameOrigin } from "@/lib/server/session";
+import { refund, spend } from "@/lib/server/usage";
 import type { SessionGrant } from "@/lib/voice/types";
-
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).host === request.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 function fail(code: string, error: string, status: number) {
   return Response.json({ code, error }, { status });
@@ -28,6 +21,7 @@ async function mintGemini(apiKey: string): Promise<Response> {
         expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
         newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
       }),
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
     return fail("network", "Could not reach Gemini.", 502);
@@ -42,16 +36,26 @@ async function mintGemini(apiKey: string): Promise<Response> {
 }
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return fail("forbidden", "Cross-origin requests are not allowed.", 403);
+  if (!sameOrigin(request)) return crossOrigin();
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
 
-  const body = (await request.json().catch(() => null)) as { instructions?: unknown; provider?: unknown } | null;
+  const raw = await readJson(request, 64 * 1024);
+  if (raw instanceof Response) return raw;
+  const body = raw as { instructions?: unknown; provider?: unknown } | null;
   const instructions = typeof body?.instructions === "string" ? body.instructions : "";
   if (!instructions || instructions.length > MAX_INSTRUCTIONS_CHARS) {
     return fail("bad_request", "Invalid session instructions.", 400);
   }
 
   const wanted = body?.provider === "local" || body?.provider === "gemini" ? body.provider : voiceEngine();
-  if (wanted === "gemini" && geminiKey()) return mintGemini(geminiKey()!);
+  const limited = await spend(user.id, "voice");
+  if (limited) return limited;
+  if (wanted === "gemini" && geminiKey()) {
+    const res = await mintGemini(geminiKey()!);
+    if (!res.ok) await refund(user.id, "voice");
+    return res;
+  }
   const grant: SessionGrant = { provider: "local", token: LOCAL_VOICE_URL, model: LOCAL_LLM, voice: "indic-parler-tts" };
   return Response.json(grant);
 }

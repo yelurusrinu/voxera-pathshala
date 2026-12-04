@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { SheetHeader } from "@/components/ui";
 
 const FOCUSABLE = "button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
 
@@ -20,11 +21,15 @@ export function Drawer({
   open,
   onClose,
   label,
+  title,
+  side = "left",
   children,
 }: {
   open: boolean;
   onClose: () => void;
   label: string;
+  title?: React.ReactNode;
+  side?: "left" | "right";
   children: React.ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -69,15 +74,20 @@ export function Drawer({
         tabIndex={-1}
         aria-label="Close"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-[rgb(var(--shade)/0.4)] backdrop-blur-[2px] animate-[fade-in_160ms_ease-out]"
+        className="absolute inset-0 cursor-default bg-[rgb(var(--shade)/0.42)] backdrop-blur-[2px] animate-[fade-in_160ms_ease-out]"
       />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] animate-[drawer-in_220ms_cubic-bezier(0.2,0.7,0.2,1)] flex-col border-r border-line bg-surface shadow-pop"
+        className={`absolute inset-y-0 flex w-[min(22rem,88vw)] flex-col overflow-hidden bg-surface shadow-pop ${
+          side === "left"
+            ? "left-0 animate-[drawer-in_240ms_cubic-bezier(0.2,0.7,0.2,1)] rounded-r-[22px]"
+            : "right-0 animate-[drawer-in-right_240ms_cubic-bezier(0.2,0.7,0.2,1)] rounded-l-[22px]"
+        }`}
       >
+        {title !== undefined && <SheetHeader title={title} onClose={onClose} />}
         {children}
       </div>
     </div>

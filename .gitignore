@@ -50,3 +50,8 @@ next-env.d.ts
 # python bytecode
 __pycache__/
 *.pyc
+
+# NCERT PDFs and imported texts stay on this computer
+/data/ncert/
+/data/uploads/
+/data/teach/

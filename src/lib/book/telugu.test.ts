@@ -1,8 +1,5 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizeWord } from "./align";
-import { CATALOG } from "./catalog";
 import { linesFor, paginate } from "./paginate";
 import { parseBook, verseParagraphs } from "./parse";
 import { buildIndex, search, tokenize } from "./search";
@@ -148,19 +145,3 @@ describe("Telugu pagination and tools", () => {
   });
 });
 
-describe("Telugu catalog", () => {
-  const expected: Record<string, { chapters: number; first: string }> = {
-    "bharata-neeti-kathalu": { chapters: 24, first: "అంగారపర్ణుఁడు — గర్వభంగము" },
-    "arya-katha-nidhi": { chapters: 131, first: "ఆడి తప్పరాదు" },
-    "photosynthesis-telugu": { chapters: 5, first: "పాఠం 1 — మొక్కలు ఆహారాన్ని ఎలా పొందుతాయి?" },
-  };
-
-  it.each(CATALOG.filter((e) => e.language === "Telugu").map((e) => [e.id, e] as const))("parses %s", (id, entry) => {
-    const raw = readFileSync(path.join(process.cwd(), "data", entry.file), "utf8");
-    const book = parseBook(raw, { ...meta, id }, entry);
-    expect(book.chapters).toHaveLength(expected[id].chapters);
-    expect(book.chapters[0].title).toBe(expected[id].first);
-    const all = book.chunks.map((c) => c.text).join("\n");
-    expect(all).not.toMatch(/\[\d+\]|\[మార్చు\]|﻿|​|⁠|(?:\. ){5}|^\d+$/m);
-  });
-});

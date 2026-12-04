@@ -1,6 +1,9 @@
 import { loadBook } from "@/lib/book/store";
 import { readPassage, searchBook, type ReadFrom, type ReadingState } from "@/lib/book/tools";
+import { readJson } from "@/lib/server/body";
 import { isServerTool } from "@/lib/realtime/tools";
+import { crossOrigin, requireUser, sameOrigin } from "@/lib/server/session";
+import { spend } from "@/lib/server/usage";
 
 function parseState(raw: unknown): ReadingState | null {
   if (!raw || typeof raw !== "object") return null;
@@ -17,7 +20,12 @@ function parseState(raw: unknown): ReadingState | null {
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as
+  if (!sameOrigin(request)) return crossOrigin();
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
+  const raw = await readJson(request, 64 * 1024);
+  if (raw instanceof Response) return raw;
+  const body = raw as
     | { bookId?: unknown; name?: unknown; args?: unknown; state?: unknown }
     | null;
   const state = parseState(body?.state);
@@ -28,8 +36,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid tool request." }, { status: 400 });
   }
 
-  const loading = loadBook(body.bookId);
+  const loading = loadBook(body.bookId, user.id);
   if (!loading) return Response.json({ error: "No such book." }, { status: 404 });
+  const limited = await spend(user.id, "tool");
+  if (limited) return limited;
 
   let deps;
   try {

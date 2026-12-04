@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookSession } from "@/components/BookSession";
 import { Catalog } from "@/components/Catalog";
-import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import type { CatalogItem } from "@/lib/book/types";
 import { ENGINE, loadEngine, saveEngine } from "@/lib/engine";
 import type { Provider } from "@/lib/voice/types";
@@ -74,7 +73,6 @@ export function VoxeraApp() {
 
   return (
     <Catalog
-      sidebarFooter={<ProfileSwitcher />}
       books={books}
       error={error}
       language={language}

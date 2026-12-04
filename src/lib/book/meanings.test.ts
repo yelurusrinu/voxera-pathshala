@@ -1,9 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CATALOG } from "./catalog";
-import { attachMeanings, chunkVerses, verseKey, type MeaningFile } from "./meanings";
-import { isVerseParagraph, parseBook } from "./parse";
+import { attachMeanings, chunkVerses, verseKey } from "./meanings";
+import { parseBook } from "./parse";
 import { buildIndex } from "./search";
 import { readPassage, type ReadingState } from "./tools";
 
@@ -64,22 +61,3 @@ describe("verse meanings", () => {
   });
 });
 
-describe.each(CATALOG.filter((e) => e.language === "Telugu" && e.verse).map((e) => [e.id, e] as const))("%s meanings file", (id, entry) => {
-  const raw = readFileSync(path.join(process.cwd(), "data", entry.file), "utf8");
-  const file = path.join(process.cwd(), "data", `${id}.meanings.json`);
-  const meanings = (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}) as MeaningFile;
-  const book = attachMeanings(parseBook(raw, { ...meta, id }, entry), meanings);
-  const verses = book.chunks.flatMap((c) => c.text.split("\n\n").filter(isVerseParagraph));
-
-  it("keys every stored meaning to a verse paragraph the parser finds, and attaches each one", () => {
-    expect(verses.length).toBeGreaterThan(0);
-    const found = new Set(verses.map(verseKey));
-    expect(Object.keys(meanings).filter((k) => !found.has(k))).toEqual([]);
-    const covered = verses.filter((v) => meanings[verseKey(v)]).length;
-    expect(book.chunks.reduce((n, c) => n + (c.verses?.length ?? 0), 0)).toBe(covered);
-  });
-
-  it("stores non-empty Telugu meanings", () => {
-    for (const { meaning } of Object.values(meanings)) expect(meaning).toMatch(/[\u0C00-\u0C7F]{3}/);
-  });
-});

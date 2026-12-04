@@ -1,22 +1,29 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  BookCheck,
+  ArrowLeft,
   BookOpen,
   Bookmark,
-  Clock,
-  Flame,
+  ChartNoAxesColumn,
+  HardDriveDownload,
   Library,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   Settings2,
   X,
 } from "lucide-react";
 import type { CatalogItem } from "@/lib/book/types";
+import { coverUrl, plainTitle } from "@/components/Bookshelf";
+import { AccountLink, LogOutButton } from "@/components/AccountRow";
+import { Drawer } from "@/components/Drawer";
 import { LanguageMenu } from "@/components/LanguageMenu";
 import { Logo, LogoMark } from "@/components/Logo";
+import { NcertLibraryDialog, downloadedBooks, useImportBusy } from "@/components/NcertLibrary";
 import { ThemeSegmented } from "@/components/ThemeSwitch";
-import { UploadBook } from "@/components/UploadBook";
+import { IconButton, Spinner, cx } from "@/components/ui";
 import type { Provider } from "@/lib/voice/types";
 
 export interface SavedLine {
@@ -29,153 +36,268 @@ export interface SavedLine {
 }
 
 export interface SidebarData {
-  filters: { value: string; label: string; count: number; lang?: string }[];
-  filter: string;
+  filters?: { value: string; label: string; count: number; lang?: string }[];
+  filter?: string;
   recent: { book: CatalogItem; done: number }[];
   saved: SavedLine[];
-  listening: { streak: number; week: number; chapters: number };
+  listening?: { streak: number; week: number; chapters: number };
 }
 
 type Props = SidebarData & {
   language: string;
   engine: Provider;
   onLanguage: (value: string) => void;
-  onFilter: (value: string) => void;
+  onFilter?: (value: string) => void;
   onOpen: (id: string, chunk?: number) => void;
-  onAdded: (id: string) => void;
-  footer?: React.ReactNode;
+  books: CatalogItem[];
 };
 
-const SECTIONS = [
-  { id: "sb-library", label: "Library", icon: Library },
-  { id: "sb-continue", label: "Continue reading", icon: BookOpen },
-  { id: "sb-saved", label: "Saved lines", icon: Bookmark },
-  { id: "sb-stats", label: "Listening stats", icon: Flame },
-  { id: "sb-settings", label: "Settings", icon: Settings2 },
-];
+type LibraryView = "get" | "mine";
+
+type NavProps = Props & { onSettings: () => void; onLibrary: (view: LibraryView) => void; onNavigate?: () => void };
+
+const SAVED_SHOWN = 3;
+
+function goTo(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function useLibrary(props: Props) {
+  const [view, setView] = useState<LibraryView | null>(null);
+  const dialog = view && (
+    <NcertLibraryDialog
+      key={view}
+      view={view}
+      books={props.books}
+      onClose={() => setView(null)}
+      onOpen={(id) => {
+        setView(null);
+        props.onOpen(id);
+      }}
+    />
+  );
+  return [setView, dialog] as const;
+}
 
 export function HomeSidebar({
   collapsed,
   onCollapse,
   ...props
 }: Props & { collapsed: boolean; onCollapse: (collapsed: boolean) => void }) {
+  const [settings, setSettings] = useState(false);
+  const [openLibrary, library] = useLibrary(props);
+  const busy = useImportBusy();
+  const sheet = (
+    <Drawer open={settings} onClose={() => setSettings(false)} label="Settings" title="Settings" side="right">
+      <SettingsBody {...props} />
+    </Drawer>
+  );
+
   if (collapsed) {
+    const reveal = (id: string) => {
+      onCollapse(false);
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    };
+    const rail = [
+      { label: "My books", icon: Library, run: () => goTo("shelf"), current: true },
+      { label: "Downloaded", icon: HardDriveDownload, run: () => openLibrary("mine") },
+      { label: "Continue", icon: BookOpen, run: () => reveal("sb-continue") },
+      { label: "Saved", icon: Bookmark, run: () => reveal("sb-saved") },
+      { label: "Progress", icon: ChartNoAxesColumn, run: () => goTo("my-progress") },
+    ];
     return (
-      <aside
-        aria-label="Sidebar"
-        className="flex h-full w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-4"
-      >
-        <LogoMark size={34} className="mb-3" />
-        <RailButton label="Expand sidebar" onClick={() => onCollapse(false)}>
-          <PanelLeftOpen size={18} />
-        </RailButton>
-        <div className="my-2 h-px w-8 bg-line" />
-        {SECTIONS.map(({ id, label, icon: Icon }) => (
-          <RailButton
-            key={id}
-            label={label}
-            onClick={() => {
-              onCollapse(false);
-              requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
-            }}
+      <aside aria-label="Menu" className="flex h-full w-[84px] shrink-0 flex-col items-center border-r border-line/70 bg-surface/70 py-4">
+        <LogoMark size={36} />
+        <IconButton label="Show menu" icon={<PanelLeftOpen size={20} />} onClick={() => onCollapse(false)} className="mt-3" />
+        <nav aria-label="Menu" className="mt-4 flex flex-col items-center gap-1">
+          {rail.map(({ label, icon: Icon, run, current }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={run}
+              aria-current={current ? "page" : undefined}
+              className={cx(
+                "flex w-[72px] flex-col items-center gap-1 rounded-btn py-2.5 transition-colors",
+                current ? "bg-violet-soft text-violet-strong" : "text-muted hover:bg-soft hover:text-ink",
+              )}
+            >
+              <Icon size={20} aria-hidden="true" />
+              <span className={cx("text-xs leading-none", current ? "font-semibold" : "font-medium")}>{label}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => openLibrary("get")}
+            aria-haspopup="dialog"
+            className="mt-2 flex w-[72px] flex-col items-center gap-1 rounded-btn py-2.5 text-violet-strong transition-colors hover:bg-violet-soft/60"
           >
-            <Icon size={18} />
-          </RailButton>
-        ))}
+            {busy ? <Spinner size={20} /> : <Plus size={20} aria-hidden="true" />}
+            <span className="text-xs font-semibold leading-none">Get books</span>
+          </button>
+        </nav>
+        <div className="mt-auto flex flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setSettings(true)}
+            aria-haspopup="dialog"
+            className="flex w-[72px] flex-col items-center gap-1 rounded-btn py-2.5 text-muted transition-colors hover:bg-soft hover:text-ink"
+          >
+            <Settings2 size={20} aria-hidden="true" />
+            <span className="text-xs font-medium leading-none">Settings</span>
+          </button>
+          <AccountLink rail />
+          <LogOutButton rail />
+        </div>
+        {sheet}
+        {library}
       </aside>
     );
   }
+
   return (
-    <aside aria-label="Sidebar" className="flex h-full w-[248px] shrink-0 flex-col border-r border-line bg-surface">
-      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-5">
-        <Logo tagline={false} />
-        <button
-          type="button"
-          onClick={() => onCollapse(true)}
-          aria-label="Collapse sidebar"
-          title="Collapse sidebar"
-          className="rounded-full p-2 text-muted transition hover:bg-soft hover:text-ink active:scale-95"
-        >
-          <PanelLeftClose size={17} />
-        </button>
+    <aside aria-label="Menu" className="flex h-full w-[272px] shrink-0 flex-col border-r border-line/70 bg-surface/70">
+      <div className="flex items-center justify-between gap-1 pb-1 pl-5 pr-2 pt-5">
+        <Logo tagline={false} size={30} />
+        <IconButton label="Hide menu" icon={<PanelLeftClose size={20} />} onClick={() => onCollapse(true)} />
       </div>
-      <SidebarBody {...props} />
+      <SidebarNav {...props} onSettings={() => setSettings(true)} onLibrary={openLibrary} />
+      {sheet}
+      {library}
     </aside>
   );
 }
 
 export function SidebarDrawerContent({ onClose, ...props }: Props & { onClose: () => void }) {
+  const [view, setView] = useState<"menu" | "settings">("menu");
+  const [library, setLibrary] = useState<LibraryView | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const layer = anchorRef.current?.closest<HTMLElement>("[role='dialog']")?.parentElement;
+    if (!layer) return;
+    layer.style.transition = "opacity 180ms ease-out";
+    layer.style.opacity = "0";
+    layer.inert = true;
+    return () => {
+      layer.style.transition = "";
+      layer.style.opacity = "";
+      layer.inert = false;
+    };
+  }, [leaving]);
+
+  // Catalog unmounts this with the drawer, so the dialog stays mounted here while the drawer fades out and goes inert.
+  const openLibrary = (next: LibraryView) => {
+    setLeaving(true);
+    timerRef.current = window.setTimeout(() => setLibrary(next), 180);
+  };
+  const libraryDialog =
+    library &&
+    createPortal(
+      <NcertLibraryDialog
+        key={library}
+        view={library}
+        books={props.books}
+        onClose={onClose}
+        onOpen={(id) => {
+          onClose();
+          props.onOpen(id);
+        }}
+      />,
+      document.body,
+    );
+
+  if (view === "settings") {
+    return (
+      <>
+        <div className="flex min-h-16 shrink-0 items-center gap-2 border-b border-line/80 px-2 py-3">
+          <IconButton autoFocus label="Back to menu" icon={<ArrowLeft size={20} />} onClick={() => setView("menu")} />
+          <h2 className="font-display min-w-0 flex-1 truncate text-xl font-semibold text-ink">Settings</h2>
+          <IconButton label="Close menu" icon={<X size={20} />} onClick={onClose} />
+        </div>
+        <SettingsBody {...props} />
+      </>
+    );
+  }
+
   return (
     <>
-      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
-        <Logo tagline={false} />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close menu"
-          className="rounded-full p-2 text-muted transition hover:bg-soft hover:text-ink"
-        >
-          <X size={18} />
-        </button>
+      <div className="flex items-center justify-between gap-1 pb-1 pl-5 pr-2 pt-4">
+        <Logo tagline={false} size={30} />
+        <IconButton label="Close menu" icon={<X size={20} />} onClick={onClose} />
       </div>
-      <SidebarBody
+      <SidebarNav
         {...props}
-        onFilter={(value) => {
-          props.onFilter(value);
+        onSettings={() => setView("settings")}
+        onLibrary={openLibrary}
+        onNavigate={onClose}
+        onOpen={(id, chunk) => {
           onClose();
+          props.onOpen(id, chunk);
         }}
       />
+      <span ref={anchorRef} hidden />
+      {libraryDialog}
     </>
   );
 }
 
-function SidebarBody({
-  filters,
-  filter,
-  recent,
-  saved,
-  listening,
-  language,
-  engine,
-  onLanguage,
-  onFilter,
-  onOpen,
-  onAdded,
-  footer,
-}: Props) {
+function SidebarNav({ recent, saved, onFilter, onOpen, books, onSettings, onLibrary, onNavigate }: NavProps) {
+  const [allSaved, setAllSaved] = useState(false);
+  const busy = useImportBusy();
+  const savedShown = allSaved ? saved : saved.slice(0, SAVED_SHOWN);
+  const onDevice = useMemo(() => downloadedBooks(books).length, [books]);
+  const jump = (id: string) => {
+    onNavigate?.();
+    requestAnimationFrame(() => goTo(id));
+  };
+
   return (
     <>
-      <nav aria-label="Library navigation" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
-        <Section id="sb-library" title="Library">
-          <ul className="flex flex-col gap-0.5">
-            {filters.map((f) => (
-              <li key={f.value}>
-                <button
-                  type="button"
-                  aria-pressed={filter === f.value}
-                  onClick={() => {
-                    onFilter(f.value);
-                    document.getElementById("shelf")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition ${
-                    filter === f.value ? "bg-violet/10 text-violet" : "text-ink hover:bg-soft"
-                  }`}
-                >
-                  <Library size={15} className={filter === f.value ? "text-violet" : "text-muted"} />
-                  <span lang={f.lang} className="min-w-0 flex-1 truncate">
-                    {f.label}
-                  </span>
-                  <span className="text-xs text-muted">{f.count}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <UploadBook variant="button" onAdded={onAdded} className="mt-2 w-full justify-center" />
-        </Section>
+      <nav aria-label="Menu" className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]">
+        <ul className="mt-3 flex flex-col gap-0.5">
+          <li>
+            <NavRow
+              icon={Library}
+              label="My books"
+              current
+              onClick={() => {
+                onFilter?.("all");
+                jump("shelf");
+              }}
+            />
+          </li>
+          <li>
+            <NavRow
+              icon={HardDriveDownload}
+              label="Downloaded"
+              count={onDevice}
+              countLabel={onDevice === 1 ? "1 book on this device" : `${onDevice} books on this device`}
+              onClick={() => onLibrary("mine")}
+              dialog
+            />
+          </li>
+          <li>
+            <NavRow icon={ChartNoAxesColumn} label="My progress" onClick={() => jump("my-progress")} />
+          </li>
+        </ul>
+        <button
+          type="button"
+          onClick={() => onLibrary("get")}
+          aria-haspopup="dialog"
+          className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-[0.95rem] font-semibold text-violet-strong transition-colors hover:bg-violet-soft/60"
+        >
+          {busy ? <Spinner size={19} /> : <Plus size={19} aria-hidden="true" className="shrink-0" />}
+          {busy ? "Downloading books…" : "Get NCERT books"}
+        </button>
 
         <Section id="sb-continue" title="Continue reading">
           {recent.length === 0 ? (
-            <Empty>Books you open will appear here.</Empty>
+            <Empty>Books you open will show here.</Empty>
           ) : (
             <ul className="flex flex-col gap-0.5">
               {recent.map(({ book, done }) => (
@@ -183,22 +305,30 @@ function SidebarBody({
                   <button
                     type="button"
                     onClick={() => onOpen(book.id)}
-                    className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-soft"
+                    className="group flex w-full items-center gap-3 rounded-btn px-3 py-2 text-left transition-colors hover:bg-soft"
                   >
-                    <span
-                      aria-hidden
-                      className="h-9 w-6 shrink-0 rounded-[2px_4px_4px_2px] shadow-raise"
-                      style={{ background: `linear-gradient(160deg, color-mix(in oklab, ${book.color} 80%, white), ${book.color})` }}
-                    />
+                    <Thumb book={book} />
                     <span className="min-w-0 flex-1">
-                      <span lang={book.lang} className="block truncate text-sm text-ink group-hover:text-violet">
-                        {book.title}
+                      <span lang={book.lang} className="line-clamp-2 text-[0.95rem] font-semibold leading-snug text-ink">
+                        {plainTitle(book)}
                       </span>
-                      <span className="mt-1.5 flex items-center gap-2">
-                        <span className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-                          <span className="block h-full rounded-full bg-violet" style={{ width: `${Math.max(done, 3)}%` }} />
+                      <span className="mt-1 flex items-center gap-2 text-sm text-muted">
+                        {done > 0 && (
+                          <span
+                            role="progressbar"
+                            aria-label={`${plainTitle(book)}: ${done}% read`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={done}
+                            className="block h-1 w-12 shrink-0 overflow-hidden rounded-full bg-line/70"
+                          >
+                            <span className="block h-full rounded-full bg-violet" style={{ width: `${Math.max(done, 4)}%` }} />
+                          </span>
+                        )}
+                        <span className="truncate tabular-nums">
+                          {done > 0 ? `${done}% read` : "Not started yet"}
+                          {book.grade ? ` · ${book.grade}` : ""}
                         </span>
-                        <span className="text-[10px] text-muted">{done}%</span>
                       </span>
                     </span>
                   </button>
@@ -208,93 +338,160 @@ function SidebarBody({
           )}
         </Section>
 
-        <Section id="sb-saved" title={saved.length ? `Saved lines · ${saved.length}` : "Saved lines"}>
+        <Section id="sb-saved" title="Saved lines" count={saved.length || undefined}>
           {saved.length === 0 ? (
-            <Empty>Tap a paragraph and choose Save, or say “remember this line”.</Empty>
+            <Empty>While reading, tap a line and choose Save line.</Empty>
           ) : (
-            <ul className="flex flex-col gap-0.5">
-              {saved.slice(0, 8).map((line) => (
-                <li key={`${line.bookId}:${line.chunk}:${line.at}`}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(line.bookId, line.chunk)}
-                    className="w-full rounded-xl px-3 py-2 text-left transition hover:bg-soft"
-                  >
-                    <p lang={line.lang} className="line-clamp-2 font-serif text-[13px] leading-snug text-ink/85">
-                      &ldquo;{line.text}&rdquo;
-                    </p>
-                    <p lang={line.lang} className="mt-0.5 truncate text-[11px] text-cite-ink">
-                      {line.bookTitle}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="flex flex-col gap-0.5">
+                {savedShown.map((line) => (
+                  <li key={`${line.bookId}:${line.chunk}:${line.at}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(line.bookId, line.chunk)}
+                      className="w-full rounded-btn px-3 py-2 text-left transition-colors hover:bg-soft"
+                    >
+                      <span lang={line.lang} className="block border-l-2 border-violet/50 pl-2.5">
+                        <span className="line-clamp-2 text-[0.95rem] leading-snug text-ink">{line.text}</span>
+                        <span className="mt-0.5 block truncate text-sm text-muted">{line.bookTitle}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {saved.length > SAVED_SHOWN && (
+                <button
+                  type="button"
+                  onClick={() => setAllSaved((v) => !v)}
+                  aria-expanded={allSaved}
+                  className="mt-0.5 min-h-11 w-full rounded-btn px-3 text-left text-sm font-semibold text-violet-strong transition-colors hover:bg-soft"
+                >
+                  {allSaved ? "Show fewer" : `Show all ${saved.length}`}
+                </button>
+              )}
+            </>
           )}
-        </Section>
-
-        <Section id="sb-stats" title="Your listening">
-          <ul className="flex flex-col gap-1.5 px-3 text-sm text-muted">
-            <Stat icon={Flame} value={listening.streak} label="day streak" />
-            <Stat icon={Clock} value={listening.week} label={listening.week === 1 ? "minute this week" : "minutes this week"} />
-            <Stat
-              icon={BookCheck}
-              value={listening.chapters}
-              label={listening.chapters === 1 ? "chapter finished" : "chapters finished"}
-            />
-          </ul>
         </Section>
       </nav>
 
-      <div id="sb-settings" className="border-t border-line px-4 pb-4 pt-3">
-        <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-muted">Settings</div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted">Explain in</span>
-          <LanguageMenu value={language} onChange={onLanguage} engine={engine} placement="above" />
-        </div>
-        <ThemeSegmented compact />
-        <div data-slot="profiles" className="empty:hidden mt-3">
-          {footer}
-        </div>
+      <div className="shrink-0 border-t border-line/70 p-2">
+        <AccountLink />
+        <button
+          type="button"
+          onClick={onSettings}
+          aria-haspopup="dialog"
+          className="flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-[0.95rem] font-medium text-muted transition-colors hover:bg-soft hover:text-ink"
+        >
+          <Settings2 size={19} aria-hidden="true" className="shrink-0" />
+          Settings
+        </button>
+        <LogOutButton />
       </div>
     </>
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function SettingsBody({ language, engine, onLanguage }: Props) {
   return (
-    <section id={id} aria-label={title} className="mt-5 scroll-mt-2">
-      <h2 className="mb-1.5 px-3 text-[10px] font-medium uppercase tracking-[0.18em] text-muted">{title}</h2>
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 [scrollbar-width:thin]">
+      <SettingsGroup title="Explain in" hint="The language your teacher speaks to you.">
+        <LanguageMenu value={language} onChange={onLanguage} engine={engine} variant="row" />
+      </SettingsGroup>
+      <SettingsGroup title="Colours" hint="Light for daytime, dark for night reading.">
+        <ThemeSegmented />
+      </SettingsGroup>
+    </div>
+  );
+}
+
+function SettingsGroup({ title, hint, children }: { title?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="border-b border-line/70 py-5 last:border-b-0">
+      {title && <h3 className="font-display text-lg font-semibold leading-tight text-ink">{title}</h3>}
+      {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
+      <div className={cx(title && "mt-3")}>{children}</div>
+    </section>
+  );
+}
+
+function NavRow({
+  icon: Icon,
+  label,
+  count,
+  countLabel,
+  current = false,
+  dialog = false,
+  onClick,
+}: {
+  icon: typeof Library;
+  label: string;
+  count?: number;
+  countLabel?: string;
+  current?: boolean;
+  dialog?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={current ? "page" : undefined}
+      aria-haspopup={dialog ? "dialog" : undefined}
+      className={cx(
+        "group flex min-h-11 w-full items-center gap-3 rounded-btn px-3 text-left text-[0.95rem] transition-colors",
+        current ? "bg-violet-soft font-semibold text-ink" : "font-medium text-ink hover:bg-soft",
+      )}
+    >
+      <Icon
+        size={19}
+        aria-hidden="true"
+        className={cx("shrink-0 transition-colors", current ? "text-violet-strong" : "text-muted group-hover:text-violet-strong")}
+      />
+      <span className="flex-1">{label}</span>
+      {count !== undefined && (
+        <span title={countLabel} className="rounded-full bg-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-muted">
+          <span aria-hidden="true">{count}</span>
+          <span className="sr-only">{countLabel}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+function Thumb({ book }: { book: CatalogItem }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="flex h-[38px] w-7 shrink-0 items-center justify-center transition-transform group-hover:-translate-y-0.5">
+      {book.ncert && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={coverUrl(book.ncert)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="max-h-full max-w-full rounded-[4px] object-contain shadow-[0_1px_2px_rgb(var(--shade)/0.25),0_4px_8px_-4px_rgb(var(--shade)/0.45)]"
+        />
+      ) : (
+        <span aria-hidden="true" className="block h-full w-full rounded-[4px]" style={{ background: book.color }} />
+      )}
+    </span>
+  );
+}
+
+function Section({ id, title, count, children }: { id: string; title: string; count?: number; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="mt-7 scroll-mt-3">
+      <h2 id={`${id}-title`} className="font-display mb-2 flex items-baseline gap-2 px-3 text-base font-semibold text-ink">
+        {title}
+        {count !== undefined && <span className="font-sans text-sm font-medium tabular-nums text-muted">{count}</span>}
+      </h2>
       {children}
     </section>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-3 text-xs leading-relaxed text-muted">{children}</p>;
-}
-
-function Stat({ icon: Icon, value, label }: { icon: typeof Flame; value: number; label: string }) {
-  return (
-    <li className="flex items-center gap-2.5">
-      <Icon size={14} className="text-violet" />
-      <span>
-        <span className="font-medium text-ink">{value}</span> {label}
-      </span>
-    </li>
-  );
-}
-
-function RailButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="flex size-10 items-center justify-center rounded-xl text-ink/75 transition hover:bg-soft hover:text-violet active:scale-95"
-    >
-      {children}
-    </button>
-  );
+  return <p className="px-3 text-sm leading-relaxed text-muted">{children}</p>;
 }

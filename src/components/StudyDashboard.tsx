@@ -1,12 +1,15 @@
 "use client";
 
-import { CalendarClock, Flame, HelpCircle, Share2, Target } from "lucide-react";
+import { CalendarClock, Flame, HelpCircle, MessageCircle, Share2, Target } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { CatalogItem } from "@/lib/book/types";
 import type { ContextState } from "@/lib/context/manager";
 import { buildDashboard, reportText } from "@/lib/dashboard";
+import { Button, ProgressBar } from "@/components/ui";
+import { useReadProgress } from "@/components/Bookshelf";
 import { loadLearner } from "@/lib/learner";
-import { activeProfileId, listProfiles, scoped } from "@/lib/profile";
+import { useSession } from "@/lib/auth-client";
+import { scoped } from "@/lib/profile";
 import { loadStats, minutesSince, streak } from "@/lib/stats";
 
 function readContext(id: string): Partial<ContextState> | null {
@@ -21,12 +24,16 @@ function readContext(id: string): Partial<ContextState> | null {
 export function StudyDashboard({ books, onOpen }: { books: CatalogItem[]; onOpen: (id: string, chunk?: number) => void }) {
   const [now] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
-  const data = useMemo(() => buildDashboard(books, readContext, now, loadLearner()), [books, now]);
+  const { percent } = useReadProgress(books);
+  const data = useMemo(() => {
+    const d = buildDashboard(books, readContext, now, loadLearner());
+    return { ...d, units: d.units.map((u) => ({ ...u, percent: percent.get(u.id) ?? 0 })) };
+  }, [books, now, percent]);
   const stats = useMemo(() => {
     const s = loadStats();
     return { streak: streak(s), week: minutesSince(s, 7) };
   }, []);
-  const name = useMemo(() => listProfiles().find((p) => p.id === activeProfileId())?.name ?? "Me", []);
+  const name = (useSession().data?.user as { name?: string } | undefined)?.name?.trim() || "Me";
 
   if (data.units.length === 0) return null;
   const accuracy = data.answered ? Math.round((data.understood / data.answered) * 100) : null;
@@ -48,102 +55,118 @@ export function StudyDashboard({ books, onOpen }: { books: CatalogItem[]; onOpen
     } catch {}
   };
 
+  const report = reportText(data, name, stats.streak, stats.week);
+  const empty = stats.streak === 0 && data.answered === 0 && data.due.length === 0 && data.doubts.length === 0;
+  const quiet = "text-muted hover:text-ink";
+
   return (
-    <section aria-label="My study" className="mt-12 animate-[fade-up_420ms_ease-out] rounded-[28px] border border-line bg-surface p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="text-[11px] uppercase tracking-[0.24em] text-violet">My study</div>
-          <h2 className="mt-1 font-serif text-2xl text-ink">
-            {name}
-            {data.learner && <span className="text-base text-muted"> · {data.learner}</span>}
+    <section aria-labelledby="my-progress" className="mt-16 sm:mt-20">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h2 id="my-progress" className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">
+            My progress
           </h2>
+          <p className="mt-1 text-base text-muted">
+            {[name === "Me" ? "" : name, data.learner ?? "Books started, answers and ideas to revise."].filter(Boolean).join(" · ")}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void share()}
-            className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-ink hover:border-violet hover:text-violet"
-          >
-            <Share2 size={13} /> {copied ? "Copied" : "Share with parent or teacher"}
-          </button>
+          <Button variant="ghost" icon={<Share2 size={16} aria-hidden />} onClick={() => void share()} className={quiet}>
+            {copied ? "Copied" : "Share with parent or teacher"}
+          </Button>
           <a
-            href={`https://wa.me/?text=${encodeURIComponent(reportText(data, name, stats.streak, stats.week))}`}
+            href={`https://wa.me/?text=${encodeURIComponent(report)}`}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-ink hover:border-violet hover:text-violet"
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-btn px-4 text-[0.95rem] font-semibold transition-colors hover:bg-soft ${quiet}`}
           >
-            WhatsApp
+            <MessageCircle size={16} aria-hidden />
+            Send on WhatsApp
           </a>
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile icon={Flame} value={`${stats.streak}`} label="day streak" />
-        <Tile icon={Target} value={accuracy === null ? "–" : `${accuracy}%`} label={`${data.understood}/${data.answered} answers right`} />
-        <Tile icon={CalendarClock} value={`${data.due.length}`} label="ideas to revise" />
-        <Tile icon={HelpCircle} value={`${data.doubts.length}`} label="doubts asked" />
-      </div>
+      {empty ? (
+        <p className="mt-5 text-lg text-muted">Start a quiz to see your progress here.</p>
+      ) : (
+        <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4 sm:gap-x-10">
+          <Stat icon={Flame} value={`${stats.streak}`} label={stats.streak === 1 ? "day in a row" : "days in a row"} />
+          <Stat icon={Target} value={accuracy === null ? "–" : `${accuracy}%`} label={data.answered ? `answers right (${data.understood} of ${data.answered})` : "answers right"} />
+          <Stat icon={CalendarClock} value={`${data.due.length}`} label="ideas to revise" />
+          <Stat icon={HelpCircle} value={`${data.doubts.length}`} label="doubts asked" />
+        </dl>
+      )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <ul className="flex flex-col gap-2" aria-label="Units">
-          {data.units.map((u) => (
-            <li key={u.id}>
-              <button type="button" onClick={() => onOpen(u.id)} className="w-full rounded-2xl border border-line px-4 py-3 text-left transition hover:border-violet">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-ink">{u.title}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted">{u.percent}% read</span>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-soft">
-                  <div className="h-full rounded-full bg-violet" style={{ width: `${u.percent}%` }} />
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-3 text-[11px] text-muted">
-                  {u.subject && <span>{u.subject}</span>}
-                  <span>
-                    {u.understood}/{u.answered} right
+      <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-14">
+        <div>
+          <h3 className="font-display text-xl font-semibold text-ink">Your books</h3>
+          <ul className="mt-3 divide-y divide-line/80 border-y border-line/80">
+            {data.units.map((u) => (
+              <li key={u.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(u.id)}
+                  className="group -mx-3 block w-[calc(100%+1.5rem)] rounded-btn px-3 py-3.5 text-left transition-colors hover:bg-surface"
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-base font-semibold text-ink group-hover:text-violet-strong">{u.title}</span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{u.percent}%</span>
                   </span>
-                  {u.lastTest && (
-                    <span>
-                      Test {u.lastTest.score}/{u.lastTest.total}
-                    </span>
-                  )}
-                  {u.due > 0 && <span className="text-danger">{u.due} to revise</span>}
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
+                  <ProgressBar label={`${u.title}: ${u.percent}% read`} value={u.percent} size="sm" className="mt-2" />
+                  <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
+                    {u.subject && <span>{u.subject}</span>}
+                    <span>{u.answered > 0 ? `${u.understood} of ${u.answered} right` : "No quiz yet"}</span>
+                    {u.lastTest && (
+                      <span>
+                        Last test {u.lastTest.score}/{u.lastTest.total}
+                      </span>
+                    )}
+                    {u.due > 0 && <span className="font-medium text-warn">{u.due} to revise</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
 
         <div>
-          <h3 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted">Revise today</h3>
+          <h3 className="font-display text-xl font-semibold text-ink">Revise today</h3>
           {data.due.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">Nothing due. Take a quiz or a whole-book test to keep it that way.</p>
+            <p className="mt-3 text-base text-ink">Nothing to revise today. Take a quiz to keep it that way.</p>
           ) : (
-            <ul className="mt-2 flex flex-col gap-1">
+            <ul className="mt-3 flex flex-col gap-1">
               {data.due.slice(0, 6).map((d) => (
                 <li key={`${d.bookId}:${d.idea}`}>
-                  <button type="button" onClick={() => onOpen(d.bookId, d.chunk)} className="w-full rounded-xl px-3 py-2 text-left hover:bg-soft">
-                    <span className="block truncate text-sm text-ink">{d.idea}</span>
-                    <span className="block truncate text-[11px] text-muted">{d.bookTitle}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(d.bookId, d.chunk)}
+                    className="group -mx-3 flex min-h-11 w-[calc(100%+1.5rem)] items-start gap-3 rounded-btn px-3 py-2.5 text-left transition-colors hover:bg-surface"
+                  >
+                    <span aria-hidden className="mt-2 size-2 shrink-0 rounded-full bg-violet" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-base text-ink group-hover:text-violet-strong">{d.idea}</span>
+                      <span className="block truncate text-sm text-muted">{d.bookTitle}</span>
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[11px] text-muted">Missed ideas come back after 1, 3 and 7 days until you get them right.</p>
+          <p className="mt-3 text-sm leading-relaxed text-muted">Ideas you missed come back after 1, 3 and 7 days until you get them right.</p>
         </div>
       </div>
     </section>
   );
 }
 
-function Tile({ icon: Icon, value, label }: { icon: typeof Flame; value: string; label: string }) {
+function Stat({ icon: Icon, value, label }: { icon: typeof Flame; value: string; label: string }) {
   return (
-    <div className="rounded-2xl bg-soft px-3 py-2.5">
-      <div className="flex items-center gap-1.5 text-violet">
-        <Icon size={14} />
-        <span className="font-serif text-xl text-ink">{value}</span>
-      </div>
-      <div className="mt-0.5 text-[11px] leading-tight text-muted">{label}</div>
+    <div className="flex flex-col gap-1.5">
+      <dt className="order-2 flex items-center gap-1.5 text-sm leading-snug text-muted">
+        <Icon size={15} className="shrink-0 text-muted" aria-hidden />
+        {label}
+      </dt>
+      <dd className="font-display order-1 text-4xl font-semibold tabular-nums leading-none text-ink sm:text-[2.75rem]">{value}</dd>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { Mic, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Mic, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui";
 import { downsampleToPcm16, setVoiceProfile } from "@/lib/voice/pcm";
 import { analyzeFrame, buildProfile, loadProfile, saveProfile, type FrameFeatures, type VoiceProfile } from "@/lib/voice/voiceProfile";
 
@@ -74,60 +75,54 @@ export function VoiceEnroll() {
 
   if (phase.kind === "recording") {
     return (
-      <div className="mt-3 rounded-xl border border-violet/40 bg-violet/[0.06] p-3" aria-live="polite">
-        <div className="flex items-center gap-2 text-xs font-medium text-violet">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> Listening to your voice · {phase.left}s
-        </div>
-        <p className="mt-2 font-serif text-sm leading-snug text-ink">Read this aloud in your normal voice:</p>
-        <p className="mt-1 font-serif text-sm italic leading-snug text-ink/80">“{PROMPT}”</p>
-        <p className="mt-1.5 text-[11px] text-muted">Any language is fine. Keep other people quiet for these few seconds.</p>
+      <div className="rounded-card bg-violet-soft p-4" aria-live="polite">
+        <p className="flex items-center gap-2 text-base font-semibold text-violet-strong">
+          <span className="size-2.5 animate-pulse rounded-full bg-danger" aria-hidden="true" /> Recording · <span className="tabular-nums">{phase.left}</span> seconds left
+        </p>
+        <p className="mt-2 text-base text-ink">Read this out loud in your normal voice:</p>
+        <p className="mt-1.5 border-l-[3px] border-violet pl-3 font-display text-lg italic leading-snug text-ink">“{PROMPT}”</p>
+        <p className="mt-2 text-sm text-muted">Any language is fine. Ask others nearby to stay quiet for a moment.</p>
       </div>
     );
   }
 
   return (
-    <div className="mt-3">
+    <div>
       {profile ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
-          <span className="flex flex-col leading-tight">
-            <span className="text-sm text-ink">Your voice is learned</span>
-            <span className="text-xs text-muted">Around {Math.round(profile.median)} Hz · other voices are ignored</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => void learn()}
-              aria-label="Learn my voice again"
-              title="Learn again"
-              className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
-            >
-              <RotateCcw size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={forget}
-              aria-label="Forget my voice"
-              title="Forget my voice"
-              className="rounded-full p-1.5 text-muted transition hover:bg-danger-soft hover:text-danger"
-            >
-              <Trash2 size={14} />
-            </button>
-          </span>
+        <div className="rounded-card bg-success-soft p-3.5">
+          <p className="flex items-center gap-2 text-base font-semibold text-success">
+            <Check size={18} aria-hidden="true" /> Voxera knows your voice
+          </p>
+          <p className="mt-0.5 pl-[26px] text-sm text-muted">Other voices in the room will be ignored.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="secondary" size="md" icon={<RotateCcw size={16} />} onClick={() => void learn()}>
+              Record again
+            </Button>
+            <Button variant="ghost" size="md" icon={<Trash2 size={16} />} onClick={forget} className="text-danger hover:bg-danger-soft">
+              Forget my voice
+            </Button>
+          </div>
         </div>
       ) : (
         <button
           type="button"
           onClick={() => void learn()}
-          className="flex w-full items-center gap-2.5 rounded-xl border border-dashed border-violet/50 px-3 py-2.5 text-left text-sm text-violet transition hover:bg-violet/[0.06]"
+          className="group flex min-h-14 w-full items-center gap-3 rounded-btn py-1 text-left transition-colors"
         >
-          <Mic size={16} />
-          <span className="flex flex-col leading-tight">
-            Teach Voxera my voice
-            <span className="text-xs text-muted">6 seconds · so background voices can&apos;t interrupt</span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-violet-soft text-violet-strong transition-colors group-hover:bg-violet group-hover:text-on-accent">
+            <Mic size={20} aria-hidden="true" />
+          </span>
+          <span className="flex flex-col gap-0.5 leading-tight">
+            <span className="text-base font-semibold text-ink group-hover:text-violet-strong">Teach Voxera my voice</span>
+            <span className="text-sm text-muted">Takes 6 seconds. Stops other voices from interrupting.</span>
           </span>
         </button>
       )}
-      {phase.kind === "failed" && <p className="mt-1.5 text-xs text-danger">{phase.message}</p>}
+      {phase.kind === "failed" && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {phase.message}
+        </p>
+      )}
     </div>
   );
 }

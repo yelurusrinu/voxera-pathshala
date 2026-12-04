@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Noto_Sans_Telugu } from "next/font/google";
+import { Figtree, Fraunces, Noto_Sans_Devanagari, Noto_Sans_Telugu } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
+});
+
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin"],
+  axes: ["SOFT", "WONK", "opsz"],
 });
 
 const notoTelugu = Noto_Sans_Telugu({
@@ -14,16 +20,24 @@ const notoTelugu = Noto_Sans_Telugu({
   preload: false,
 });
 
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-devanagari",
+  subsets: ["devanagari"],
+  preload: false,
+});
+
 export const metadata: Metadata = {
-  title: { default: "Voxera · Knowledge, in conversation.", template: "%s · Voxera" },
-  description: "Talk to a book: Voxera reads it aloud, explains it in your language, and answers your questions.",
+  title: { default: "Voxera Pathshala: NCERT books, read and explained", template: "%s · Voxera Pathshala" },
+  description: "Open your NCERT textbook for Class 6 to 12. A voice tutor reads it aloud, explains it in English or Hindi, and answers your doubts.",
   applicationName: "Voxera",
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#131217" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf6ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#12161c" },
   ],
 };
 
@@ -33,12 +47,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="light"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${notoTelugu.variable} h-full antialiased`}
+      className={`${figtree.variable} ${fraunces.variable} ${notoTelugu.variable} ${notoDevanagari.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="h-full">{children}</body>
+      <body className="h-full bg-bg text-ink">{children}</body>
     </html>
   );
 }

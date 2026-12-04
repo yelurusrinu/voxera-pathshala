@@ -12,4 +12,4 @@ ENV NODE_ENV=production
 RUN corepack enable
 COPY --from=build /app /app
 EXPOSE 3211
-CMD ["pnpm", "start", "-p", "3211", "-H", "0.0.0.0"]
+CMD ["sh", "-c", "pnpm db:migrate && pnpm start -p 3211 -H 0.0.0.0"]

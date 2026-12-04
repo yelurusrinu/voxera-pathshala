@@ -12,6 +12,12 @@ export interface UploadEntry {
   addedAt: string;
   source: "upload";
   kind?: "story" | "textbook";
+  ncert?: string;
+  subject?: string;
+  grade?: string;
+  complete?: boolean;
+  chapterFiles?: number[];
+  owner?: string;
 }
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -53,7 +59,20 @@ let cached: { dir: string; mtime: number; entries: UploadEntry[] } | null = null
 
 function valid(e: unknown): e is UploadEntry {
   const r = e as UploadEntry;
-  return !!r && isUploadId(r.id) && typeof r.title === "string" && typeof r.author === "string" && typeof r.language === "string";
+  return (
+    !!r &&
+    isUploadId(r.id) &&
+    typeof r.title === "string" &&
+    typeof r.author === "string" &&
+    typeof r.language === "string" &&
+    (r.owner === undefined || typeof r.owner === "string")
+  );
+}
+
+// NCERT books are shared; anything else is private to its owner, and ownerless uploads are visible to nobody.
+export function canSee(entry: UploadEntry, viewer: string | null): boolean {
+  if (entry.ncert && !entry.owner) return true;
+  return !!viewer && entry.owner === viewer;
 }
 
 export function readUploads(dir = uploadsDir()): UploadEntry[] {

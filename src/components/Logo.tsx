@@ -5,27 +5,32 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7b5cf0" />
-          <stop offset="1" stopColor="#2f7df6" />
+        <linearGradient id={id} x1="0" y1="0" x2="0.9" y2="1">
+          <stop offset="0" stopColor="#f0962f" />
+          <stop offset="1" stopColor="#c45c08" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="15" fill={`url(#${id})`} />
-      <path d="M21.3 28.5A11 11 0 0 1 42.7 28.5" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" opacity=".6" />
-      <path d="M26.3 29A6 6 0 0 1 37.7 29" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" opacity=".9" />
-      <path d="M12 34.5C19 32.5 26 33.5 32 38V51C26 47 19 46 12 47.5Z" fill="#fff" />
-      <path d="M52 34.5C45 32.5 38 33.5 32 38V51C38 47 45 46 52 47.5Z" fill="#fff" opacity=".82" />
+      <rect width="64" height="64" rx="18" fill={`url(#${id})`} />
+      <path d="M22.5 25.5A10.5 10.5 0 0 1 41.5 25.5" fill="none" stroke="#fff6e6" strokeWidth="3.2" strokeLinecap="round" opacity=".55" />
+      <path d="M27 27A5.6 5.6 0 0 1 37 27" fill="none" stroke="#fff6e6" strokeWidth="3.2" strokeLinecap="round" opacity=".9" />
+      <path d="M12 34C19.5 31.8 26.5 33 32 37.5V51C26.5 46.8 19.5 45.6 12 47.4Z" fill="#fff6e6" />
+      <path d="M52 34C44.5 31.8 37.5 33 32 37.5V51C37.5 46.8 44.5 45.6 52 47.4Z" fill="#ffe7c4" />
     </svg>
   );
 }
 
-export function Logo({ tagline = true }: { tagline?: boolean }) {
+export function Logo({ tagline = true, size = 40 }: { tagline?: boolean; size?: number }) {
   return (
-    <div className="flex items-center gap-3">
-      <LogoMark size={40} className="shrink-0 drop-shadow-[0_6px_14px_rgba(109,90,230,0.35)]" />
-      <div className="leading-none">
-        <div className="text-xl font-semibold tracking-[0.32em] text-ink">VOXERA</div>
-        {tagline && <div className="mt-1.5 text-[10px] tracking-[0.28em] text-muted">KNOWLEDGE, IN CONVERSATION.</div>}
+    <div className="flex min-w-0 items-center gap-2.5">
+      <LogoMark size={size} className="shrink-0 drop-shadow-[0_2px_4px_rgb(var(--shade)/0.18)]" />
+      <div className="min-w-0 leading-none">
+        <div
+          style={{ fontSize: `${Math.max(1.1, Math.min(1.35, size / 30)).toFixed(2)}rem` }}
+          className="font-display truncate font-semibold tracking-[-0.02em] text-ink"
+        >
+          Voxera <span className="font-medium italic text-violet-strong">Pathshala</span>
+        </div>
+        {tagline && <div className="mt-1 truncate text-sm text-muted">NCERT books, read aloud</div>}
       </div>
     </div>
   );

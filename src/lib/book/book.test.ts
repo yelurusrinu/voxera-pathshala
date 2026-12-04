@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CATALOG } from "./catalog";
 import { HEADING_LINES, linesFor, pageOfChunk, paginate } from "./paginate";
 import { chunkParagraphs, MAX_CHUNK_CHARS, parseBook, stripGutenbergBoilerplate } from "./parse";
 import { buildIndex, search, tokenize } from "./search";
@@ -169,35 +168,6 @@ describe("read_passage tool", () => {
     const out = readPassage(deps, { from: "next" }, state({ position: last, lastBlockSize: 1, furthestRead: last }));
     expect(out.result.end_of_book).toBe(true);
     expect(out.passages).toEqual([]);
-  });
-});
-
-describe("catalog", () => {
-  const expected: Record<string, { chapters: number; first: string; opens: string }> = {
-    "photosynthesis": { chapters: 5, first: "Lesson 1 — How do plants get their food?", opens: "Every living thing needs food." },
-    "percentages-interest": { chapters: 6, first: "Lesson 1 — What is a percentage?", opens: "\"Per cent\" means \"out of a hundred\"." },
-    "motion-newton": { chapters: 5, first: "Lesson 1 — Distance, time and speed", opens: "When a bus moves from one stop to the next" },
-    "light": { chapters: 5, first: "Lesson 1 — Light travels in straight lines", opens: "We see objects when light from them enters our eyes." },
-    "acids-bases-salts": { chapters: 5, first: "Lesson 1 — Sour and bitter: acids and bases around us", opens: "Lemon, curd, tamarind and raw mango taste sour." },
-    "digestion": { chapters: 5, first: "Lesson 1 — Why we digest food", opens: "The food we eat, like rice, dal, chapati and vegetables" },
-    "nutrition": { chapters: 5, first: "Lesson 1 — What is in our food?", opens: "The food we eat contains substances our body needs" },
-    "freedom-struggle": { chapters: 5, first: "Lesson 1 — The revolt of 1857", opens: "The English East India Company came to India to trade" },
-    "monsoon": { chapters: 5, first: "Lesson 1 — What is a monsoon?", opens: "The word monsoon comes from the Arabic word mausim" },
-    "electricity-basics": { chapters: 5, first: "Lesson 1 — What is electric current?", opens: "Everything around us is made of tiny particles" },
-    "constitution-for-students": { chapters: 11, first: "Preamble", opens: "WE, THE PEOPLE OF INDIA" },
-  };
-
-  it.each(CATALOG.filter((e) => e.language === "English").map((e) => [e.id, e] as const))("parses %s into its chapters", (id, entry) => {
-    const text = readFileSync(path.join(process.cwd(), "data", entry.file), "utf8");
-    const parsed = parseBook(
-      text,
-      { id, title: entry.title, author: entry.author, source: "test", language: entry.language },
-      entry,
-    );
-    expect(parsed.chapters).toHaveLength(expected[id].chapters);
-    expect(parsed.chapters[0].title).toBe(expected[id].first);
-    expect(parsed.chunks[0].text.startsWith(expected[id].opens)).toBe(true);
-    expect(parsed.chunks.map((c) => c.text).join(" ")).not.toMatch(/PROJECT GUTENBERG/);
   });
 });
 

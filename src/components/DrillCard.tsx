@@ -1,7 +1,9 @@
 "use client";
 
-import { Check as CheckIcon, Loader2, RotateCcw, X } from "lucide-react";
+import { Check as CheckIcon, CircleAlert, ClipboardCheck, Layers, Mic, PencilLine, RotateCcw, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useState } from "react";
+import { Button, cx, Spinner } from "@/components/ui";
 import type { CheckResult, Drill, DrillItem } from "@/lib/context/manager";
 
 const LETTERS = ["A", "B", "C", "D", "E"];
@@ -13,10 +15,17 @@ const KIND_LABEL: Record<Drill["kind"], string> = {
   revise: "Revision",
 };
 
-const RESULT: Record<CheckResult, { text: string; tone: string }> = {
-  understood: { text: "Right", tone: "border-violet/40 bg-violet/10 text-violet" },
-  partly: { text: "Partly right", tone: "border-warn-line bg-warn-soft text-warn" },
-  revise: { text: "Not quite", tone: "border-danger-line bg-danger-soft text-danger" },
+const KIND_ICON: Record<Drill["kind"], ReactNode> = {
+  quiz: <PencilLine size={18} aria-hidden="true" />,
+  test: <ClipboardCheck size={18} aria-hidden="true" />,
+  cards: <Layers size={18} aria-hidden="true" />,
+  revise: <RotateCcw size={18} aria-hidden="true" />,
+};
+
+const RESULT: Record<CheckResult, { text: string; tone: string; icon: ReactNode }> = {
+  understood: { text: "Correct!", tone: "bg-success-soft text-success ring-success-line", icon: <CheckIcon size={20} strokeWidth={3} /> },
+  partly: { text: "Partly right", tone: "bg-warn-soft text-warn ring-warn-line", icon: <CircleAlert size={20} strokeWidth={2.5} /> },
+  revise: { text: "Not quite", tone: "bg-danger-soft text-danger ring-danger-line", icon: <X size={20} strokeWidth={3} /> },
 };
 
 function correctText(item: DrillItem): string | null {
@@ -26,18 +35,33 @@ function correctText(item: DrillItem): string | null {
 function Feedback({ item, result, answer }: { item: DrillItem; result: CheckResult | null; answer: string | null }) {
   if (!result) {
     return (
-      <p className="flex items-center gap-2 text-xs text-muted">
-        <Loader2 size={13} className="animate-spin" /> Checking your answer…
+      <p className="flex items-center gap-2 rounded-[14px] bg-soft px-4 py-3 text-base text-muted">
+        <Spinner size={18} className="text-violet" /> Checking your answer…
       </p>
     );
   }
   const right = correctText(item);
   return (
-    <div className={`rounded-xl border px-3 py-2 text-[13px] leading-snug ${RESULT[result].tone}`}>
-      <div className="font-semibold">{RESULT[result].text}</div>
-      {answer && result !== "understood" && <div className="mt-0.5 text-ink/70">You said: {answer}</div>}
-      {right && <div className="mt-0.5 text-ink">Answer: {right}</div>}
-      {item.a && <div className="mt-0.5 text-ink/80">Why: {item.a}</div>}
+    <div className={cx("animate-fade-up rounded-[14px] px-4 py-3.5 text-base leading-snug ring-1", RESULT[result].tone)}>
+      <div className="font-display flex items-center gap-2.5 text-xl font-semibold">
+        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-surface shadow-raise">
+          {RESULT[result].icon}
+        </span>
+        {RESULT[result].text}
+      </div>
+      <div className="mt-2 flex flex-col gap-1 text-ink">
+        {answer && result !== "understood" && <div className="text-muted">You said: {answer}</div>}
+        {right && (
+          <div>
+            <span className="font-semibold">Right answer:</span> {right}
+          </div>
+        )}
+        {item.a && (
+          <div>
+            <span className="font-semibold">Why:</span> {item.a}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -76,7 +100,8 @@ export function DrillCard({
     voice === "off" ||
     voice === "listening" ||
     said.includes(`question ${drill.next + 1}`) ||
-    (current.q ?? "").toLowerCase().split(/\s+/).slice(0, 4).join(" ").length > 8 && said.includes((current.q ?? "").toLowerCase().split(/\s+/).slice(0, 4).join(" "));
+    ((current.q ?? "").toLowerCase().split(/\s+/).slice(0, 4).join(" ").length > 8 &&
+      said.includes((current.q ?? "").toLowerCase().split(/\s+/).slice(0, 4).join(" ")));
   if (reached && revealedFor < drill.next) setRevealedFor(drill.next);
   const showQuestion = reached || revealedFor >= drill.next;
   const showFeedback = voice !== "thinking";
@@ -84,123 +109,203 @@ export function DrillCard({
   return (
     <section
       aria-label={KIND_LABEL[drill.kind]}
-      className="fixed inset-x-3 bottom-28 z-40 mx-auto flex max-h-[62vh] max-w-xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-pop sm:bottom-32"
+      className="fixed inset-x-3 bottom-28 z-40 mx-auto flex max-h-[66vh] max-w-xl animate-fade-up flex-col overflow-hidden rounded-[22px] border border-line/70 bg-surface shadow-pop sm:bottom-32"
     >
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-wide text-violet">{KIND_LABEL[drill.kind]}</div>
-          <div className="truncate text-sm font-medium text-ink">{drill.title}</div>
+      <header className="border-b border-line/70 px-4 pb-3 pt-3 sm:px-5">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-violet-soft text-violet-strong">
+            {KIND_ICON[drill.kind]}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-violet-strong">{KIND_LABEL[drill.kind]}</div>
+            <div className="font-display truncate text-lg font-semibold leading-tight text-ink">{drill.title}</div>
+          </div>
+          <Button variant="ghost" onClick={onClose} icon={<X size={18} aria-hidden="true" />} className="-mr-2 px-3 text-muted hover:text-ink">
+            Close
+          </Button>
         </div>
-        <span className="shrink-0 rounded-full bg-soft px-2.5 py-0.5 text-xs tabular-nums text-ink/80" aria-live="polite">
-          {active ? `${drill.next + 1} of ${drill.items.length}` : `${score} / ${marked || drill.items.length}`}
-        </span>
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-muted hover:bg-soft hover:text-ink">
-          <X size={16} />
-        </button>
+        <div className="mt-3 flex items-center gap-3">
+          <ol aria-hidden="true" className="flex flex-1 gap-1">
+            {drill.items.map((_, i) => {
+              const r = results[i];
+              return (
+                <li
+                  key={i}
+                  className={cx(
+                    "h-1.5 flex-1 rounded-full transition-colors duration-300",
+                    r === "understood"
+                      ? "bg-success"
+                      : r === "partly"
+                        ? "bg-warn"
+                        : r === "revise"
+                          ? "bg-danger"
+                          : active && i === drill.next
+                            ? "bg-violet"
+                            : i < drill.next
+                              ? "bg-muted/40"
+                              : "bg-soft",
+                  )}
+                />
+              );
+            })}
+          </ol>
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-muted" aria-live="polite">
+            {active ? `Question ${drill.next + 1} of ${drill.items.length}` : `Score ${score} / ${marked || drill.items.length}`}
+          </span>
+        </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5" aria-live="polite">
         {active && last && showFeedback && (
-          <div className="mb-3">
+          <div className="mb-4">
             <Feedback item={last} result={results[lastIndex] ?? null} answer={answers[lastIndex] ?? null} />
           </div>
         )}
         {current && !showQuestion && (
-          <p className="flex items-center gap-2 py-6 text-sm text-muted">
-            <Loader2 size={14} className="animate-spin" /> Voxera is about to ask question {drill.next + 1}…
+          <p className="flex items-center gap-2 py-6 text-base text-muted">
+            <Spinner size={18} className="text-violet" /> Voxera is about to ask question {drill.next + 1}…
           </p>
         )}
 
         {current && showQuestion && drill.kind === "cards" && current.term && (
           <div className="text-center">
-            <div className="text-xs text-muted">What does this mean?</div>
-            <div className="mt-1 font-serif text-3xl text-ink">{current.term}</div>
-            <p className="mt-1 text-xs text-muted">Say the meaning aloud, or check yourself.</p>
+            <div className="text-base text-muted">What does this word mean?</div>
+            <div className="font-display mt-2 text-3xl font-semibold text-ink sm:text-4xl">{current.term}</div>
+            <p className="mt-2 text-sm text-muted">Say the meaning aloud, or tap to check yourself.</p>
             {revealed === drill.next ? (
               <>
-                <p className="mx-auto mt-3 max-w-md rounded-xl bg-soft px-3 py-2 text-[14px] text-ink">{current.a}</p>
-                <div className="mt-3 flex justify-center gap-2">
-                  <button type="button" onClick={() => onSelf(true)} className="rounded-full bg-violet px-4 py-1.5 text-sm text-on-accent hover:bg-violet-strong">
+                <p className="mx-auto mt-4 max-w-md animate-fade-up rounded-[14px] bg-soft px-4 py-3 text-base leading-relaxed text-ink">{current.a}</p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button size="lg" onClick={() => onSelf(true)} icon={<CheckIcon size={20} aria-hidden="true" />}>
                     I knew it
-                  </button>
-                  <button type="button" onClick={() => onSelf(false)} className="rounded-full border border-line px-4 py-1.5 text-sm text-ink hover:bg-soft">
+                  </Button>
+                  <Button size="lg" variant="secondary" onClick={() => onSelf(false)}>
                     Not yet
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
-              <button type="button" onClick={() => setRevealed(drill.next)} className="mt-3 rounded-full border border-violet/30 px-4 py-1.5 text-sm text-violet hover:bg-violet hover:text-on-accent">
+              <Button size="lg" variant="secondary" className="mt-4" fullWidth onClick={() => setRevealed(drill.next)}>
                 Show meaning
-              </button>
+              </Button>
             )}
           </div>
         )}
 
         {current && showQuestion && drill.kind !== "cards" && (
           <div>
-            <p className="text-[15px] font-medium leading-snug text-ink">{current.q ?? current.idea}</p>
+            <p className="font-display text-xl font-semibold leading-snug text-ink sm:text-[1.375rem]">{current.q ?? current.idea}</p>
             {current.options ? (
-              <div className="mt-3 grid gap-2">
-                {current.options.map((o, i) => (
-                  <button
-                    key={o}
-                    type="button"
-                    onClick={() => onPick(i)}
-                    className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-left text-[14px] text-ink transition hover:border-violet hover:bg-violet/5 active:scale-[0.99]"
-                  >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-semibold text-ink/70">{LETTERS[i]}</span>
-                    {o}
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="mt-4 grid gap-2.5">
+                  {current.options.map((o, i) => (
+                    <button
+                      key={o}
+                      type="button"
+                      onClick={() => onPick(i)}
+                      className="group flex min-h-14 items-center gap-3 rounded-[14px] border border-line bg-surface px-3.5 py-3 text-left text-base font-medium text-ink shadow-[0_1px_2px_rgb(var(--shade)/0.05)] transition-[background-color,border-color,transform] duration-150 hover:border-violet hover:bg-violet-soft active:translate-y-px"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="font-display flex size-9 shrink-0 items-center justify-center rounded-full bg-soft text-base font-semibold text-violet-strong transition-colors group-hover:bg-violet group-hover:text-on-accent"
+                      >
+                        {LETTERS[i]}
+                      </span>
+                      <span>{o}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-3 text-sm text-muted">Tap an answer, or say it aloud.</p>
+              </>
             ) : (
-              <p className="mt-2 text-xs text-muted">Say your answer aloud.</p>
+              <p className="mt-4 flex items-center gap-2 rounded-[14px] bg-soft px-4 py-3 text-base text-ink">
+                <Mic size={18} aria-hidden="true" className="text-violet-strong" /> Say your answer aloud.
+              </p>
             )}
-            {current.options && <p className="mt-2 text-xs text-muted">Tap an answer or say it aloud.</p>}
           </div>
         )}
 
         {!active && (
           <div>
-            <div className="text-center">
-              <div className="font-serif text-4xl text-ink">
+            <div className="animate-fade-up rounded-card bg-violet-soft px-4 py-6 text-center">
+              <div className="text-sm font-semibold text-violet-strong">Your score</div>
+              <div className="font-display mt-1 text-6xl font-semibold tabular-nums text-ink">
                 {score}
-                <span className="text-xl text-muted"> / {drill.items.length}</span>
+                <span className="text-3xl font-medium text-muted"> / {drill.items.length}</span>
               </div>
-              <p className="mt-1 text-xs text-muted">
-                {pending ? "Still checking the last answer…" : drill.kind === "revise" ? "Revision done. Results are in Progress." : "Done. Every answer is saved in Progress."}
+              <p className="mt-2 text-base text-ink">
+                {pending
+                  ? "Still checking the last answer…"
+                  : drill.kind === "revise"
+                    ? "Revision done. Results are saved in Progress."
+                    : "All done! Every answer is saved in Progress."}
               </p>
             </div>
-            <ol className="mt-4 flex flex-col gap-2">
-              {drill.items.map((item, i) => (
-                <li key={i} className="rounded-xl border border-line px-3 py-2">
-                  <div className="flex items-start gap-2">
-                    <span className="mt-0.5 shrink-0">
-                      {results[i] === "understood" ? (
-                        <CheckIcon size={14} className="text-violet" />
-                      ) : results[i] ? (
-                        <X size={14} className="text-danger" />
-                      ) : (
-                        <span className="text-xs text-muted">–</span>
-                      )}
-                    </span>
-                    <div className="min-w-0 text-[13px] leading-snug">
-                      <div className="text-ink">{item.q ?? item.idea}</div>
-                      {answers[i] && <div className="text-ink/60">You said: {answers[i]}</div>}
-                      {correctText(item) && <div className="text-ink">Answer: {correctText(item)}</div>}
-                      {item.a && <div className="text-ink/75">Why: {item.a}</div>}
+            <h3 className="font-display mt-6 text-lg font-semibold text-ink">Check your answers</h3>
+            <ol className="mt-2 flex flex-col gap-2">
+              {drill.items.map((item, i) => {
+                const r = results[i];
+                return (
+                  <li
+                    key={i}
+                    className={cx(
+                      "rounded-[14px] border px-3 py-3",
+                      r === "understood" ? "border-success-line" : r === "partly" ? "border-warn-line" : r ? "border-danger-line" : "border-line",
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={cx(
+                          "flex size-7 shrink-0 items-center justify-center rounded-full",
+                          r === "understood"
+                            ? "bg-success-soft text-success"
+                            : r === "partly"
+                              ? "bg-warn-soft text-warn"
+                              : r
+                                ? "bg-danger-soft text-danger"
+                                : "bg-soft text-muted",
+                        )}
+                      >
+                        {r === "understood" ? (
+                          <CheckIcon size={16} strokeWidth={3} aria-label="Correct" />
+                        ) : r === "partly" ? (
+                          <CircleAlert size={16} strokeWidth={2.5} aria-label={RESULT[r].text} />
+                        ) : r ? (
+                          <X size={16} strokeWidth={3} aria-label={RESULT[r].text} />
+                        ) : (
+                          <span className="text-sm" aria-label="Not answered">
+                            –
+                          </span>
+                        )}
+                      </span>
+                      <div className="min-w-0 text-base leading-snug">
+                        <div className="font-medium text-ink">
+                          {i + 1}. {item.q ?? item.idea}
+                        </div>
+                        {answers[i] && <div className="mt-1 text-muted">You said: {answers[i]}</div>}
+                        {correctText(item) && (
+                          <div className="mt-1 text-ink">
+                            <span className="font-semibold">Right answer:</span> {correctText(item)}
+                          </div>
+                        )}
+                        {item.a && (
+                          <div className="mt-1 text-ink">
+                            <span className="font-semibold">Why:</span> {item.a}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ol>
-            <div className="mt-3 flex justify-center gap-2">
-              <button type="button" onClick={onAgain} className="flex items-center gap-1.5 rounded-full border border-violet/30 px-4 py-1.5 text-sm text-violet hover:bg-violet hover:text-on-accent">
-                <RotateCcw size={13} /> Try again
-              </button>
-              <button type="button" onClick={onClose} className="rounded-full bg-violet px-4 py-1.5 text-sm text-on-accent hover:bg-violet-strong">
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="secondary" size="lg" icon={<RotateCcw size={18} aria-hidden="true" />} onClick={onAgain}>
+                Try again
+              </Button>
+              <Button size="lg" onClick={onClose}>
                 Done
-              </button>
+              </Button>
             </div>
           </div>
         )}

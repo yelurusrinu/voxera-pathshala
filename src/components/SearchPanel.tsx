@@ -1,6 +1,8 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ArrowRight, Search, TextSearch } from "lucide-react";
+import { cleanLessonTitle } from "@/components/OriginalPages";
+import { Button, cx, SheetHeader, Spinner, TextField } from "@/components/ui";
 import { useCallback, useState, type FormEvent } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import type { ReadingState } from "@/lib/book/tools";
@@ -8,15 +10,7 @@ import type { Passage } from "@/lib/book/types";
 
 type Result = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "done"; passages: Passage[]; limited: boolean };
 
-export function SearchPanel({
-  bookId,
-  reading,
-  onOpenPassage,
-}: {
-  bookId: string;
-  reading: ReadingState;
-  onOpenPassage: (chunkIndex: number) => void;
-}) {
+export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string; reading: ReadingState; onOpenPassage: (chunkIndex: number) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<Result>({ status: "idle" });
@@ -62,60 +56,103 @@ export function SearchPanel({
         aria-expanded={open}
         aria-label="Search this book"
         title="Search this book"
-        className={`rounded-full p-2 transition hover:bg-soft active:scale-95 ${open ? "bg-soft text-violet" : "text-ink"}`}
+        className={cx(
+          "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-btn px-2.5 text-sm font-semibold transition-colors active:translate-y-px sm:px-3",
+          open ? "bg-violet-soft text-violet-strong" : "text-ink hover:bg-soft",
+        )}
       >
-        <Search size={18} />
+        <Search size={20} aria-hidden="true" />
+        <span className="hidden sm:inline">Search</span>
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Search this book"
-          className="absolute animate-[shelf-panel-in_160ms_ease-out] right-0 top-full z-50 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:w-auto max-sm:max-w-none rounded-2xl border border-line bg-surface p-3 shadow-pop"
+          className="absolute right-0 top-full z-50 mt-2 flex max-h-[min(40rem,calc(100dvh-6rem))] w-[27rem] max-w-[calc(100vw-2rem)] origin-top-right animate-[shelf-panel-in_180ms_var(--ease-soft)] flex-col overflow-hidden rounded-card border border-line/70 bg-surface shadow-pop max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:max-h-[calc(100dvh-5rem)] max-sm:w-auto max-sm:max-w-none"
         >
-          <form onSubmit={submit} className="flex items-center gap-2 rounded-full border border-line bg-soft px-3.5 focus-within:border-violet">
-            <Search size={15} className="shrink-0 text-muted" />
-            <input
+          <SheetHeader title="Search this book" hint="Find a word or topic" icon={<Search size={20} aria-hidden="true" />} onClose={close} />
+          <form onSubmit={submit} className="flex shrink-0 items-end gap-2 px-4 pt-4 sm:px-5">
+            <TextField
               autoFocus
+              type="search"
+              label="Search words"
+              hideLabel
+              icon={<Search size={18} aria-hidden="true" />}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               maxLength={200}
-              placeholder="Words from the book, e.g. a name or object"
-              aria-label="Search words"
-              className="min-w-0 flex-1 bg-transparent py-2 text-sm text-ink outline-none placeholder:text-muted"
+              placeholder="Type a word, name or topic"
+              wrapperClassName="flex-1"
+              className="placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
             />
+            <Button type="submit" disabled={!query.trim()} loading={result.status === "loading"}>
+              Search
+            </Button>
           </form>
 
-          <div className="mt-2 max-h-[52vh] overflow-y-auto" aria-live="polite">
-            {result.status === "loading" && <Note>Searching…</Note>}
-            {result.status === "error" && <Note>The search could not be completed. Try again.</Note>}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2 sm:px-5" aria-live="polite">
+            {result.status === "idle" && (
+              <div className="flex flex-col items-center gap-2 px-4 py-7 text-center">
+                <span className="flex size-12 items-center justify-center rounded-full bg-violet-soft text-violet-strong">
+                  <TextSearch size={22} aria-hidden="true" />
+                </span>
+                <p className="font-display text-lg font-semibold text-ink">Find it in the book</p>
+                <p className="max-w-xs text-[0.95rem] leading-relaxed text-muted">Find any word in the book and jump straight to that page.</p>
+              </div>
+            )}
+            {result.status === "loading" && (
+              <p className="flex items-center gap-2 px-1 py-4 text-base text-muted">
+                <Spinner size={18} /> Searching…
+              </p>
+            )}
+            {result.status === "error" && (
+              <p className="mt-2 rounded-btn bg-danger-soft px-3 py-2.5 text-base text-danger">Search did not work. Please try again.</p>
+            )}
             {result.status === "done" && result.passages.length === 0 && (
               <Note>
-                No passage matches
-                {result.limited ? " in what you've read so far. Turn off No spoilers in settings to search the whole book." : "."}
+                Nothing found
+                {result.limited
+                  ? " in the pages you have read so far. Turn off “No spoilers” in Settings to search the whole book."
+                  : ". Try a different word."}
               </Note>
             )}
             {result.status === "done" && result.passages.length > 0 && (
-              <ul className="flex flex-col gap-1.5">
-                {result.passages.map((p) => (
-                  <li key={p.chunkIndex}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenPassage(p.chunkIndex);
-                        setOpen(false);
-                      }}
-                      className="w-full rounded-xl px-3 py-2 text-left transition hover:bg-soft"
-                    >
-                      <div className="text-[11px] text-cite-ink">{p.chapterTitle}</div>
-                      <p className="mt-0.5 line-clamp-3 font-serif text-[13px] leading-snug text-ink/80">{p.text}</p>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="px-1 pb-1 pt-2 text-sm text-muted">
+                  <span className="font-semibold text-ink">
+                    {result.passages.length} {result.passages.length === 1 ? "match" : "matches"}
+                  </span>
+                  . Tap one to open it.
+                </p>
+                <ul className="divide-y divide-line/70">
+                  {result.passages.map((p) => (
+                    <li key={p.chunkIndex} className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenPassage(p.chunkIndex);
+                          setOpen(false);
+                        }}
+                        className="group flex w-full items-start gap-2 rounded-btn px-2 py-2.5 text-left transition-colors hover:bg-soft"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-violet-strong">{cleanLessonTitle(p.chapterTitle)}</span>
+                          <span className="mt-1 line-clamp-3 font-serif text-base leading-snug text-ink">{p.text}</span>
+                        </span>
+                        <ArrowRight
+                          size={18}
+                          aria-hidden="true"
+                          className="mt-0.5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-violet-strong"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             {result.status === "done" && result.passages.length > 0 && result.limited && (
-              <Note>Showing only what you&apos;ve read so far (No spoilers is on).</Note>
+              <Note>Showing only the pages you have read so far (“No spoilers” is on).</Note>
             )}
           </div>
         </div>
@@ -125,5 +162,5 @@ export function SearchPanel({
 }
 
 function Note({ children }: { children: React.ReactNode }) {
-  return <p className="px-3 py-2 text-xs leading-relaxed text-muted">{children}</p>;
+  return <p className="px-1 py-3 text-[0.95rem] leading-relaxed text-muted">{children}</p>;
 }

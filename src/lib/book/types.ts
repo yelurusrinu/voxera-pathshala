@@ -35,6 +35,7 @@ export interface Book {
   chapters: Chapter[];
   chunks: Chunk[];
   notes?: (LessonNotes | null)[];
+  ncert?: { code: string; chapterFiles: number[] };
 }
 
 export interface Passage {
@@ -60,4 +61,7 @@ export interface CatalogItem {
   kind?: BookKind;
   subject?: string;
   grade?: string;
+  ncert?: string;
+  partial?: boolean;
+  pending?: boolean;
 }

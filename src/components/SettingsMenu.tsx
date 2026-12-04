@@ -1,9 +1,8 @@
 "use client";
 
-import { Baby, MessagesSquare, RotateCcw, Settings2, ShieldCheck, ShieldOff } from "lucide-react";
+import { BookOpenText, ChevronDown, GraduationCap, Mic, RotateCcw, Settings2, Wrench } from "lucide-react";
 import { SPEEDS } from "@/lib/speed";
-import { useCallback, useState } from "react";
-import { useDismiss } from "@/hooks/useDismiss";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Level } from "@/lib/context/manager";
 import type { AnswerLength, Pace } from "@/lib/context/manager";
 import { ENGINES } from "@/lib/engine";
@@ -11,8 +10,30 @@ import type { Provider } from "@/lib/voice/types";
 import { TEXT_SIZES, type TextSize } from "@/lib/textSize";
 import { SavedNarrations } from "@/components/SavedNarrations";
 import { VoiceEnroll } from "@/components/VoiceEnroll";
-import { ThemeSegmented } from "@/components/ThemeSwitch";
+import { SidePanel } from "@/components/Notebook";
+import { loadTheme, saveTheme, subscribeTheme, type ThemePref } from "@/lib/theme";
 import type { VoiceFocus } from "@/lib/voice/pcm";
+import { cx, SheetHeader } from "@/components/ui";
+
+const SPEED_LABELS: Record<number, string> = { 0.85: "Slow", 1: "Normal", 1.25: "Fast", 1.5: "Faster" };
+
+const SIZE_SHORT: Record<TextSize, { label: string; className: string }> = {
+  small: { label: "S", className: "text-sm" },
+  medium: { label: "M", className: "text-base" },
+  large: { label: "L", className: "text-lg" },
+  xlarge: { label: "XL", className: "text-xl" },
+};
+
+const ENGINE_TEXT: Record<Provider, { label: string; hint: string }> = {
+  gemini: { label: "Online voice (best)", hint: "Sounds most natural. Needs internet." },
+  local: { label: "Offline voice", hint: "Works without internet. Nothing leaves this computer." },
+};
+
+const THEMES: { value: ThemePref; label: string }[] = [
+  { value: "system", label: "Auto (same as device)" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
 const FOCUS_OPTIONS: { value: VoiceFocus; label: string }[] = [
   { value: "off", label: "Off" },
@@ -21,10 +42,22 @@ const FOCUS_OPTIONS: { value: VoiceFocus; label: string }[] = [
 ];
 
 const LEVELS: { value: Level | null; label: string; hint: string }[] = [
-  { value: null, label: "Auto", hint: "Voxera judges from how you ask" },
-  { value: "simple", label: "Simple", hint: "Plain words, everyday examples" },
-  { value: "intermediate", label: "Standard", hint: "For a general reader" },
-  { value: "expert", label: "Expert", hint: "Technique, context, precise terms" },
+  { value: null, label: "Auto", hint: "Picks a level from how you ask" },
+  { value: "simple", label: "Simple", hint: "Easy words and everyday examples" },
+  { value: "intermediate", label: "Standard", hint: "Like a school teacher" },
+  { value: "expert", label: "Detailed", hint: "Exact terms and deeper reasons" },
+];
+
+const ANSWER_LENGTHS: { value: AnswerLength; label: string }[] = [
+  { value: "brief", label: "Short" },
+  { value: "balanced", label: "Medium" },
+  { value: "detailed", label: "Long" },
+];
+
+const PACES: { value: Pace; label: string }[] = [
+  { value: "slower", label: "Slow" },
+  { value: "normal", label: "Normal" },
+  { value: "faster", label: "Fast" },
 ];
 
 export function SettingsMenu({
@@ -50,6 +83,7 @@ export function SettingsMenu({
   engine,
   engines,
   onEngine,
+  language,
 }: {
   textSize: TextSize;
   level: Level | null;
@@ -73,280 +107,236 @@ export function SettingsMenu({
   engine: Provider;
   engines: Provider[];
   onEngine: (value: Provider) => void;
+  language?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
   const close = useCallback(() => setOpen(false), []);
-  const ref = useDismiss<HTMLDivElement>(open, close);
+  const theme = useSyncExternalStore(subscribeTheme, loadTheme, () => "system" as const);
 
   return (
-    <div ref={ref} className="relative">
+    <div className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Reading settings"
-        title="Reading settings"
-        className={`rounded-full p-2 transition hover:bg-soft active:scale-95 ${open ? "bg-soft text-violet" : "text-ink"}`}
+        aria-label="Settings"
+        title="Settings"
+        className={cx(
+          "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-btn px-2.5 text-sm font-semibold transition-colors active:translate-y-px",
+          open ? "bg-violet-soft text-violet-strong" : "text-ink hover:bg-soft",
+        )}
       >
-        <Settings2 size={18} />
+        <Settings2 size={20} aria-hidden />
+        <span className="max-sm:sr-only">Settings</span>
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Reading settings"
-          className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] animate-[shelf-panel-in_160ms_ease-out] w-[19rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:w-auto max-sm:max-w-none overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-pop"
-        >
-          <Heading>Appearance</Heading>
-          <ThemeSegmented />
-          <p className="mt-1.5 text-xs text-muted">Dark uses warm night paper, easy on the eyes in bed.</p>
+      <SidePanel open={open} onClose={close} label="Settings" width="27rem">
+          <SheetHeader title="Settings" hint="Reading, voice, teaching" icon={<Settings2 size={20} aria-hidden />} onClose={close} />
 
-          <Heading className="mt-5">Voice engine</Heading>
-          {engines.length > 1 && (
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1" role="radiogroup" aria-label="Voice engine">
-              {ENGINES.filter((e) => engines.includes(e.value)).map((e) => (
-                <button
-                  key={e.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={engine === e.value}
-                  onClick={() => onEngine(e.value)}
-                  className={`rounded-lg px-2 py-1.5 text-xs transition ${engine === e.value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"}`}
-                >
-                  {e.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="mt-1.5 text-xs text-muted">{ENGINES.find((e) => e.value === engine)?.detail}</p>
+          <div className="min-h-0 flex-1 divide-y divide-line/70 overflow-y-auto px-4 sm:px-5">
+            <Section title="Reading" icon={<BookOpenText size={18} aria-hidden />}>
+              <Option label="Text size" hint="Changes the Text view and captions. Use Smaller / Bigger on the page to zoom the book.">
+                <Choices
+                  label="Text size"
+                  value={textSize}
+                  options={TEXT_SIZES.map((s) => ({
+                    value: s.value,
+                    label: SIZE_SHORT[s.value].label,
+                    ariaLabel: s.label,
+                    className: SIZE_SHORT[s.value].className,
+                  }))}
+                  onChange={onTextSize}
+                />
+              </Option>
+              <Option label="Reading speed" hint="How fast the voice reads aloud.">
+                <Choices
+                  label="Reading speed"
+                  value={String(speed)}
+                  options={SPEEDS.map((v) => ({ value: String(v), label: SPEED_LABELS[v] ?? `${v}×` }))}
+                  onChange={(v) => onSpeed(Number(v))}
+                />
+              </Option>
+              <Option label="Colours" hint="Dark is easier on the eyes at night.">
+                <Choices label="Colours" value={theme} options={THEMES} onChange={saveTheme} template="2.2fr 1fr 1fr" />
+              </Option>
+            </Section>
 
-          <Heading className="mt-5">Focus on my voice</Heading>
-          <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-soft p-1">
-            {FOCUS_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={voiceFocus === option.value}
-                onClick={() => onVoiceFocus(option.value)}
-                className={`rounded-lg py-1.5 text-sm transition ${
-                  voiceFocus === option.value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1.5 text-xs text-muted">
-            Ignores quieter voices and noise around you. Use Strong in a busy room; turn it off if Voxera misses soft speech.
-          </p>
-          <VoiceEnroll />
-          <SavedNarrations />
-
-          <Heading className="mt-5">Text size</Heading>
-          <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-soft p-1">
-            {TEXT_SIZES.map((size) => (
-              <button
-                key={size.value}
-                type="button"
-                aria-label={`${size.label} text`}
-                aria-pressed={textSize === size.value}
-                onClick={() => onTextSize(size.value)}
-                className={`rounded-lg py-1.5 font-serif transition ${
-                  textSize === size.value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"
-                }`}
-                style={{ fontSize: 13 * size.scale }}
-              >
-                Aa
-              </button>
-            ))}
-          </div>
-
-          <Heading className="mt-5">Explanation level</Heading>
-          <div className="mt-2 flex flex-col gap-1">
-            {LEVELS.map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={level === option.value}
-                onClick={() => onLevel(option.value)}
-                className={`flex items-baseline justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm transition ${
-                  level === option.value ? "bg-violet/10 text-violet" : "text-ink hover:bg-soft"
-                }`}
-              >
-                <span>{option.label}</span>
-                <span className="text-xs text-muted">{option.hint}</span>
-              </button>
-            ))}
-          </div>
-
-          <Heading className="mt-5">Fine-tune Voxera</Heading>
-          <p className="mt-1 text-xs text-muted">Changes apply to the next thing Voxera says.</p>
-          <Segmented
-            label="Answers"
-            value={answerLength}
-            options={[
-              { value: "brief", label: "Brief" },
-              { value: "balanced", label: "Balanced" },
-              { value: "detailed", label: "Detailed" },
-            ]}
-            onChange={onAnswerLength}
-          />
-          <Segmented
-            label="Pace"
-            value={pace}
-            options={[
-              { value: "slower", label: "Slower" },
-              { value: "normal", label: "Normal" },
-              { value: "faster", label: "Faster" },
-            ]}
-            onChange={onPace}
-          />
-          <Segmented
-            label="Voice speed"
-            value={String(speed)}
-            options={SPEEDS.map((v) => ({ value: String(v), label: `${v}×` }))}
-            onChange={(v) => onSpeed(Number(v))}
-          />
-
-          <Toggle
-            checked={kids}
-            onChange={onKids}
-            icon={<Baby size={16} className={kids ? "text-violet" : "text-muted"} />}
-            title="Kids mode"
-            hint="Simple words, short turns, gentle questions"
-          />
-
-          <Toggle
-            checked={guided}
-            onChange={onGuided}
-            icon={<MessagesSquare size={16} className={guided ? "text-violet" : "text-muted"} />}
-            title="Guided conversation"
-            hint="Pauses to check in and ask questions"
-          />
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={spoilerGuard}
-            onClick={() => onSpoilerGuard(!spoilerGuard)}
-            className="mt-2 flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition hover:border-violet"
-          >
-            <span className="flex items-center gap-2.5 text-sm text-ink">
-              {spoilerGuard ? (
-                <ShieldCheck size={16} className="text-violet" />
-              ) : (
-                <ShieldOff size={16} className="text-muted" />
+            <Section title="Voice" icon={<Mic size={18} aria-hidden />}>
+              {language && (
+                <Option label="Language" hint="The language the teacher speaks in.">
+                  {language}
+                </Option>
               )}
-              <span className="flex flex-col leading-tight">
-                No spoilers
-                <span className="text-xs text-muted">Only use what I&apos;ve read so far</span>
-              </span>
-            </span>
-            <span
-              className={`relative h-5 w-9 shrink-0 rounded-full transition ${spoilerGuard ? "bg-violet" : "bg-line"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-                  spoilerGuard ? "left-[18px]" : "left-0.5"
-                }`}
-              />
-            </span>
-          </button>
+              <Option label="Focus on my voice" hint="Ignores noise around you. Use Strong in a busy room.">
+                <Choices label="Focus on my voice" value={voiceFocus} options={FOCUS_OPTIONS} onChange={onVoiceFocus} />
+              </Option>
+            </Section>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm("Reset the memory for this book? Your place, progress and conversation are erased and reading starts again from Chapter I.")) {
-                onReset();
-                setOpen(false);
-              }
-            }}
-            className="mt-3 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-danger transition hover:bg-danger-soft"
-          >
-            <RotateCcw size={15} /> Reset memory · start from the beginning
-          </button>
-        </div>
-      )}
+            <Section title="Teaching" icon={<GraduationCap size={18} aria-hidden />}>
+              <Option label="Explanation level" hint={LEVELS.find((l) => l.value === level)?.hint ?? "How simple or deep the answers are."}>
+                <Choices
+                  label="Explanation level"
+                  value={level ?? "auto"}
+                  options={LEVELS.map((l) => ({ value: l.value ?? "auto", label: l.label }))}
+                  onChange={(v) => onLevel(v === "auto" ? null : (v as Level))}
+                />
+              </Option>
+              <Option label="Answer length" hint="How long each answer is.">
+                <Choices label="Answer length" value={answerLength} options={ANSWER_LENGTHS} onChange={onAnswerLength} />
+              </Option>
+              <Option label="Teaching pace" hint="How quickly the lesson moves on.">
+                <Choices label="Teaching pace" value={pace} options={PACES} onChange={onPace} />
+              </Option>
+              <Switch checked={kids} onChange={onKids} title="Kids mode" hint="Very simple words and short turns." />
+              <Switch checked={guided} onChange={onGuided} title="Ask me questions" hint="The teacher stops now and then to check you understood." />
+            </Section>
+
+            <details className="group py-4">
+              <summary className="-mx-2 flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-btn px-2 py-2 text-ink transition-colors hover:bg-soft [&::-webkit-details-marker]:hidden">
+                <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-soft text-muted">
+                  <Wrench size={16} />
+                </span>
+                <span className="flex flex-1 flex-col">
+                  <span className="font-display text-lg font-semibold">Advanced</span>
+                  <span className="text-sm text-muted">Rarely needed. Open only if you need it.</span>
+                </span>
+                <ChevronDown size={18} aria-hidden className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="mt-3 flex flex-col gap-4">
+                {engines.length > 1 && (
+                  <Option label="Voice engine" hint={ENGINE_TEXT[engine]?.hint}>
+                    <Choices
+                      label="Voice engine"
+                      value={engine}
+                      options={ENGINES.filter((e) => engines.includes(e.value)).map((e) => ({ value: e.value, label: ENGINE_TEXT[e.value]?.label ?? e.label }))}
+                      onChange={onEngine}
+                    />
+                  </Option>
+                )}
+                <Switch
+                  checked={spoilerGuard}
+                  onChange={onSpoilerGuard}
+                  title="Only what I have read"
+                  hint="Answers use only the pages you have already read."
+                />
+                <VoiceEnroll />
+                <SavedNarrations />
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm("Start this book again? Your place, progress and conversation for this book will be erased.")) {
+                        onReset();
+                        setOpen(false);
+                      }
+                    }}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-btn border border-danger-line bg-danger-soft px-3 text-left font-semibold text-danger transition-colors hover:border-danger"
+                  >
+                    <RotateCcw size={16} aria-hidden /> Start this book again
+                  </button>
+                  <p className="mt-1 text-sm text-muted">Erases your place and progress in this book.</p>
+                </div>
+              </div>
+            </details>
+          </div>
+      </SidePanel>
     </div>
   );
 }
 
-function Segmented<T extends string>({
+function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-5 py-5">
+      <h3 className="font-display flex items-center gap-2.5 text-lg font-semibold text-ink">
+        <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-violet-soft text-violet-strong">
+          {icon}
+        </span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Option({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div>
+        <div className="font-semibold text-ink">{label}</div>
+        {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Choices<T extends string>({
   label,
   value,
   options,
   onChange,
+  template,
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: readonly { value: T; label: string; ariaLabel?: string; className?: string }[];
   onChange: (value: T) => void;
+  template?: string;
 }) {
   return (
-    <div className="mt-2 flex items-center gap-3">
-      <span className="w-16 shrink-0 text-xs text-muted">{label}</span>
-      <div className="grid flex-1 gap-1 rounded-xl bg-soft p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map((option) => (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="grid gap-1 rounded-[14px] bg-soft p-1"
+      style={{ gridTemplateColumns: template ?? `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
           <button
             key={option.value}
             type="button"
-            aria-pressed={value === option.value}
+            role="radio"
+            aria-checked={selected}
+            aria-label={option.ariaLabel}
+            title={option.ariaLabel}
             onClick={() => onChange(option.value)}
-            className={`rounded-lg py-1.5 text-xs transition ${
-              value === option.value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"
-            }`}
+            className={cx(
+              "min-h-11 rounded-[10px] px-2 py-1 font-semibold leading-tight transition-[background-color,color,box-shadow] duration-150",
+              option.className ?? "text-[0.95rem]",
+              selected ? "bg-raised text-ink shadow-raise ring-1 ring-line/80" : "text-muted hover:bg-surface/60 hover:text-ink",
+            )}
           >
             {option.label}
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
 
-function Toggle({
-  checked,
-  onChange,
-  icon,
-  title,
-  hint,
-}: {
-  checked: boolean;
-  onChange: (on: boolean) => void;
-  icon: React.ReactNode;
-  title: string;
-  hint: string;
-}) {
+function Switch({ checked, onChange, title, hint }: { checked: boolean; onChange: (on: boolean) => void; title: string; hint: string }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="mt-5 flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition hover:border-violet"
+      className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-btn px-2 py-2 text-left transition-colors hover:bg-soft"
     >
-      <span className="flex items-center gap-2.5 text-sm text-ink">
-        {icon}
-        <span className="flex flex-col leading-tight">
-          {title}
-          <span className="text-xs text-muted">{hint}</span>
+      <span className="flex flex-col">
+        <span className="font-semibold text-ink">{title}</span>
+        <span className="text-sm text-muted">{hint}</span>
+      </span>
+      <span className="flex shrink-0 items-center">
+        <span className={cx("relative h-7 w-12 rounded-full transition-colors", checked ? "bg-violet" : "bg-muted/35")}>
+          <span
+            className={cx("absolute top-0.5 size-6 rounded-full bg-white shadow-raise transition-[left] duration-200", checked ? "left-[22px]" : "left-0.5")}
+          />
         </span>
       </span>
-      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-violet" : "bg-line"}`}>
-        <span
-          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-            checked ? "left-[18px]" : "left-0.5"
-          }`}
-        />
-      </span>
     </button>
-  );
-}
-
-function Heading({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`text-[11px] font-medium uppercase tracking-[0.14em] text-muted ${className}`}>{children}</div>
   );
 }

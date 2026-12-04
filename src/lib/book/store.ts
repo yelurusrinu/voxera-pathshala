@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { findLanguage } from "@/lib/languages";
-import { readUploads, type UploadEntry } from "@/lib/upload/registry";
+import { canSee, readUploads, type UploadEntry } from "@/lib/upload/registry";
 import { CATALOG, type CatalogEntry } from "./catalog";
 import { attachMeanings, type MeaningFile } from "./meanings";
 import { cleanNotes } from "./notes";
@@ -101,47 +101,72 @@ function parseEntry(entry: CatalogEntry): Promise<Book> {
       },
     );
     const withMeanings = meanings ? attachMeanings(book, meanings) : book;
+    if (entry.ncert) {
+      withMeanings.ncert = { code: entry.ncert, chapterFiles: entry.chapterFiles ?? book.chapters.map((_, i) => i + 1) };
+    }
     return notes ? { ...withMeanings, notes: withMeanings.chapters.map((_, i) => cleanNotes(notes[i])) } : withMeanings;
   });
 }
 
-const UPLOAD_COLORS = ["#6d5ae6", "#1f8f6b", "#b4532a", "#2563c9", "#8a4b9c", "#2f7a5f", "#a3366f", "#7a6a1f"];
+const UPLOAD_COLORS = ["#B85F06", "#1f8f6b", "#b4532a", "#2E5E7E", "#8C4A2F", "#2f7a5f", "#a3366f", "#7a6a1f"];
 const LONG_SCRIPT_LANGS = new Set(["te", "hi", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or"]);
 
 function uploadEntry(u: UploadEntry): CatalogEntry {
   let hash = 0x811c9dc5;
   for (const ch of u.id) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
   const added = new Date(u.addedAt);
-  return {
+  const color = UPLOAD_COLORS[(hash >>> 16) % UPLOAD_COLORS.length];
+  const common = {
     id: u.id,
     title: u.title,
     author: u.author,
-    blurb: Number.isNaN(added.getTime())
-      ? "A book you added to your shelf."
-      : `A book you added on ${added.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`,
     language: u.language,
-    color: UPLOAD_COLORS[(hash >>> 16) % UPLOAD_COLORS.length],
+    color,
     file: `uploads/${u.id}.txt`,
-    source: "Uploaded by you",
-    sourceUrl: "",
     markers: true,
     maxChunkChars: LONG_SCRIPT_LANGS.has(u.lang ?? "") ? 1300 : undefined,
     uploaded: true,
+  };
+  if (u.ncert) {
+    return {
+      ...common,
+      kind: "textbook",
+      subject: u.subject,
+      grade: u.grade,
+      blurb: `The NCERT ${u.subject ?? ""} textbook for ${u.grade ?? "school"}, downloaded from ncert.nic.in${u.complete === false ? ". Some chapters are still to come" : ""}.`,
+      source: "NCERT textbook, ncert.nic.in",
+      sourceUrl: "https://ncert.nic.in/textbook.php",
+      ncert: u.ncert,
+      chapterFiles: u.chapterFiles,
+      ...(u.complete === false ? { partial: true } : {}),
+    };
+  }
+  return {
+    ...common,
+    blurb: Number.isNaN(added.getTime())
+      ? "A book you added to your shelf."
+      : `A book you added on ${added.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`,
+    source: "Uploaded by you",
+    sourceUrl: "",
     ...(u.kind === "textbook" ? { kind: "textbook" as const, subject: "My textbooks" } : {}),
   };
 }
 
-export function catalogEntries(): CatalogEntry[] {
+export function allBookIds(): Set<string> {
+  return new Set([...CATALOG.map((e) => e.id), ...readUploads().map((u) => u.id)]);
+}
+
+export function catalogEntries(viewer: string | null): CatalogEntry[] {
   const builtIn = new Set(CATALOG.map((e) => e.id));
-  return [...CATALOG, ...readUploads().filter((u) => !builtIn.has(u.id)).map(uploadEntry)];
+  return [...CATALOG, ...readUploads().filter((u) => !builtIn.has(u.id) && canSee(u, viewer)).map(uploadEntry)];
 }
 
 export function forgetBook(id: string) {
   for (const cache of [parsed, indexed]) for (const k of cache.keys()) if (k.split("@")[0] === id) cache.delete(k);
 }
 
-export function loadBook(id: string): Promise<Loaded> | null {
-  const entry = catalogEntries().find((e) => e.id === id);
+export function loadBook(id: string, viewer: string | null): Promise<Loaded> | null {
+  const entry = catalogEntries(viewer).find((e) => e.id === id);
   if (!entry) return null;
   return remember(indexed, cacheKey(entry), async () => {
     const book = await parseEntry(entry);
@@ -180,9 +205,9 @@ async function countsFor(entry: CatalogEntry): Promise<Counts> {
   return fresh;
 }
 
-export async function listBooks(): Promise<CatalogItem[]> {
+export async function listBooks(viewer: string | null): Promise<CatalogItem[]> {
   const items = await Promise.all(
-    catalogEntries().map(async (entry): Promise<CatalogItem | null> => {
+    catalogEntries(viewer).map(async (entry): Promise<CatalogItem | null> => {
       try {
         const counts = await countsFor(entry);
         return {
@@ -200,6 +225,8 @@ export async function listBooks(): Promise<CatalogItem[]> {
           ...(entry.subject ? { subject: entry.subject } : {}),
           ...(entry.grade ? { grade: entry.grade } : {}),
           ...(entry.uploaded ? { uploaded: true } : {}),
+          ...(entry.ncert ? { ncert: entry.ncert } : {}),
+          ...(entry.partial ? { partial: true } : {}),
         };
       } catch {
         console.error("book failed to load", entry.id);

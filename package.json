@@ -8,11 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs"
   },
   "dependencies": {
+    "better-auth": "1.7.29",
     "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.2",
+    "katex": "^0.19.1",
     "lucide-react": "^1.77.0",
     "next": "16.4.6",
     "node-html-parser": "^9.0.7",
@@ -24,6 +27,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/katex": "^0.16.8",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",

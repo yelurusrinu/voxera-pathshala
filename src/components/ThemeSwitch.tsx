@@ -2,6 +2,7 @@
 
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { barButton, barButtonIcon, SegmentedTabs } from "@/components/ui";
 import { loadTheme, saveTheme, subscribeTheme, type ThemePref } from "@/lib/theme";
 
 function useTheme(): [ThemePref, (pref: ThemePref) => void] {
@@ -18,41 +19,53 @@ const OPTIONS: { value: ThemePref; label: string; icon: typeof Sun }[] = [
 export function ThemeSegmented({ compact = false }: { compact?: boolean }) {
   const [pref, setPref] = useTheme();
   return (
-    <div role="radiogroup" aria-label="Theme" className={`grid grid-cols-3 gap-1 rounded-xl bg-soft p-1 ${compact ? "mt-3" : "mt-2"}`}>
-      {OPTIONS.map(({ value, label, icon: Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={pref === value}
-          onClick={() => setPref(value)}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition ${compact ? "text-xs" : "text-sm"} ${
-            pref === value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"
-          }`}
-        >
-          <Icon size={14} />
-          {label}
-        </button>
-      ))}
-    </div>
+    <SegmentedTabs
+      label="Theme"
+      tone="accent"
+      fullWidth
+      size={compact ? "sm" : "md"}
+      value={pref}
+      onChange={setPref}
+      className={compact ? "mt-3" : "mt-2"}
+      options={OPTIONS.map(({ value, label, icon: Icon }) => ({
+        value,
+        label,
+        icon: <Icon size={compact ? 15 : 17} aria-hidden="true" />,
+      }))}
+    />
+  );
+}
+
+function subscribeLook(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+function useLook(): "light" | "dark" {
+  return useSyncExternalStore(
+    subscribeLook,
+    () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"),
+    () => "light",
   );
 }
 
 export function ThemeCycleButton() {
-  const [pref, setPref] = useTheme();
-  const index = OPTIONS.findIndex((o) => o.value === pref);
-  const current = OPTIONS[index] ?? OPTIONS[0];
-  const next = OPTIONS[(index + 1) % OPTIONS.length];
-  const Icon = current.icon;
+  const look = useLook();
+  const setPref = useTheme()[1];
+  const next = look === "dark" ? "light" : "dark";
+  const Icon = look === "dark" ? Moon : Sun;
+  const label = look === "dark" ? "Dark" : "Light";
   return (
     <button
       type="button"
-      onClick={() => setPref(next.value)}
-      aria-label={`Theme: ${current.label}. Switch to ${next.label}`}
-      title={`Theme: ${current.label} · click for ${next.label}`}
-      className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition hover:border-violet hover:text-violet active:scale-95"
+      onClick={() => setPref(next)}
+      aria-label={`Colours: ${label}. Switch to ${next === "dark" ? "Dark" : "Light"}`}
+      title={`Switch to ${next === "dark" ? "Dark" : "Light"} colours`}
+      className={barButton}
     >
-      <Icon size={17} />
+      <Icon size={18} aria-hidden="true" className={barButtonIcon} />
+      <span aria-hidden="true">{label}</span>
     </button>
   );
 }

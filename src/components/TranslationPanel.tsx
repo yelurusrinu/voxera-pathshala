@@ -1,7 +1,8 @@
 "use client";
 
-import { Play, Share2, X } from "lucide-react";
+import { Languages, Play, Share2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Button, Spinner } from "@/components/ui";
 import type { Book } from "@/lib/book/types";
 import { findLanguage } from "@/lib/languages";
 import { sharePassage } from "@/lib/share";
@@ -69,42 +70,65 @@ export function TranslationPanel({
   const original = book.chunks[chunk]?.text ?? "";
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Passage in ${language}`} className="fixed inset-0 z-50 flex items-end justify-center bg-[rgb(var(--shade)/0.4)] p-4 backdrop-blur-[2px] sm:items-center">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Translation in ${language}`}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[rgb(var(--shade)/0.45)] p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+    >
       <button type="button" tabIndex={-1} aria-hidden="true" onClick={onClose} className="absolute inset-0 cursor-default" />
-      <div className="relative flex max-h-[85dvh] w-full max-w-4xl animate-[fade-up_200ms_ease-out] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <div className="min-w-0">
-            <div className="truncate text-sm font-medium text-ink">Passage {chunk + 1} · in {language}</div>
-            <div className="truncate text-xs text-muted">{book.chunks[chunk]?.chapterTitle}</div>
+      <div className="relative flex max-h-[90dvh] w-full max-w-4xl animate-[fade-up_200ms_ease-out] flex-col overflow-hidden rounded-t-[22px] border border-line bg-surface shadow-pop sm:rounded-[22px]">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-violet-soft text-violet-strong">
+              <Languages size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-xl font-semibold text-ink">In {language}</h2>
+              <p className="truncate text-sm text-muted">{book.chunks[chunk]?.chapterTitle}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            {state.status === "done" && (
-              <>
-                <button type="button" onClick={() => onListen(state.text)} className="flex items-center gap-1.5 rounded-full bg-violet px-3 py-1.5 text-xs text-on-accent transition hover:bg-violet-strong">
-                  <Play size={12} fill="currentColor" /> Listen
-                </button>
-                <button type="button" aria-label="Share" onClick={() => void sharePassage(book, original, state.text)} className="rounded-full p-2 text-muted hover:bg-soft hover:text-violet">
-                  <Share2 size={16} />
-                </button>
-              </>
+          <Button variant="secondary" size="md" icon={<X size={18} />} autoFocus onClick={onClose}>
+            Close
+          </Button>
+        </div>
+        <div className="grid min-h-0 flex-1 overflow-y-auto sm:grid-cols-2">
+          <section className="border-b border-line p-4 sm:border-b-0 sm:border-r sm:p-6">
+            <h3 className="mb-2.5 font-sans text-sm font-semibold text-muted">From the book</h3>
+            <p lang={book.lang} className="whitespace-pre-line font-serif text-[1.05rem] leading-[1.7] text-page-ink">
+              {original}
+            </p>
+          </section>
+          <section className="bg-soft/60 p-4 sm:p-6" aria-live="polite">
+            <h3 className="mb-2.5 font-sans text-sm font-semibold text-violet-strong">In {language}</h3>
+            {state.status === "loading" && (
+              <p className="flex items-center gap-2 text-base text-muted">
+                <Spinner className="text-violet" /> Translating…
+              </p>
             )}
-            <button type="button" autoFocus aria-label="Close" onClick={onClose} className="rounded-full p-2 text-muted hover:bg-soft hover:text-ink">
-              <X size={16} />
-            </button>
-          </div>
+            {state.status === "error" && (
+              <p role="alert" className="text-base text-danger">
+                {state.message}
+              </p>
+            )}
+            {state.status === "done" && (
+              <p lang={findLanguage(language)?.code} className="whitespace-pre-line text-[1.05rem] leading-[1.7] text-ink">
+                {state.text}
+              </p>
+            )}
+          </section>
         </div>
-        <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto sm:grid-cols-2">
-          <div className="border-b border-line p-5 sm:border-b-0 sm:border-r">
-            <div className="mb-2 text-[11px] uppercase tracking-[0.14em] text-muted">Original</div>
-            <p lang={book.lang} className="whitespace-pre-line font-serif text-[15px] leading-relaxed text-ink/85">{original}</p>
+        {state.status === "done" && (
+          <div className="flex flex-wrap gap-2 border-t border-line px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+            <Button icon={<Play size={16} fill="currentColor" />} onClick={() => onListen(state.text)}>
+              Listen
+            </Button>
+            <Button variant="secondary" icon={<Share2 size={16} />} onClick={() => void sharePassage(book, original, state.text)}>
+              Share
+            </Button>
           </div>
-          <div className="bg-paper p-5" aria-live="polite">
-            <div className="mb-2 text-[11px] uppercase tracking-[0.14em] text-violet">{language}</div>
-            {state.status === "loading" && <p className="text-sm text-muted">Translating…</p>}
-            {state.status === "error" && <p className="text-sm text-danger">{state.message}</p>}
-            {state.status === "done" && <p lang={findLanguage(language)?.code} className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{state.text}</p>}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

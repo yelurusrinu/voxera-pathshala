@@ -2,6 +2,9 @@ import { loadBook } from "@/lib/book/store";
 import type { Book } from "@/lib/book/types";
 import { cleanNotes, fillNotes, notesLines, parseNumbered } from "@/lib/book/notes";
 import { complete, jsonIn } from "@/lib/ollama";
+import { readJson } from "@/lib/server/body";
+import { crossOrigin, requireUser, sameOrigin } from "@/lib/server/session";
+import { refund, spend } from "@/lib/server/usage";
 
 type Kind = "summary" | "characters" | "translate" | "notes" | "notes-translate";
 
@@ -13,16 +16,6 @@ function translatePrompt(lines: string[], language: string): string {
 
 const MAX_SOURCE_CHARS = 14000;
 const cache = new Map<string, unknown>();
-
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).host === request.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 function fail(error: string, status: number) {
   return Response.json({ error }, { status });
@@ -64,15 +57,19 @@ async function ask(text: string): Promise<string> {
 }
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return fail("Cross-origin requests are not allowed.", 403);
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!sameOrigin(request)) return crossOrigin();
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
+  const raw = await readJson(request, 256 * 1024);
+  if (raw instanceof Response) return raw;
+  const body = raw as Record<string, unknown> | null;
   const kind = body?.kind;
   const language = typeof body?.language === "string" && body.language.trim() ? body.language.trim().slice(0, 40) : "English";
   if (!KINDS.includes(kind as Kind) || typeof body?.bookId !== "string") {
     return fail("Invalid request.", 400);
   }
 
-  const loading = loadBook(body.bookId);
+  const loading = loadBook(body.bookId, user.id);
   if (!loading) return fail("No such book.", 404);
   let book: Book;
   try {
@@ -90,16 +87,22 @@ export async function POST(request: Request) {
     if (!book.chapters[chapter] || !source) return fail("No notes for this lesson.", 400);
     const key = `${book.id}:notes-translate:${chapter}:${language}`;
     if (cache.has(key)) return Response.json(cache.get(key));
+    const limited = await spend(user.id, "insight");
+    if (limited) return limited;
     try {
       const lines = notesLines(source);
       const reply = await ask(translatePrompt(lines, language));
       const translated = parseNumbered(reply, lines.length);
-      if (translated.filter(Boolean).length < lines.length / 2) return fail("The translation came back incomplete. Try again.", 502);
+      if (translated.filter(Boolean).length < lines.length / 2) {
+        await refund(user.id, "insight");
+        return fail("The translation came back incomplete. Try again.", 502);
+      }
       const notes = fillNotes(source, lines.map((l, i) => translated[i] || l));
       cache.set(key, { notes });
       return Response.json({ notes });
     } catch (err) {
       console.error("notes translation failed", err instanceof Error ? err.message : "");
+      await refund(user.id, "insight");
       return fail("Voxera could not translate these notes right now. Try again in a moment.", 502);
     }
   }
@@ -120,12 +123,17 @@ export async function POST(request: Request) {
 
   const key = `${book.id}:${kind}:${from}:${to}:${language}`;
   if (cache.has(key)) return Response.json(cache.get(key));
+  const limited = await spend(user.id, "insight");
+  if (limited) return limited;
   try {
     const text = await ask(prompt(kind as Kind, book, language, textOf(book, from, to), label));
     let result: unknown;
     if (kind === "notes") {
       const notes = cleanNotes(jsonIn(text));
-      if (!notes) return fail("Voxera could not prepare notes for this lesson. Try again.", 502);
+      if (!notes) {
+        await refund(user.id, "insight");
+        return fail("Voxera could not prepare notes for this lesson. Try again.", 502);
+      }
       result = { notes };
     } else if (kind === "characters") {
       const parsed = jsonIn(text);
@@ -143,6 +151,7 @@ export async function POST(request: Request) {
     return Response.json(result);
   } catch (err) {
     console.error("insights failed", kind, err instanceof Error ? err.message : "");
+    await refund(user.id, "insight");
     return fail("Voxera could not prepare this right now. Try again in a moment.", 502);
   }
 }

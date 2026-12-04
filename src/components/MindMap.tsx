@@ -1,14 +1,14 @@
 import type { MapNode } from "@/lib/book/notes";
 
 const W = 880;
-const ROW = 50;
+const ROW = 56;
 const GAP = 14;
 const CENTER_W = 150;
 const BRANCH_W = 140;
 const LEAF_W = 164;
 const BRANCH_X = 172;
 const LEAF_X = 348;
-const TONES = ["--violet", "--electric", "--warn", "--speak-ink", "--danger", "--cite-ink"];
+const TONES = ["--violet", "--success", "--electric", "--warn", "--cite-ink", "--danger"];
 const stroke = (tone: string) => ({ stroke: `var(${tone})` });
 
 function wrap(text: string, perLine: number, maxLines = 3): string[] {
@@ -60,7 +60,7 @@ export function MindMap({ map }: { map: MapNode }) {
       const bx = cx + dir * BRANCH_X;
       const leaves = (b.children ?? []).map((leaf, li) => ({ leaf, y: y + li * ROW + ROW / 2 }));
       y += h + GAP;
-      const bLines = wrap(b.label, 17, 2);
+      const bLines = wrap(b.label, 16, 2);
       return (
         <g key={`${dir}-${bi}`}>
           <path
@@ -72,7 +72,7 @@ export function MindMap({ map }: { map: MapNode }) {
           />
           {leaves.map(({ leaf, y: ly }, li) => {
             const lx = cx + dir * LEAF_X;
-            const lines = wrap(leaf.label, 24);
+            const lines = wrap(leaf.label, 22);
             return (
               <g key={li}>
                 <path
@@ -82,8 +82,8 @@ export function MindMap({ map }: { map: MapNode }) {
                   style={stroke(tone)}
                   opacity={0.4}
                 />
-                <rect x={lx - LEAF_W / 2} y={ly - ROW / 2 + 5} width={LEAF_W} height={ROW - 10} rx={10} className="fill-surface stroke-line" />
-                <Label x={lx} y={ly} lines={lines} size={11.5} />
+                <rect x={lx - LEAF_W / 2} y={ly - ROW / 2 + 5} width={LEAF_W} height={ROW - 10} rx={12} className="fill-surface stroke-line" />
+                <Label x={lx} y={ly} lines={lines} size={13} />
               </g>
             );
           })}
@@ -96,7 +96,7 @@ export function MindMap({ map }: { map: MapNode }) {
             strokeWidth={1.5}
             style={{ ...stroke(tone), fill: `color-mix(in srgb, var(${tone}) 14%, var(--surface))` }}
           />
-          <Label x={bx} y={by} lines={bLines} size={12.5} weight={600} />
+          <Label x={bx} y={by} lines={bLines} size={14} weight={600} />
         </g>
       );
     });
@@ -106,10 +106,19 @@ export function MindMap({ map }: { map: MapNode }) {
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mind map: ${map.label}`} className="h-auto w-full">
       {side(right, 1, 0)}
       {side(left, -1, right.length)}
-      <rect x={cx - CENTER_W / 2} y={cy - 32} width={CENTER_W} height={64} rx={18} className="fill-violet" />
-      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fontSize={14} fontWeight={700} className="fill-on-accent">
-        {wrap(map.label, 18).map((l, i, all) => (
-          <tspan key={i} x={cx} dy={i === 0 ? -((all.length - 1) * 16.8) / 2 : 16.8}>
+      <rect x={cx - CENTER_W / 2} y={cy - 34} width={CENTER_W} height={68} rx={22} className="fill-violet" />
+      <text
+        x={cx}
+        y={cy}
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize={17}
+        fontWeight={600}
+        className="fill-on-accent"
+        style={{ fontFamily: "var(--font-display)" }}
+      >
+        {wrap(map.label, 16).map((l, i, all) => (
+          <tspan key={i} x={cx} dy={i === 0 ? -((all.length - 1) * 19.2) / 2 : 19.2}>
             {l}
           </tspan>
         ))}
@@ -120,23 +129,28 @@ export function MindMap({ map }: { map: MapNode }) {
 
 export function MindOutline({ map }: { map: MapNode }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="self-start rounded-2xl bg-violet px-4 py-2 text-sm font-semibold text-on-accent">{map.label}</div>
-      <ul className="ml-3 flex flex-col gap-2 border-l-2 border-violet/30 pl-3">
-        {(map.children ?? []).map((b, i) => (
-          <li key={i}>
-            <div className="text-[13px] font-semibold text-ink">{b.label}</div>
-            {b.children?.length ? (
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {b.children.map((c, j) => (
-                  <span key={j} className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink/85">
-                    {c.label}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </li>
-        ))}
+    <div className="flex flex-col gap-3">
+      <div className="font-display rounded-card bg-violet px-4 py-3.5 text-center text-xl font-semibold text-on-accent shadow-raise">{map.label}</div>
+      <ul className="flex flex-col gap-3">
+        {(map.children ?? []).map((b, i) => {
+          const tone = `var(${TONES[i % TONES.length]})`;
+          return (
+            <li key={i} className="relative overflow-hidden rounded-card border border-line/70 bg-surface py-3.5 pl-5 pr-4 shadow-card">
+              <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5" style={{ background: tone }} />
+              <div className="font-display text-lg font-semibold leading-snug text-ink">{b.label}</div>
+              {b.children?.length ? (
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {b.children.map((c, j) => (
+                    <li key={j} className="flex gap-2 text-base leading-snug text-ink">
+                      <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full" style={{ background: tone }} />
+                      <span>{c.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

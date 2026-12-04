@@ -1,8 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Languages, Mic, Play, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Eye, Languages, ListChecks, Network, PencilLine, Play, Sparkles, SpellCheck, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { MindMap, MindOutline } from "@/components/MindMap";
+import { cleanLessonTitle } from "@/components/OriginalPages";
+import { Button, Card, cx, IconButton, Spinner } from "@/components/ui";
 import type { LessonNotes } from "@/lib/book/notes";
 import type { Book } from "@/lib/book/types";
 import { LANGUAGES } from "@/lib/languages";
@@ -10,11 +13,11 @@ import { LANGUAGES } from "@/lib/languages";
 type View = "points" | "words" | "map" | "practice";
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "done"; notes: LessonNotes };
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: "points", label: "Key points" },
-  { value: "words", label: "Key words" },
-  { value: "map", label: "Mind map" },
-  { value: "practice", label: "Practice" },
+const VIEWS: { value: View; label: string; icon: ReactNode }[] = [
+  { value: "points", label: "Key points", icon: <Sparkles size={16} aria-hidden="true" /> },
+  { value: "words", label: "Key words", icon: <SpellCheck size={16} aria-hidden="true" /> },
+  { value: "map", label: "Mind map", icon: <Network size={16} aria-hidden="true" /> },
+  { value: "practice", label: "Practice", icon: <ListChecks size={16} aria-hidden="true" /> },
 ];
 
 const notesKey = (bookId: string, chapter: number) => `voxera:notes:${bookId}:${chapter}`;
@@ -115,52 +118,76 @@ export function StudyNotes({
     };
   }, [book, chapter, original, language, translated]);
 
+  const retryTranslation = () =>
+    setTranslated((t) => {
+      const rest = { ...t };
+      delete rest[language];
+      return rest;
+    });
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-[60] flex animate-fade-in items-end justify-center bg-[rgb(20_14_6/0.5)] backdrop-blur-[2px] sm:items-center sm:p-6"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Study notes: ${lesson?.title ?? ""}`}
+        aria-label={`Study notes: ${cleanLessonTitle(lesson?.title ?? "")}`}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-line bg-bg shadow-pop sm:rounded-3xl"
+        className="flex max-h-[94dvh] w-full max-w-4xl sm:h-[min(52rem,92dvh)] animate-[sheet-in_240ms_var(--ease-soft)] flex-col overflow-hidden rounded-t-[22px] bg-bg shadow-pop sm:rounded-[22px] sm:border sm:border-line/70"
       >
-        <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <button
-            type="button"
-            aria-label="Previous lesson"
-            disabled={chapter === 0}
-            onClick={() => onChapter(chapter - 1)}
-            className="rounded-full p-1.5 text-ink hover:bg-soft disabled:opacity-30"
-          >
-            <ChevronLeft size={18} />
-          </button>
+        <header className="flex shrink-0 items-center gap-1 bg-surface px-2 pb-2 pt-3 sm:gap-2 sm:px-4">
+          <IconButton label="Previous lesson" icon={<ChevronLeft size={22} />} disabled={chapter === 0} onClick={() => onChapter(chapter - 1)} />
           <div className="min-w-0 flex-1 text-center">
-            <div className="text-[11px] uppercase tracking-wide text-muted">
-              Study notes · {chapter + 1} of {book.chapters.length}
-            </div>
-            <h2 className="truncate text-sm font-semibold text-ink">{lesson?.title}</h2>
+            <p className="text-sm font-semibold text-violet-strong">
+              Lesson {chapter + 1} of {book.chapters.length}
+            </p>
+            <h2 lang={book.lang} className="font-display truncate text-lg font-semibold leading-tight text-ink sm:text-2xl">
+              {cleanLessonTitle(lesson?.title ?? "")}
+            </h2>
           </div>
-          <button
-            type="button"
-            aria-label="Next lesson"
+          <IconButton
+            label="Next lesson"
+            icon={<ChevronRight size={22} />}
             disabled={chapter >= book.chapters.length - 1}
             onClick={() => onChapter(chapter + 1)}
-            className="rounded-full p-1.5 text-ink hover:bg-soft disabled:opacity-30"
-          >
-            <ChevronRight size={18} />
-          </button>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-muted hover:bg-soft hover:text-ink">
-            <X size={18} />
-          </button>
+          />
+          <Button variant="ghost" onClick={onClose} icon={<X size={18} aria-hidden="true" />} className="px-3 text-muted hover:text-ink">
+            <span className="max-sm:sr-only">Close</span>
+          </Button>
         </header>
 
-        <div className="px-4 pt-3">
-          <label className="mb-2 flex items-center justify-end gap-2 text-xs text-muted">
-            <Languages size={13} /> Notes in
+        <div className="flex shrink-0 flex-col gap-2 border-b border-line/70 bg-surface px-3 pb-3 pt-1 sm:flex-row sm:items-center sm:px-4">
+          <div className="grid flex-1 grid-cols-2 gap-1 rounded-[14px] bg-soft p-1 sm:grid-cols-4" role="tablist" aria-label="Notes sections">
+            {VIEWS.map((v) => {
+              const on = view === v.value;
+              return (
+                <button
+                  key={v.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setView(v.value)}
+                  className={cx(
+                    "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150",
+                    on ? "bg-raised text-ink shadow-raise ring-1 ring-line/80 [&>svg]:text-violet-strong" : "text-muted hover:bg-surface/60 hover:text-ink",
+                  )}
+                >
+                  {v.icon}
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+          <label className="flex items-center justify-end gap-2 text-sm font-medium text-muted">
+            <Languages size={16} aria-hidden="true" />
+            <span className="sm:sr-only">Notes language</span>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-violet focus:outline-none"
+              aria-label="Notes language"
+              className="min-h-11 rounded-btn border border-line bg-surface px-3 text-base text-ink transition-colors hover:border-violet/60 focus:border-violet"
             >
               <option value={book.language}>{book.language} (original)</option>
               {LANGUAGES.filter((l) => l.value !== book.language).map((l) => (
@@ -170,148 +197,178 @@ export function StudyNotes({
               ))}
             </select>
           </label>
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-soft p-1" role="tablist">
-            {VIEWS.map((v) => (
-              <button
-                key={v.value}
-                type="button"
-                role="tab"
-                aria-selected={view === v.value}
-                onClick={() => setView(v.value)}
-                className={`rounded-lg px-1 py-1.5 text-xs transition ${view === v.value ? "bg-surface text-violet shadow-raise" : "text-ink/70 hover:text-ink"}`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
-          {load.status === "loading" && <p className="text-sm text-muted">Preparing notes for this lesson on your computer…</p>}
-          {original && shownLoad?.status === "loading" && (
-            <p className="text-sm text-muted">Translating these notes into {language} on your computer. This takes about half a minute the first time…</p>
-          )}
-          {original && shownLoad?.status === "error" && (
-            <div>
-              <p className="text-sm text-danger">{shownLoad.message}</p>
-              <button
-                type="button"
-                onClick={() =>
-                  setTranslated((t) => {
-                    const rest = { ...t };
-                    delete rest[language];
-                    return rest;
-                  })
-                }
-                className="mt-2 text-sm text-violet underline"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-          {notes && language !== book.language && <p className="mb-2 text-[11px] text-muted">Translated on this computer by a small model; check with your teacher if something looks wrong.</p>}
-          {load.status === "error" && (
-            <div>
-              <p className="text-sm text-danger">{load.message}</p>
-              <button type="button" onClick={() => {
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6" aria-live="polite">
+          <div className="mx-auto max-w-3xl">
+            {load.status === "loading" && <Waiting>Preparing notes for this lesson…</Waiting>}
+            {original && shownLoad?.status === "loading" && (
+              <Waiting>Translating these notes into {language}. The first time takes about half a minute…</Waiting>
+            )}
+            {original && shownLoad?.status === "error" && <Problem message={shownLoad.message} onRetry={retryTranslation} />}
+            {load.status === "error" && (
+              <Problem
+                message={load.message}
+                onRetry={() => {
                   setLoad({ status: "loading" });
                   setAttempt((a) => a + 1);
-                }} className="mt-2 text-sm text-violet underline">
-                Try again
-              </button>
-            </div>
-          )}
+                }}
+              />
+            )}
+            {notes && language !== book.language && (
+              <p className="mb-4 flex items-start gap-2 rounded-btn bg-warn-soft px-3 py-2.5 text-sm text-warn">
+                <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                Translated on this computer by a small model. Check with your teacher if something looks wrong.
+              </p>
+            )}
 
-          {notes && view === "points" && (
-            <div className="flex flex-col gap-3">
-              <ol className="flex flex-col gap-2">
-                {notes.points.map((p, i) => (
-                  <li key={i} className="flex gap-3 rounded-xl bg-surface px-3 py-2.5 text-[14px] leading-relaxed text-ink">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet/15 text-[11px] font-semibold text-violet">
-                      {i + 1}
-                    </span>
-                    <span>{p}</span>
-                  </li>
-                ))}
-              </ol>
-              <button
-                type="button"
-                onClick={() => onListen(`key points of ${lesson?.title}`, notes.points.join("\n"))}
-                className="flex items-center gap-1.5 self-start rounded-full bg-violet px-4 py-2 text-sm text-on-accent hover:bg-violet-strong"
-              >
-                <Play size={13} fill="currentColor" /> Listen to the key points
-              </button>
-            </div>
-          )}
-
-          {notes && view === "words" && (
-            <dl className="grid gap-2 sm:grid-cols-2">
-              {notes.words.map((w) => (
-                <div key={w.term} className="rounded-xl border border-line bg-surface px-3 py-2.5">
-                  <dt className="text-sm font-semibold text-violet">{w.term}</dt>
-                  <dd className="mt-0.5 text-[13px] leading-snug text-ink/85">{w.meaning}</dd>
+            {notes && view === "points" && (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-display text-xl font-semibold text-ink">What to remember</h3>
+                  <Button
+                    variant="soft"
+                    icon={<Play size={16} fill="currentColor" aria-hidden="true" />}
+                    onClick={() => onListen(`key points of ${cleanLessonTitle(lesson?.title ?? "")}`, notes.points.join("\n"))}
+                  >
+                    Listen to key points
+                  </Button>
                 </div>
-              ))}
-            </dl>
-          )}
-
-          {notes && view === "map" && (
-            <>
-              <div className="hidden sm:block">
-                <MindMap map={notes.map} />
+                <Card padded={false} className="px-4 sm:px-6">
+                  <ol className="divide-y divide-line/70">
+                    {notes.points.map((p, i) => (
+                      <li key={i} className="flex gap-4 py-4 text-[1.0625rem] leading-relaxed text-ink">
+                        <span aria-hidden="true" className="font-display w-6 shrink-0 pt-px text-right text-xl font-semibold leading-snug text-violet">
+                          {i + 1}
+                        </span>
+                        <span>{p}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </Card>
               </div>
-              <div className="sm:hidden">
-                <MindOutline map={notes.map} />
-              </div>
-            </>
-          )}
+            )}
 
-          {notes && view === "practice" && (
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={() => onQuiz(chapter, notes)}
-                className="flex items-center gap-2 self-start rounded-full bg-violet px-4 py-2 text-sm text-on-accent hover:bg-violet-strong"
-              >
-                <Mic size={14} /> Start this quiz
-              </button>
-              <p className="text-xs text-muted">Voxera asks each question aloud and shows it on screen. Tap an option or say your answer; you get the right answer with the reason, and it is marked in Progress.</p>
-              <ol className="flex flex-col gap-2">
-                {notes.quiz.map((x, i) => (
-                  <li key={i} className="rounded-xl border border-line bg-surface px-3 py-2.5">
-                    <p className="text-[14px] text-ink">
-                      {i + 1}. {x.q}
+            {notes && view === "words" && (
+              <div className="flex flex-col gap-4">
+                <h3 className="font-display text-xl font-semibold text-ink">Words to know</h3>
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {notes.words.map((w) => (
+                    <Card key={w.term} padded={false} className="p-4">
+                      <dt className="font-display text-lg font-semibold text-violet-strong">{w.term}</dt>
+                      <dd className="mt-1 text-base leading-snug text-ink">{w.meaning}</dd>
+                    </Card>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {notes && view === "map" && (
+              <div className="flex flex-col gap-4">
+                <h3 className="font-display text-xl font-semibold text-ink">The lesson at a glance</h3>
+                <Card padded={false} className="hidden p-4 md:block">
+                  <MindMap map={notes.map} />
+                </Card>
+                <div className="md:hidden">
+                  <MindOutline map={notes.map} />
+                </div>
+              </div>
+            )}
+
+            {notes && view === "practice" && (
+              <div className="flex flex-col gap-4">
+                <Card tone="accent" padded={false} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-xl font-semibold text-ink">Ready for a quick quiz?</p>
+                    <p className="mt-1 text-[0.95rem] text-ink/80">
+                      Voxera reads each question aloud. Tap an answer or say it. You see the right answer with the reason, and your score is saved in Progress.
                     </p>
-                    {x.options && (
-                      <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
-                        {x.options.map((o, j) => (
-                          <li
-                            key={j}
-                            className={`rounded-lg border px-2 py-1 text-[13px] ${shown.has(i) && j === x.correct ? "border-violet bg-violet/10 text-violet" : "border-line text-ink/85"}`}
-                          >
-                            <span className="mr-1.5 font-semibold">{LETTERS[j]}</span>
-                            {o}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {shown.has(i) ? (
-                      <p className="mt-1.5 rounded-lg bg-soft px-2.5 py-1.5 text-[13px] text-ink/85">
-                        {x.options && x.correct !== undefined && <span className="font-semibold">Answer: {x.options[x.correct]}. </span>}
-                        Why: {x.a}
+                  </div>
+                  <Button size="lg" className="shrink-0" icon={<PencilLine size={20} aria-hidden="true" />} onClick={() => onQuiz(chapter, notes)}>
+                    Start quiz
+                  </Button>
+                </Card>
+                <h3 className="font-display mt-2 text-xl font-semibold text-ink">Practise on your own</h3>
+                <ol className="flex flex-col gap-3">
+                  {notes.quiz.map((x, i) => (
+                    <li key={i} className="rounded-card border border-line/70 bg-surface p-4 shadow-card sm:p-5">
+                      <p className="flex gap-3 text-[1.0625rem] font-semibold leading-snug text-ink">
+                        <span aria-hidden="true" className="font-display shrink-0 text-violet-strong">
+                          Q{i + 1}
+                        </span>
+                        <span>
+                          <span className="sr-only">Question {i + 1}: </span>
+                          {x.q}
+                        </span>
                       </p>
-                    ) : (
-                      <button type="button" onClick={() => setShown((s) => new Set(s).add(i))} className="mt-1 text-xs text-violet underline">
-                        Show answer and reason
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
+                      {x.options && (
+                        <ul className="mt-2 grid gap-x-3 gap-y-1 sm:grid-cols-2">
+                          {x.options.map((o, j) => {
+                            const right = shown.has(i) && j === x.correct;
+                            return (
+                              <li
+                                key={j}
+                                className={cx(
+                                  "flex items-start gap-2.5 rounded-btn px-2 py-2 text-base",
+                                  right ? "bg-success-soft font-semibold text-success ring-1 ring-success-line" : "text-ink",
+                                )}
+                              >
+                                <span
+                                  className={cx(
+                                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                                    right ? "bg-success text-surface" : "bg-soft text-muted",
+                                  )}
+                                >
+                                  {right ? <Check size={14} strokeWidth={3} aria-label="Right answer" /> : LETTERS[j]}
+                                </span>
+                                <span>{o}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      {shown.has(i) ? (
+                        <p className="mt-3 border-l-[3px] border-success pl-3 text-base leading-relaxed text-ink">
+                          {x.options && x.correct !== undefined && <span className="font-semibold">Answer: {x.options[x.correct]}. </span>}
+                          Why: {x.a}
+                        </p>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          className="mt-3"
+                          icon={<Eye size={18} aria-hidden="true" />}
+                          onClick={() => setShown((s) => new Set(s).add(i))}
+                        >
+                          Show answer
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Waiting({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-center justify-center gap-2 py-10 text-base text-muted">
+      <Spinner size={18} className="text-violet" /> {children}
+    </p>
+  );
+}
+
+function Problem({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="mb-4 rounded-card bg-danger-soft p-4">
+      <p className="text-base text-danger">{message}</p>
+      <Button variant="secondary" className="mt-3" onClick={onRetry}>
+        Try again
+      </Button>
     </div>
   );
 }

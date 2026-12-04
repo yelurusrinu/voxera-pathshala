@@ -8,10 +8,33 @@ services:
       LOCAL_VOICE_URL: ws://localhost:8775
       OLLAMA_URL: http://ollama:11434
       LOCAL_LLM: gemma4:e2b
+      DATABASE_URL: postgres://pathshala:pathshala@postgres:5432/pathshala
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3211}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env next to docker-compose.yml (openssl rand -base64 32)}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - uploads:/app/data/uploads
     depends_on:
-      - voice
+      voice:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pathshala
+      POSTGRES_USER: pathshala
+      POSTGRES_PASSWORD: pathshala
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pathshala -d pathshala"]
+      interval: 3s
+      retries: 30
 
   voice:
     build: ./local-voice
@@ -49,6 +72,7 @@ services:
 
 volumes:
   uploads:
+  pgdata:
   whisper-models:
   hf-cache:
   ollama:
