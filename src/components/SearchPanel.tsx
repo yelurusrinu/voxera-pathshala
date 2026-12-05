@@ -11,8 +11,9 @@ import { snippet } from "@/lib/home/snippet";
 
 type Result = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "done"; passages: Passage[]; limited: boolean };
 
-export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string; reading: ReadingState; onOpenPassage: (chunkIndex: number) => void }) {
+export function SearchPanel({ bookId, reading, onOpenPassage, textbook = false }: { bookId: string; reading: ReadingState; onOpenPassage: (chunkIndex: number) => void; textbook?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [onlyRead, setOnlyRead] = useState(() => !textbook && reading.spoilerGuard);
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState("");
   const [result, setResult] = useState<Result>({ status: "idle" });
@@ -37,14 +38,14 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
             position: reading.position,
             lastBlockSize: reading.lastBlockSize,
             furthestRead: reading.furthestRead,
-            spoilerGuard: reading.spoilerGuard,
+            spoilerGuard: onlyRead,
             resumeOffset: reading.resumeOffset,
           },
         }),
       });
       if (!res.ok) throw new Error();
       const data = (await res.json()) as { passages: Passage[] };
-      setResult({ status: "done", passages: data.passages, limited: reading.spoilerGuard });
+      setResult({ status: "done", passages: data.passages, limited: onlyRead });
     } catch {
       setResult({ status: "error" });
     }
@@ -94,6 +95,10 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
               Search
             </Button>
           </form>
+          <label className="flex shrink-0 cursor-pointer items-center gap-2 px-4 pt-2 text-sm text-muted sm:px-5">
+            <input type="checkbox" checked={onlyRead} onChange={(e) => setOnlyRead(e.target.checked)} className="size-4 accent-[var(--violet)]" />
+            Only what I&apos;ve read
+          </label>
 
           <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-2 sm:px-5" aria-live="polite">
             {result.status === "idle" && (
@@ -117,7 +122,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
               <Note>
                 Nothing found
                 {result.limited
-                  ? " in the pages you have read so far. Turn off “No spoilers” in Settings to search the whole book."
+                  ? " in the pages you have read so far. Untick “Only what I’ve read” to search the whole book."
                   : ". Try a different word."}
               </Note>
             )}
@@ -164,7 +169,7 @@ export function SearchPanel({ bookId, reading, onOpenPassage }: { bookId: string
               </>
             )}
             {result.status === "done" && result.passages.length > 0 && result.limited && (
-              <Note>Showing only the pages you have read so far (“No spoilers” is on).</Note>
+              <Note>Showing only the pages you have read so far.</Note>
             )}
           </div>
         </div>

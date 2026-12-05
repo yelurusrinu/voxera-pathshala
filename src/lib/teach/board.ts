@@ -227,6 +227,54 @@ function phrase(title: string, strict: boolean): string {
   return out.join(" ") || title.slice(0, CHIP_MAX);
 }
 
+const FILLER = /^(?:complete|introduction|overview|basic|simple|understanding|more|about|general|examples?|exercises?|activity|figure|ideas?|practice)$/i;
+const SOFT = /^(?:chemical|physical|common|important|different|various|new)$/i;
+const sentence = (ws: string[]) => ws.map((w, i) => (i && /^[A-Z][a-z]+$/.test(w) ? w.toLowerCase() : i ? w : w[0].toUpperCase() + w.slice(1))).join(" ");
+
+function nounPhrase(title: string): string {
+  const tokens = title.split(/\s+/).map((raw) => ({ w: raw.replace(/^[("']+|[)"',:;.!?]+$/g, ""), end: /[,:;()]$/.test(raw) || /^\(/.test(raw) }));
+  const kept = tokens.filter((t) => t.w && !FILLER.test(t.w));
+  while (kept.length && STOP.test(kept[0].w)) kept.shift();
+  const head: string[] = [];
+  let k = 0;
+  for (; k < kept.length; k++) {
+    const { w, end } = kept[k];
+    if (STOP.test(w) || (head.length && /ing$/.test(w))) break;
+    head.push(w);
+    if (end) {
+      k = kept.length;
+      break;
+    }
+  }
+  const joiner = kept[k]?.w.toLowerCase();
+  const rest: string[] = [];
+  for (let j = k + 1; j < kept.length; j++) {
+    if (STOP.test(kept[j].w)) {
+      if (rest.length) break;
+      continue;
+    }
+    if (/ing$/.test(kept[j].w) && rest.length) break;
+    rest.push(kept[j].w);
+    if (kept[j].end) break;
+  }
+  const fits = (ws: string[]) => ws.join(" ").length <= CHIP_MAX;
+  const firm = head.filter((w, i) => i === head.length - 1 || !SOFT.test(w));
+  let words = fits(head) ? head : fits(firm) ? firm : head.slice(0, 2);
+  if (head.length === 1 && rest.length && joiner && !/ing$/.test(joiner)) {
+    const options =
+      joiner === "of"
+        ? [[...rest.slice(0, 2), head[0]], [rest[0], head[0]]]
+        : joiner === "and"
+          ? [[head[0], "&", rest[0]]]
+          : [[head[0], rest[rest.length - 1]]];
+    words = options.find((o) => o.join(" ").length <= CHIP_MAX) ?? head;
+  }
+  if (!words.length) return phrase(title, true);
+  const out: string[] = [];
+  for (const w of words) if ([...out, w].join(" ").length <= CHIP_MAX) out.push(w);
+  return sentence(out.length ? out : [words[0].slice(0, CHIP_MAX)]);
+}
+
 function chipLabel(u: Unit): string {
   const t = u.title.trim();
   const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
@@ -236,16 +284,17 @@ function chipLabel(u: Unit): string {
     [/^Exercise\s+([\d.]*\d)\s*,?\s*Q(?:uestion)?\.?\s*(\d+)/i, (m) => `Ex ${m[1]} Q${m[2]}`],
     [/^End[- ]of[- ]Chapter\s+Exercises?\s*(?:Q(?:uestion)?\.?\s*)?(\d+)/i, (m) => `Ex ${m[1]}`],
     [/^Exercise\s+([\d.]*\d)/i, (m) => `Ex ${m[1]}`],
-    [/^In[- ]text\s+Questions?\s*(?:\(?\s*)?(?:on\s+)?Page\s+(\d+)/i, (m) => `Q p.${m[1]}`],
+    [/^In[- ]text\s+Questions?\s*(?:\(?\s*)?(?:on\s+)?Page\s+(\d+)/i, (m) => `Question p.${m[1]}`],
   ];
   for (const [re, label] of patterns) {
     const m = re.exec(t);
     if (m) return label(m);
   }
-  return phrase(t, true);
+  if (t.length <= CHIP_MAX) return t;
+  return nounPhrase(t);
 }
 
-const PATTERNED = /^(?:Example|Activity|Ex|Fig|Q p\.)\s?\S/;
+const PATTERNED = /^(?:Example|Activity|Ex|Fig|Question p\.)\s?\S/;
 
 function counts(labels: string[]): Map<string, number> {
   const total = new Map<string, number>();

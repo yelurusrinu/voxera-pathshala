@@ -1,6 +1,7 @@
 import { nextStart, type ReadingState } from "../book/tools";
 import type { LessonNotes } from "../book/notes";
 import { allLanguages } from "../languageCatalog";
+import type { ChapterProgress } from "./progress";
 import { findLanguage, MIXED_BASE } from "../languages";
 import { nextLanguage, requestedLanguage } from "../voice/detectLanguage";
 
@@ -84,7 +85,7 @@ export interface Student {
   medium: string | null;
 }
 
-export interface ContextState extends ReadingState {
+export interface ContextState extends ReadingState, ChapterProgress {
   turns: Turn[];
   summary: string;
   topics: Topic[];

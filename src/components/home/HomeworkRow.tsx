@@ -13,7 +13,8 @@ export function HomeworkRow({ a, now, preparing, onOpen }: { a: Assignment; now:
   const job = useNcertJobs()[code];
   const failed = preparing && job?.state === "error";
   const busy = preparing && !failed;
-  const total = findNcertBook(code)?.chapters;
+  const ncert = findNcertBook(code);
+  const total = ncert?.chapters;
   const due = a.done ? { text: "Done", tone: "none" as const } : dueLabel(a.dueAt, now);
   const Icon = a.kind === "teach" ? Presentation : a.kind === "quiz" ? ClipboardCheck : BookOpen;
   return (
@@ -52,7 +53,7 @@ export function HomeworkRow({ a, now, preparing, onOpen }: { a: Assignment; now:
             <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <Icon size={14} aria-hidden className="shrink-0" />
-                {a.kind === "teach" ? "Worked examples" : a.kind === "quiz" ? "Quiz" : "Read"} · Chapter {a.lesson}
+                {a.kind === "teach" ? "Worked examples" : a.kind === "quiz" ? "Quiz" : "Read"} · {ncert ? `${ncert.subject} · ` : ""}Chapter {a.lesson}
               </span>
               {due.text && <span className={cx("whitespace-nowrap rounded-full bg-soft px-2 py-0.5 text-xs font-semibold", TONE[due.tone])}>{due.text}</span>}
             </span>

@@ -6,7 +6,7 @@ import { MessageCircleQuestion } from "lucide-react";
 import { Formulas } from "@/components/home/Formulas";
 import { Chip } from "@/components/ui";
 import type { Doubt } from "./api";
-import { dateText, textLink } from "./shared";
+import { stampText, textLink } from "./shared";
 
 export interface DoubtGroup {
   key: string;
@@ -69,7 +69,7 @@ export function DoubtRow({
         >
           <Formulas text={d.text} />
         </p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
           {group.count > 1 && <Chip tone="accent">{group.count} times</Chip>}
           {named.map((s, i) => (
             <span key={`${s.id}${s.name}`}>
@@ -86,13 +86,14 @@ export function DoubtRow({
               )}
             </span>
           ))}
-          <span>
-            {named.length > 0 && " · "}
-            {d.source === "test" ? "during a test · " : ""}
-            {label(d.bookId, d.lesson)}
-            {d.createdAt ? ` · ${dateText(d.createdAt)}` : ""}
-          </span>
+          {d.source === "test" && <span>during a test</span>}
         </p>
+        <p className="truncate text-sm text-muted">
+          {label(d.bookId, d.lesson)}
+        </p>
+        {d.createdAt && (
+          <p className="text-sm text-muted">{stampText(d.createdAt)}</p>
+        )}
         {d.answer && (
           <>
             <button

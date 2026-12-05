@@ -29,7 +29,7 @@ import { MyNotes } from "@/components/notes/MyNotes";
 import { useNotes, type MyNote } from "@/lib/notes/store";
 import { sharePassage } from "@/lib/share";
 import { dueLabel, isDue } from "@/lib/dashboard";
-import { liveAttempts } from "@/lib/learn/attempt";
+import { chapterIndex, liveAttempts } from "@/lib/learn/attempt";
 import type { TestAttemptSummary } from "@/lib/learn/client";
 import { bookTests } from "@/lib/learn/records";
 import { Formulas } from "@/components/home/Formulas";
@@ -55,7 +55,7 @@ const STUDY_TABS: { value: Tab; label: string }[] = [
 ];
 
 const shortDate = stamp;
-const testName = (t: TestAttemptSummary) => (t.kind === "test" ? "Whole-book test" : `Lesson ${t.chapter ?? ""} quiz`);
+const testName = (t: TestAttemptSummary, title?: string) => (t.kind === "test" ? "Whole-book test" : `Quiz · ${title || `Lesson ${t.chapter ?? ""}`}`);
 
 const RESULT_LABEL: Record<CheckResult, { text: string; tone: ChipTone }> = {
   understood: { text: "Understood", tone: "success" },
@@ -560,7 +560,7 @@ export function Notebook({
                     <Spinner size={16} /> Getting your scores…
                   </p>
                 ) : (
-                  <TestsList server={serverTests} local={tests} />
+                  <TestsList server={serverTests} local={tests} book={book} />
                 )}
               </div>
             )}
@@ -692,14 +692,15 @@ function Hint({ icon, title, children }: { icon: React.ReactNode; title: string;
   );
 }
 
-function TestsList({ server, local }: { server: TestAttemptSummary[] | null; local: TestResult[] }) {
+function TestsList({ server, local, book }: { server: TestAttemptSummary[] | null; local: TestResult[]; book: Book }) {
+  const nameOf = (t: TestAttemptSummary) => testName(t, t.chapter ? cleanLessonTitle(book.chapters[chapterIndex(book, t.chapter)]?.title ?? "") : undefined);
   const done = (server ?? []).filter((t) => t.status === "done").sort((a, b) => (b.finishedAt ?? b.startedAt).localeCompare(a.finishedAt ?? a.startedAt));
   const open = liveAttempts(
     (server ?? []).filter((t) => t.status === "in_progress"),
     done,
   );
   const rows = server
-    ? done.map((t) => ({ key: t.id, name: testName(t), when: shortDate(t.finishedAt ?? t.startedAt), score: t.score ?? 0, total: t.total ?? 0 }))
+    ? done.map((t) => ({ key: t.id, name: nameOf(t), when: shortDate(t.finishedAt ?? t.startedAt), score: t.score ?? 0, total: t.total ?? 0 }))
     : [...local].reverse().map((t) => ({ key: String(t.at), name: "Whole-book test", when: stamp(t.at), score: t.score, total: t.total }));
   if (rows.length === 0 && open.length === 0) return <p className="px-1 text-[0.95rem] text-muted">Your test and quiz scores will show here.</p>;
   return (
@@ -710,7 +711,7 @@ function TestsList({ server, local }: { server: TestAttemptSummary[] | null; loc
           <ul className="divide-y divide-line/70">
             {open.map((t) => (
               <li key={t.id} className="flex min-h-12 items-center justify-between gap-3 px-1 text-base text-ink">
-                <span className="min-w-0 truncate">{testName(t)}</span>
+                <span className="min-w-0 truncate">{nameOf(t)}</span>
                 <span className="shrink-0 text-sm text-muted">Started {shortDate(t.startedAt)}</span>
               </li>
             ))}

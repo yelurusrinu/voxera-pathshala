@@ -137,7 +137,7 @@ export function validLesson(
 
 const KIND_WORD: Record<AssignmentKind, string> = {
   read: "Read Chapter",
-  teach: "Worked examples: Chapter",
+  teach: "Worked examples in Chapter",
   quiz: "Quiz on Chapter",
 };
 

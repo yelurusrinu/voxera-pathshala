@@ -22,7 +22,7 @@ import {
   type Student,
 } from "./api";
 import { useConfirm, useToast } from "@/components/site/ConfirmDialog";
-import { Err, Loading, dateText } from "./shared";
+import { Err, Loading, dateText, stampText } from "./shared";
 
 const isNew = (iso?: string) =>
   !!iso && Date.now() - new Date(iso).getTime() < 7 * 86_400_000;
@@ -306,7 +306,7 @@ export function Announcements({ classId }: { classId: string }) {
                   {a.text}
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  {dateText(a.createdAt)}
+                  {stampText(a.createdAt)}
                 </p>
               </div>
               <Button

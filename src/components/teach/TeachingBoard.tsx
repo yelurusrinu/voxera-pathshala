@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BadgeCheck, BookOpen, CircleHelp, FlaskConical, GraduationCap, Hand, Lightbulb, ListOrdered, PencilLine, RotateCcw, Sigma, WifiOff, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, BookOpen, CircleHelp, FlaskConical, GraduationCap, Hand, Lightbulb, ListOrdered, PencilLine, RotateCcw, Sigma, WifiOff, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Button, Chip, cx, ProgressBar, SheetHeader, Spinner } from "@/components/ui";
 import { atomTable, chemEquationTex } from "@/lib/teach/chem";
@@ -110,6 +110,7 @@ export function TeachingBoard({ code, lesson, lang, voice, onClose, initialUnit 
         icon={<GraduationCap size={20} aria-hidden className="text-violet-strong" />}
         onClose={onClose}
         closeLabel="Close"
+        className={load.state === "ready" ? "[@media(max-height:499px)_and_(orientation:landscape)]:hidden" : undefined}
       />
       {!online && (
         <p className="mx-4 mt-3 flex items-center gap-2 rounded-btn bg-warn-soft px-3 py-2 text-sm text-ink">
@@ -117,7 +118,7 @@ export function TeachingBoard({ code, lesson, lang, voice, onClose, initialUnit 
         </p>
       )}
       {load.state === "ready" ? (
-        <Board key={`${code}/${lesson}`} plan={load.plan} lang={lang} voice={voice} initialUnit={initialUnit} />
+        <Board key={`${code}/${lesson}`} plan={load.plan} lang={lang} voice={voice} initialUnit={initialUnit} onClose={onClose} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
           {load.state === "error" ? (
@@ -146,7 +147,7 @@ export function TeachingBoard({ code, lesson, lang, voice, onClose, initialUnit 
 const smooth = (): ScrollBehavior =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: SpeechLang; voice: TeachVoice; initialUnit?: string }) {
+function Board({ plan, lang, voice, initialUnit, onClose }: { plan: TeachPlan; lang: SpeechLang; voice: TeachVoice; initialUnit?: string; onClose: () => void }) {
   const [s, setS] = useState<BoardState>(() => {
     const at = initialUnit === undefined ? -1 : plan.units.findIndex((_, i) => unitId(i) === initialUnit);
     if (at > 0) return { ...initialBoard, unit: at };
@@ -221,8 +222,8 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
 
   return (
     <ChemContext.Provider value={!isMathsBook(plan.bookId)}>
-    <div className="flex min-h-0 flex-1 flex-col">
-      <nav aria-label="Lesson parts" className="no-scrollbar flex shrink-0 scroll-px-4 gap-1.5 overflow-x-auto border-b border-line/70 px-3 py-2 sm:px-4">
+    <div className="flex min-h-0 flex-1 flex-col [@media(max-height:499px)_and_(orientation:landscape)]:grid [@media(max-height:499px)_and_(orientation:landscape)]:grid-cols-[minmax(0,1fr)_auto] [@media(max-height:499px)_and_(orientation:landscape)]:grid-rows-[auto_minmax(0,1fr)]">
+      <nav aria-label="Lesson parts" className="no-scrollbar flex shrink-0 scroll-px-4 gap-1.5 overflow-x-auto border-b border-line/70 px-3 py-2 sm:px-4 [@media(max-height:499px)_and_(orientation:landscape)]:col-start-1 [@media(max-height:499px)_and_(orientation:landscape)]:row-start-1 [@media(max-height:499px)_and_(orientation:landscape)]:py-1.5">
         {units.map((u, i) => (
           <button
             key={i}
@@ -248,7 +249,7 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 sm:px-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 sm:px-5 [@media(max-height:499px)_and_(orientation:landscape)]:col-span-2 [@media(max-height:499px)_and_(orientation:landscape)]:row-start-2 [@media(max-height:499px)_and_(orientation:landscape)]:py-2">
         {plain && (
           <p className="mb-3 rounded-btn bg-soft px-3 py-2 text-sm text-muted">
             Quick version: these are the book&apos;s own lines without the teacher&apos;s explanations. Ask the teacher if a line is unclear.
@@ -297,18 +298,19 @@ function Board({ plan, lang, voice, initialUnit }: { plan: TeachPlan; lang: Spee
         )}
       </div>
 
-      <div className="grid shrink-0 grid-cols-[1fr_auto_1.4fr] gap-2 border-t border-line/70 px-3 py-2.5 sm:px-4">
-        <Button variant="secondary" onClick={() => run({ type: "back" }, "button", "Go back")} disabled={s.unit === 0 && s.step < 0} icon={<ArrowLeft size={18} aria-hidden />}>
-          Back
+      <div className="grid shrink-0 grid-cols-[1fr_auto_1.4fr] gap-2 border-t border-line/70 px-3 py-2.5 sm:px-4 [@media(max-height:499px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:499px)_and_(orientation:landscape)]:row-start-1 [@media(max-height:499px)_and_(orientation:landscape)]:flex [@media(max-height:499px)_and_(orientation:landscape)]:items-center [@media(max-height:499px)_and_(orientation:landscape)]:gap-1 [@media(max-height:499px)_and_(orientation:landscape)]:border-b [@media(max-height:499px)_and_(orientation:landscape)]:border-t-0 [@media(max-height:499px)_and_(orientation:landscape)]:py-1">
+        <Button variant="secondary" onClick={() => run({ type: "back" }, "button", "Go back")} disabled={s.unit === 0 && s.step < 0} aria-label="Back" icon={<ArrowLeft size={18} aria-hidden />}>
+          <span className="[@media(max-height:499px)_and_(orientation:landscape)]:sr-only">Back</span>
         </Button>
         <Button variant="ghost" onClick={() => run(null, "button", "Repeat that")} aria-label="Repeat" title="Say it again" icon={<RotateCcw size={18} aria-hidden />}>
-          <span className="max-[400px]:sr-only">Repeat</span>
+          <span className="max-[400px]:sr-only [@media(max-height:499px)_and_(orientation:landscape)]:sr-only">Repeat</span>
         </Button>
         <Button variant="primary" onClick={() => run({ type: "next" }, "button", nextLabel(units, s))} disabled={atEnd(units, s)} iconEnd={<ArrowRight size={18} aria-hidden />}>
           {nextLabel(units, s)}
         </Button>
+        <Button variant="ghost" onClick={onClose} aria-label="Close Teach me" title="Close" icon={<X size={18} aria-hidden />} className="hidden [@media(max-height:499px)_and_(orientation:landscape)]:inline-flex" />
       </div>
-      {voice.live && <p className="px-4 pb-2 text-center text-xs text-muted">Say “next step”, “why”, “repeat” or “let me try”.</p>}
+      {voice.live && <p className="px-4 pb-2 text-center text-xs text-muted [@media(max-height:499px)_and_(orientation:landscape)]:hidden">Say “next step”, “why”, “repeat” or “let me try”.</p>}
     </div>
     </ChemContext.Provider>
   );
@@ -442,7 +444,9 @@ function Worked({
           className="mt-3 scroll-mb-4 rounded-card bg-success-soft p-3 outline-none"
         >
           <p className="font-semibold text-success">Final answer</p>
-          {unit.finalAnswer && <Show tex={unit.finalAnswer} plain={plain} className="mt-1 text-ink" />}
+          {(unit.finalAnswer || unit.steps.at(-1)?.show) && (
+            <Show tex={unit.finalAnswer || unit.steps.at(-1)!.show} plain={plain} className="mt-1 text-[1.125rem] font-semibold text-ink" />
+          )}
           {unit.check && (
             <p className="mt-2 text-ink">
               <span className="font-semibold">Check it: </span>

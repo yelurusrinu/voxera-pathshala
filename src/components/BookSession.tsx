@@ -18,6 +18,7 @@ import { fetchNotes, StudyNotes } from "@/components/StudyNotes";
 import { DrillCard } from "@/components/DrillCard";
 import type { AttemptRow } from "@/lib/learn/attempt";
 import { recordProgress } from "@/lib/learn/records";
+import { chapterRecords, pdfPageChunk } from "@/lib/context/progress";
 import { TeachingBoard } from "@/components/teach/TeachingBoard";
 import { Whiteboard } from "@/components/board/Whiteboard";
 import { chooseBoardLayout, chromeFor, compactHeaderSlots, layoutIssues, showSidebar, stageMinHeight } from "@/lib/teach/boardLayout";
@@ -109,6 +110,9 @@ function overflowing(): string {
 
 // Popovers of the chosen tool live inside the toolbar, so it is hidden visually rather than unmounted.
 const TOOL_PICKED = "invisible absolute [&_.fixed]:visible [&_[role=dialog]]:visible";
+
+const PDF_PAGE_MS = 1000;
+const PDF_FINISH_MS = 3000;
 
 function quickReplies(language: string | null, reading: boolean, started: boolean, study = false): string[] {
   if (reading) return study ? ["Explain simply", "Give an everyday example", "Continue reading"] : ["Explain that", "Continue reading", "Recap so far"];
@@ -292,6 +296,7 @@ function Session({
   }, []);
   const sidebarShown = sidebar && showSidebar(viewport.width, { boardOpen, chatOpen: drawer, teachOpen });
   const chrome = chromeFor(viewport, boardOpen);
+  const shortTeach = teachOpen && viewport.height < 500 && viewport.width > viewport.height;
   const rootRef = useRef<HTMLDivElement>(null);
   const fold = chrome.compactHeader || viewport.width < 640;
   const slots = compactHeaderSlots(viewport.width);
@@ -338,9 +343,26 @@ function Session({
   const [undo, setUndo] = useState<MyNote | null>(null);
   const [jumpTo, setJumpTo] = useState<{ chapter: number; page: number; id: number } | null>(null);
   const pageRef = useRef<number | undefined>(undefined);
-  const onPdfPage = useCallback((n: number) => {
-    pageRef.current = n;
-  }, []);
+  const followChapter = useRef(follow.chapter);
+  useEffect(() => {
+    followChapter.current = follow.chapter;
+  }, [follow.chapter]);
+  const pdfRead = useRef<{ key: string; timer?: ReturnType<typeof setTimeout> }>({ key: "" });
+  const markRead = v.markRead;
+  const onPdfPage = useCallback(
+    (n: number, total: number) => {
+      pageRef.current = n;
+      const at = book.chapters.findIndex((c) => c.index === followChapter.current);
+      if (at < 0 || total <= 0) return;
+      const key = `${at}:${n}`;
+      if (pdfRead.current.key === key) return;
+      clearTimeout(pdfRead.current.timer);
+      const chunk = pdfPageChunk(book.chapters[at], n, total);
+      const last = n >= total;
+      pdfRead.current = { key, timer: chunk < 0 ? undefined : setTimeout(() => markRead(chunk, last), last ? PDF_FINISH_MS : PDF_PAGE_MS) };
+    },
+    [book.chapters, markRead],
+  );
   const showBook = ncertBook !== null && view === "book";
   const setView = (next: ReaderView) => {
     if (next === "book" && view !== "book") setFollow((f) => ({ ...f, chapter: visibleChapter }));
@@ -387,7 +409,7 @@ function Session({
     return () => clearInterval(id);
   }, [live]);
 
-  const finishedChapters = book.chapters.filter((c) => c.lastChunk <= v.ctx.furthestRead).length;
+  const finishedChapters = v.ctx.finishedChapters?.length ?? 0;
   useEffect(() => {
     if (finishedChapters > 0) markChapterFinished(book.id, finishedChapters);
   }, [book.id, finishedChapters]);
@@ -517,18 +539,24 @@ function Session({
   const lesson = book.chapters[lessonIndex];
   const lessonNo = lessonNumber(book, lessonIndex);
   const lessonTotal = ncertLessons(book).total;
-  const furthestRead = v.ctx.furthestRead;
   useEffect(() => {
     if (book.ncert) recordProgress(book.id, lessonNo, 1, false);
   }, [book, lessonNo]);
   useEffect(() => onLesson?.(lessonNo), [onLesson, lessonNo]);
+  const chapterFurthest = v.ctx.chapterFurthest;
+  const finishedList = v.ctx.finishedChapters;
   useEffect(() => {
-    if (!book.ncert || furthestRead < 0) return;
-    book.chapters.forEach((c, i) => {
-      if (c.firstChunk > furthestRead) return;
-      recordProgress(book.id, lessonNumber(book, i), Math.min(furthestRead, c.lastChunk) - c.firstChunk + 1, c.lastChunk <= furthestRead);
-    });
-  }, [book, furthestRead]);
+    if (!book.ncert) return;
+    for (const r of chapterRecords({ chapterFurthest, finishedChapters: finishedList }, book.chapters)) {
+      recordProgress(book.id, lessonNumber(book, r.index), r.furthest, r.finished);
+    }
+  }, [book, chapterFurthest, finishedList]);
+  const spoken = v.speaking;
+  useEffect(() => {
+    if (!spoken) return;
+    const text = book.chunks[spoken.chunk]?.text;
+    if (text && spoken.end >= text.trimEnd().length - 1 && book.chapters.some((c) => c.lastChunk === spoken.chunk)) markRead(spoken.chunk, true);
+  }, [spoken, book, markRead]);
   const [quizNote, setQuizNote] = useState<string | null>(null);
   const beginDrill = v.beginDrill;
   const startQuiz = useCallback(
@@ -769,7 +797,7 @@ function Session({
                   {text}
                 </Button>
               ))}
-            <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} />
+            <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} textbook={book.kind === "textbook"} />
             <div>
               <button
                 type="button"
@@ -988,6 +1016,7 @@ function Session({
               furthestRead={v.ctx.furthestRead}
               scale={scaleOf(textSize)}
               onMarkRead={v.markReadHere}
+              onPageRead={v.markRead}
               onAsk={v.askAboutPassage}
               onChapter={setVisibleChapter}
               onExtra={onExtra}
@@ -1058,7 +1087,7 @@ function Session({
             </div>
           )}
 
-          <AssistantDock
+          {!shortTeach && <AssistantDock
             status={v.status}
             engine={engine}
             muted={v.muted}
@@ -1095,7 +1124,7 @@ function Session({
             conversationOpen={drawer}
             onToggleConversation={() => setDrawer(!drawer)}
             onShowBoard={v.board.board && !boardOpen && !teachOpen && !v.ctx.drill ? v.boardShow : undefined}
-          />
+          />}
         </div>
 
         {drawer && (
@@ -1162,6 +1191,7 @@ function Session({
           onDoubt={v.askTestDoubt}
           explanation={v.explaining ? "Working out an explanation…" : v.explained}
           onGoToLesson={goToLesson}
+          currentLesson={lessonIndex}
           lessonTitle={(() => {
             const c = book.chapters[v.ctx.drill?.items[0]?.chapter ?? -1];
             return c ? cleanLessonTitle(c.title) : undefined;

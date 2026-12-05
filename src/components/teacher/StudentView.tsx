@@ -22,6 +22,7 @@ import {
   Problem,
   bookTitle,
   dateText,
+  stampText,
   useChapterTitleMap,
 } from "./shared";
 
@@ -214,6 +215,8 @@ export function StudentView({
                 key={t.id}
                 t={t}
                 label={chapterLabel(t.bookId, t.chapter)}
+                attempt={attemptOf(data.tests, t).n}
+                attempts={attemptOf(data.tests, t).of}
               />
             ))}
           </ul>
@@ -265,7 +268,7 @@ function ChapterRow({ p, label }: { p: ChapterProgress; label: string }) {
         <span className="block font-semibold text-ink">{label}</span>
         {p.updatedAt && (
           <span className="text-sm text-muted">
-            Last read {dateText(p.updatedAt)}
+            Last read {stampText(p.updatedAt)}
           </span>
         )}
       </span>
@@ -280,7 +283,27 @@ function ChapterRow({ p, label }: { p: ChapterProgress; label: string }) {
   );
 }
 
-function TestItem({ t, label }: { t: TestAttempt; label: string }) {
+function attemptOf(all: TestAttempt[], t: TestAttempt) {
+  const same = all
+    .filter(
+      (x) =>
+        x.bookId === t.bookId && x.chapter === t.chapter && x.kind === t.kind,
+    )
+    .sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""));
+  return { n: same.findIndex((x) => x.id === t.id) + 1, of: same.length };
+}
+
+function TestItem({
+  t,
+  label,
+  attempt,
+  attempts,
+}: {
+  t: TestAttempt;
+  label: string;
+  attempt: number;
+  attempts: number;
+}) {
   const pct =
     t.score !== null && t.total ? Math.round((t.score / t.total) * 100) : null;
   const when = t.finishedAt ?? t.startedAt;
@@ -293,7 +316,8 @@ function TestItem({ t, label }: { t: TestAttempt; label: string }) {
               <span className="block font-semibold text-ink">{label}</span>
               <span className="text-sm text-muted">
                 {t.kind === "test" ? "Test" : "Quiz"}
-                {when ? ` · ${dateText(when)}` : ""}
+                {attempt > 1 || attempts > 1 ? ` · Attempt ${attempt}` : ""}
+                {when ? ` · ${stampText(when)}` : ""}
                 {t.status === "in_progress" ? " · Not finished" : ""}
               </span>
             </span>

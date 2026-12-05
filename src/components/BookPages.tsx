@@ -48,6 +48,7 @@ type Selection = { chunk: number; key: string; offset: number } | null;
 type Ending = "chapter" | "book" | null;
 
 const BROWSE_HOLD_MS = 20000;
+const PAGE_READ_MS = 1200;
 // Measured: the highlight went blank for under 0.5 s mid-passage when a chained read_passage arrived;
 // turning at once flipped the page forward and straight back.
 const NARRATION_SETTLE_MS = 1500;
@@ -93,6 +94,7 @@ export function BookPages({
   scale,
   speaking,
   onMarkRead,
+  onPageRead,
   onAsk,
   onExtra,
   storyMode = false,
@@ -113,6 +115,7 @@ export function BookPages({
   onMarkRead: (chunkIndex: number) => void;
   onAsk: (chunkIndex: number, action: PassageAction, offset: number) => void;
   onExtra: (chunkIndex: number, action: PassageExtra, offset: number) => void;
+  onPageRead?: (chunk: number, endsChapter: boolean) => void;
   storyMode?: boolean;
 }) {
   const spreadRef = useRef<HTMLDivElement>(null);
@@ -249,7 +252,9 @@ export function BookPages({
   const left = spreadStart(index);
   const [turn, setTurn] = useState({ left, dir: 0 });
   if (turn.left !== left) setTurn({ left, dir: left > turn.left ? 1 : -1 });
+  const forward = useRef(false);
   const goTo = (target: number) => {
+    forward.current = target > left;
     setSelected(null);
     browsed();
     setView({ pages, index: Math.max(0, Math.min(pages.length - 1, target)) });
@@ -263,6 +268,7 @@ export function BookPages({
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const delta = e.key === "ArrowRight" ? step : -step;
+      forward.current = delta > 0;
       setSelected(null);
       setBrowsing(true);
       setBrowse((n) => n + 1);
@@ -300,6 +306,19 @@ export function BookPages({
   useEffect(() => {
     onChapter?.(visibleChapter);
   }, [onChapter, visibleChapter]);
+  useEffect(() => {
+    if (!onPageRead) return;
+    const timer = setTimeout(() => {
+      if (!forward.current) return;
+      forward.current = false;
+      for (const i of wide ? [left, left + 1] : [left]) {
+        const page = pages[i];
+        const last = page?.items[page.items.length - 1];
+        if (last) onPageRead(last.chunk, i >= pages.length - 1 || pages[i + 1].chapterIndex !== page.chapterIndex);
+      }
+    }, PAGE_READ_MS);
+    return () => clearTimeout(timer);
+  }, [left, pages, wide, onPageRead]);
   const endingOf = (i: number): Ending =>
     i >= pages.length - 1 ? "book" : pages[i + 1].chapterIndex !== pages[i].chapterIndex ? "chapter" : null;
   const shared = {

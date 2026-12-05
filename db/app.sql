@@ -206,3 +206,9 @@ create index if not exists login_failures_at_idx on login_failures (at);
 
 -- v10: a class can end on a date; ended classes stay readable to members.
 alter table classes add column if not exists ends_on date;
+
+-- v11: last charged voice session per user; resumed sessions within 30 minutes are free.
+create table if not exists voice_charges (
+  user_id text primary key references "user"(id) on delete cascade,
+  charged_at timestamptz not null
+);

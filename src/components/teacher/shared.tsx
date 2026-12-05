@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { MailCheck, ShieldAlert } from "lucide-react";
 import { EmptyState, Spinner } from "@/components/ui";
 import { findNcertBook, type NcertBook } from "@/lib/ncert/catalog";
+import { dateOnly, stamp } from "@/lib/home/date";
 import { RESEND_HREF, accessProblem, errorText } from "./api";
 
 export const selectClass =
@@ -41,7 +42,7 @@ export const autoTitle = (
   lesson: number,
   chapterTitle?: string,
 ) =>
-  `${{ read: "Read Chapter", teach: "Worked examples: Chapter", quiz: "Quiz on Chapter" }[kind]} ${lesson}${chapterTitle ? `: ${chapterTitle}` : ""}`;
+  `${{ read: "Read Chapter", teach: "Worked examples in Chapter", quiz: "Quiz on Chapter" }[kind]} ${lesson}${chapterTitle ? `: ${chapterTitle}` : ""}`;
 
 export const bookName = (b: NcertBook) =>
   b.medium === "Hindi" ? `${b.titleHi ?? b.title} (Hindi)` : b.title;
@@ -51,12 +52,8 @@ export const bookTitle = (bookId: string) => {
   const b = catalogBook(bookId);
   return b ? bookName(b) : bookId;
 };
-export const dateText = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+export const dateText = (iso: string) => dateOnly(iso);
+export const stampText = (iso: string) => stamp(iso);
 
 export function since(iso: string | null): string {
   if (!iso) return "Not started yet";

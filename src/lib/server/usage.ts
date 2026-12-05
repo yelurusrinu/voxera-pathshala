@@ -71,3 +71,21 @@ export async function usageToday(userId: string): Promise<Record<UsageKind, { us
     { used: number; limit: number }
   >;
 }
+
+export async function lastVoiceCharge(userId: string): Promise<Date | null> {
+  try {
+    const rows = await query<{ charged_at: Date }>(`select charged_at from voice_charges where user_id = $1`, [userId]);
+    return rows[0]?.charged_at ?? null;
+  } catch (err) {
+    console.error("voice charge lookup failed", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export async function noteVoiceCharge(userId: string): Promise<void> {
+  await query(
+    `insert into voice_charges (user_id, charged_at) values ($1, now())
+     on conflict (user_id) do update set charged_at = excluded.charged_at`,
+    [userId],
+  ).catch((err) => console.error("voice charge record failed", err instanceof Error ? err.message : err));
+}

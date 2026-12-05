@@ -79,7 +79,7 @@ export function ChapterPdf({
   chapter: number;
   className?: string;
   bare?: boolean;
-  onPage?: (page: number) => void;
+  onPage?: (page: number, total: number) => void;
   scrollTo?: { page: number; id: number };
   fitColumn?: boolean;
   hideBar?: boolean;
@@ -103,7 +103,7 @@ function PdfPages({
   title: string;
   lang?: string;
   className?: string;
-  onPage?: (page: number) => void;
+  onPage?: (page: number, total: number) => void;
   scrollTo?: { page: number; id: number };
   fitColumn?: boolean;
   hideBar?: boolean;
@@ -205,11 +205,11 @@ function PdfPages({
       if (t <= probe) n = i + 1;
     });
     setPage(n);
-    onPage?.(n);
+    onPage?.(n, pageTops.length);
   };
 
   useEffect(() => {
-    if (doc) onPage?.(1);
+    if (doc) onPage?.(1, doc.numPages);
   }, [doc, onPage]);
 
   useLayoutEffect(() => {

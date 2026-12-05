@@ -28,6 +28,7 @@ import {
   bookName,
   catalogBook,
   dateText,
+  stampText,
   selectClass,
   useChapterTitleMap,
   useChapterTitles,
@@ -37,7 +38,7 @@ import {
 type Kind = Assignment["kind"];
 const KIND_LABEL: Record<Kind, string> = {
   read: "Read",
-  teach: "Examples",
+  teach: "Worked examples",
   quiz: "Quiz",
 };
 const newest = <T extends { createdAt?: string; updatedAt?: string }>(
@@ -516,7 +517,7 @@ function NoteItem({
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className="mr-auto text-sm text-muted">
-          {label} · {dateText(note.updatedAt)}
+          {label} · {stampText(note.updatedAt)}
         </span>
         {editing ? (
           <>

@@ -52,6 +52,7 @@ import {
   type Drill,
   type DrillItem,
 } from "@/lib/context/manager";
+import { advanceChapter, finishByReading } from "@/lib/context/progress";
 import { asksToStart, isResetRequest, isStopRequest } from "@/lib/context/commands";
 import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
@@ -105,6 +106,7 @@ interface NarrationTarget {
 
 interface StartOptions {
   startMuted?: boolean;
+  resume?: boolean;
   text?: string;
   shown?: string;
   detect?: boolean;
@@ -1172,6 +1174,8 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
           if (!res.ok) return { error: data.error || "The book lookup failed." };
           if (overtaken()) return { skipped: OVERTAKEN_NOTE };
           if (data.patch) updateCtx((s) => ({ ...s, ...data.patch, lastSeenAt: Date.now() }));
+          const delivered = name === "read_passage" ? data.passages[0]?.chunkIndex : undefined;
+          if (delivered !== undefined) updateCtx((s) => advanceChapter(s, currentBook.chapters, delivered));
           const language = ctxRef.current.language;
           if (name === "read_passage" && language && language !== currentBook.language && data.passages.length > 0) {
             const verse = data.result.is_verse === true ? `\n${VERSE_NOTE}` : "";
@@ -1363,6 +1367,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       try {
         for (const call of calls) {
           if (call.name === "read_passage") {
+            if ((call.args.from ?? "next") === "next") updateCtx((s) => finishByReading(s, bookRef.current.chapters));
             const skipped = reading || readInFlight.current === mine.gen ? CHECK_IN_NOTE : readLimit(call.args);
             if (skipped) {
               results.push({ id: call.id, name: call.name, output: { skipped } });
@@ -1382,7 +1387,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       const delivered = transport.sendToolResults(results, !(spoke && silentOnly));
       if (!delivered) setStatus((s) => (s === "thinking" ? "listening" : s));
     },
-    [afterPlayback, readLimit, runTool],
+    [afterPlayback, readLimit, runTool, updateCtx],
   );
 
   const teardown = useCallback(() => {
@@ -1580,13 +1585,14 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         buildInstructions({ ...ctxRef.current, turns: [] }, bookRef.current),
       );
 
-      const mint = async (): Promise<SessionGrant> => {
+      const mint = async (resume = false): Promise<SessionGrant> => {
         const res = await fetch("/api/realtime/session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             provider: providerRef.current,
             instructions: lastInstructions.current || sessionInstructions,
+            ...(resume ? { resume: true } : {}),
           }),
         });
         const data = (await res.json().catch(() => ({}))) as Partial<SessionGrant> & { error?: string; code?: string };
@@ -1612,14 +1618,14 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         const grant =
           cached && cached.grant.provider === providerRef.current && Date.now() - cached.at < GRANT_FRESH_MS
             ? cached.grant
-            : await mint();
+            : await mint(Boolean(opts.resume));
         if (stale()) return;
         transport = createTransport(grant, guarded, {
           instructions: sessionInstructions,
           languageCode: findLanguage(ctxRef.current.language)?.code ?? null,
           mixed: isMixed(ctxRef.current.language),
           tools: TOOL_DEFINITIONS,
-          mint,
+          mint: () => mint(true),
         });
         await transport.connect(mic);
         if (stale()) {
@@ -1708,6 +1714,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         resumeOffset: null,
         furthestRead: Math.max(s.furthestRead, chunkIndex),
       }));
+      if (action === "read") updateCtx((s) => advanceChapter(s, bookRef.current.chapters, chunkIndex));
       setNarrating(true);
       setCited(action === "read" ? [] : [chunkIndex]);
       focusOn(chunkIndex);
@@ -1762,6 +1769,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       stop();
       const name = language ?? "English";
       void start({
+        resume: true,
         note: `[The app reconnected so it can hear the listener in ${name}. Continue the conversation in ${name} from where it left off, answering their last message if it is still open. Do not greet them again and do not repeat what was already said.]`,
       });
     };
@@ -1893,6 +1901,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     [focusOn, updateCtx],
   );
 
+  const markRead = useCallback(
+    (chunkIndex: number, finished = false) => updateCtx((s) => advanceChapter(s, bookRef.current.chapters, chunkIndex, finished)),
+    [updateCtx],
+  );
+
   const showPassage = useCallback(
     (chunkIndex: number) => {
       setCited([chunkIndex]);
@@ -2000,6 +2013,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     setLanguage,
     setLevel,
     markReadHere,
+    markRead,
     showPassage,
     resetConversation,
     dismissMessage: () => {

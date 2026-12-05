@@ -54,6 +54,25 @@ export function chapterTitle(firstPage: string[], fallback: string, skip: Set<st
   return title.length >= 3 && title.length <= 90 ? title : fallback;
 }
 
+const ITEM_END = /[.?!)\]।:;”"'’]$/;
+const ITEM_START = /^(?:[\d०-९]{1,2}\.\s+[\p{Lu}\p{Lo}\[(“"‘]|\((?:[a-h]|i{1,3}|iv|vi{0,3}|ix|x)\)\s+[\p{Lu}\[(])/u;
+const LABEL = /(?:Fig|Figs|Eq|Eqs|No|Nos|Sec|Table|Chapter|Activity|Page|Pg|Ex|Example|Question|Q)\.\s*$/;
+
+export function splitItems(paragraph: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (const m of paragraph.matchAll(/\s+/g)) {
+    const at = m.index + m[0].length;
+    const before = paragraph.slice(start, m.index);
+    if (before && ITEM_END.test(before) && !LABEL.test(before) && ITEM_START.test(paragraph.slice(at))) {
+      out.push(before);
+      start = at;
+    }
+  }
+  out.push(paragraph.slice(start));
+  return out;
+}
+
 export function ncertChapter(
   pages: string[] | string[][],
   fallbackTitle: string,
@@ -76,6 +95,6 @@ export function ncertChapter(
     used += words.length;
   }
   kept[0] = first.slice(skip);
-  const paragraphs = pdfLines(kept.map((l) => l.join("\n"))).filter(Boolean);
+  const paragraphs = pdfLines(kept.map((l) => l.join("\n"))).filter(Boolean).flatMap(splitItems);
   return { title, paragraphs };
 }

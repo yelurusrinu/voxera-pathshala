@@ -182,7 +182,7 @@ describe("chip labels", () => {
       titled("Oxidation and Reduction (Redox Reactions)", "definition"),
       titled("End-of-Chapter Exercise Question 17"),
     ]);
-    expect(labels).toEqual(["Example 1 (i)", "Activity 1.1", "Q p.6 (1)", "Q p.6 (2)", "Q p.10", "Ex 3", "Ex 4.1 Q2", "Chemical changes", "Corrosion", "Skeletal chemical", "Oxidation reduction", "Ex 17"]);
+    expect(labels).toEqual(["Example 1 (i)", "Activity 1.1", "Question p.6 (1)", "Question p.6 (2)", "Question p.10", "Ex 3", "Ex 4.1 Q2", "Chemical changes", "Corrosion", "Skeletal equation", "Oxidation & reduction", "Ex 17"]);
     for (const l of labels) expect(l).not.toContain("…");
     for (const l of labels) expect(l.length).toBeLessThanOrEqual(24);
     expect(new Set(labels).size).toBe(labels.length);
@@ -206,5 +206,36 @@ describe("chip labels for one chapter", () => {
       unit({ kind: "idea", title: "Chemical Changes in Daily Life" }),
     ]);
     expect(labels).toEqual(["Double displacement (1)", "Double displacement (2)", "Thermal decomposition", "Chemical reactions", "Chemical changes"]);
+  });
+});
+
+describe("chip labels end on a noun", () => {
+  it("uses whole short titles and finishes long ones on a noun", () => {
+    const labels = chipLabels(
+      [
+        ["equation", "Word Equation for Magnesium Burning"],
+        ["definition", "Balanced Chemical Equations"],
+        ["equation", "Complete Balanced Equation with State Symbols"],
+        ["equation", "Decomposition of Silver Chloride in Sunlight"],
+        ["equation", "Formation of Slaked Lime"],
+        ["idea", "Roots of a Quadratic Equation"],
+        ["idea", "Introduction to Quadratic Equations"],
+        ["worked_example", "Balancing the Chemical Equation for Iron Reacting with Steam"],
+        ["equation", "Redox Reaction Example: Copper Oxide and Hydrogen"],
+        ["definition", "Exothermic Reactions"],
+      ].map(([kind, title]) => unit({ kind: kind as Unit["kind"], title })),
+    );
+    expect(labels).toEqual([
+      "Word equation",
+      "Balanced equations",
+      "Balanced equation",
+      "Silver decomposition",
+      "Slaked lime formation",
+      "Quadratic roots",
+      "Quadratic equations",
+      "Balancing equation",
+      "Redox reaction",
+      "Exothermic Reactions",
+    ]);
   });
 });

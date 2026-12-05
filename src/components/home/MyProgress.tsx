@@ -2,7 +2,8 @@
 
 import { MessageCircleQuestion, Play, TrendingUp } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
-import { plainTitle } from "@/components/Bookshelf";
+import { fetchBook, plainTitle } from "@/components/Bookshelf";
+import { cleanLessonTitle } from "@/components/OriginalPages";
 import { Button, Chip, cx, ProgressBar, SheetHeader, Spinner } from "@/components/ui";
 import type { CatalogItem } from "@/lib/book/types";
 import { Formulas } from "@/components/home/Formulas";
@@ -32,6 +33,7 @@ export function MyProgress({
   const [summary, setSummary] = useState<Summary | null | undefined>(undefined);
   const [open, setOpen] = useState<AttemptRow[]>([]);
   const [moreTests, setMoreTests] = useState(false);
+  const [titles, setTitles] = useState<Map<string, string>>(() => new Map());
   const [moreDoubts, setMoreDoubts] = useState(false);
   const shelf = useMemo(() => new Map(ncertShelf(books).map((b) => [b.id, b])), [books]);
   const name = (id: string) => {
@@ -55,6 +57,25 @@ export function MyProgress({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
+
+  useEffect(() => {
+    const ids = [...new Set((summary?.tests ?? []).filter((t) => t.kind === "quiz").map((t) => t.bookId))];
+    let stop = false;
+    for (const id of ids) {
+      void fetchBook(id).then((full) => {
+        if (stop || !full) return;
+        const files = full.ncert?.chapterFiles;
+        setTitles((prev) => {
+          const next = new Map(prev);
+          full.chapters.forEach((c, i) => next.set(`${id}:${files?.[i] ?? i + 1}`, cleanLessonTitle(c.title)));
+          return next;
+        });
+      });
+    }
+    return () => {
+      stop = true;
+    };
+  }, [summary]);
 
   const finished = useMemo(() => {
     const by = new Map<string, number>();
@@ -134,7 +155,7 @@ export function MyProgress({
                       return (
                         <li key={t.id} className="flex min-h-14 items-center gap-3 border-b border-line/60 py-2 last:border-0">
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-base font-semibold text-ink">{t.kind === "test" ? "Whole-book test" : `Lesson ${t.chapter ?? ""} quiz`}</p>
+                            <p className="truncate text-base font-semibold text-ink">{t.kind === "test" ? "Whole-book test" : `Quiz · ${titles.get(`${t.bookId}:${t.chapter}`) ?? `Lesson ${t.chapter ?? ""}`}`}</p>
                             <p className="truncate text-sm text-muted">
                               {name(t.bookId)} · {day(t.finishedAt ?? t.startedAt)}
                             </p>

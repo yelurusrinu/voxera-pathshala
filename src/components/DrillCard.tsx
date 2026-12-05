@@ -10,7 +10,7 @@ import type { CheckResult, Drill, DrillItem } from "@/lib/context/manager";
 const LETTERS = ["A", "B", "C", "D", "E"];
 
 const KIND_LABEL: Record<Drill["kind"], string> = {
-  quiz: "Lesson quiz",
+  quiz: "Quiz",
   test: "Whole-book test",
   cards: "Flashcards",
   revise: "Revision",
@@ -179,6 +179,7 @@ export function DrillCard({
   onDoubt,
   explanation,
   onGoToLesson,
+  currentLesson,
   lessonTitle,
   voice,
   spoken,
@@ -193,6 +194,7 @@ export function DrillCard({
   onDoubt?: (text: string) => void;
   explanation?: string | null;
   onGoToLesson?: (chapter: number) => void;
+  currentLesson?: number;
   lessonTitle?: string;
   voice: "off" | "thinking" | "speaking" | "listening";
   spoken: string;
@@ -238,7 +240,7 @@ export function DrillCard({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-violet-strong">{KIND_LABEL[drill.kind]}</div>
-            <div className="font-display line-clamp-2 text-lg font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{lessonTitle && (drill.kind === "quiz" || drill.kind === "cards") ? `${drill.kind === "cards" ? "Flashcards" : "Lesson quiz"} · ${lessonTitle}` : drill.title}</div>
+            <div className="font-display line-clamp-2 text-lg font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{lessonTitle && (drill.kind === "quiz" || drill.kind === "cards") ? lessonTitle : drill.title}</div>
           </div>
           {pausable ? (
             <Button variant="secondary" onClick={onPause} icon={<Pause size={18} aria-hidden="true" />} title="Save your answers and come back later" className="-mr-1 px-3">
@@ -425,7 +427,7 @@ export function DrillCard({
                             <span className="font-semibold">Why:</span> {item.a}
                           </div>
                         )}
-                        {onGoToLesson && r && r !== "understood" && (
+                        {onGoToLesson && r && r !== "understood" && item.chapter !== currentLesson && (
                           <Button variant="soft" size="sm" onClick={() => onGoToLesson(item.chapter)} icon={<BookOpen size={16} aria-hidden="true" />} className="mt-2 min-h-11">
                             Go to this lesson
                           </Button>
