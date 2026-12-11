@@ -69,13 +69,13 @@ describe("whiteboard instructions", () => {
 
 describe("go on after a doubt", () => {
   it("hears a wish to carry on reading", () => {
-    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it"]) {
+    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it", "కొనసాగించండి", "చదవండి", "जारी रखो", "पढ़ो", "Please read", "Proceed", "Go on, show me", "Okay, now show me the next one"]) {
       expect(isGoOn(said), said).toBe(true);
     }
   });
 
   it("does not mistake a doubt or a request to explain for go on", () => {
-    for (const said of ["Explain it", "Explain again", "What does this mean?", "ok but why?", "I didn't get it", "next what happens to the iron?", "అర్థం కాలేదు", "Yes but how is it balanced"]) {
+    for (const said of ["Explain it", "Explain again", "What does this mean?", "ok but why?", "I didn't get it", "next what happens to the iron?", "అర్థం కాలేదు", "Yes but how is it balanced", "समझ नहीं आया", "Why is it red"]) {
       expect(isGoOn(said), said).toBe(false);
     }
   });

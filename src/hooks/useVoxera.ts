@@ -278,6 +278,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const sleepRef = useRef<{ until: number | null; chapter: boolean }>({ until: null, chapter: false });
   const [sleep, setSleepState] = useState<{ until: number | null; chapter: boolean }>({ until: null, chapter: false });
   const interrupts = useRef(0);
+  const gateSpeech = useRef(0);
+  const closeGate = useCallback((closed: boolean) => {
+    awaitingGoOn.current = closed;
+    gateSpeech.current = interrupts.current;
+  }, []);
   const halted = useRef(false);
   const checkAsked = useRef(new Set<number>());
   const pendingCheck = useRef<number | null>(null);
@@ -1103,10 +1108,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         }
         readsSinceListener.current = 0;
         halted.current = false;
-        if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill) && !detectLearner(clean)) awaitingGoOn.current = !isGoOn(clean);
+        if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill) && !detectLearner(clean)) closeGate(!isGoOn(clean));
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
         boardTurn.current = false;
-        if (teachListener.current?.(clean)) return;
+        if (!isDrillActive(ctxRef.current.drill) && teachListener.current?.(clean)) return;
         if (boardCommand(clean)) return;
         const asNote = parseNoteCommand(clean);
         if (asNote) {
@@ -1122,7 +1127,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         hearStudy(clean);
       }
     },
-    [boardCommand, followBoard, hearStudy, interrupt, keepVoiceNote, resetMemory, updateCtx],
+    [boardCommand, closeGate, followBoard, hearStudy, interrupt, keepVoiceNote, resetMemory, updateCtx],
   );
 
   useEffect(() => {
@@ -1307,7 +1312,8 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const readLimit = useCallback((args: Record<string, unknown>): string | null => {
     if (halted.current) return HALTED_NOTE;
     if (sleepingRef.current) return SLEEP_NOTE;
-    if (awaitingGoOn.current && (args.from ?? "next") === "next") return ASKED_NOTE;
+    // Gemini can call read_passage before the transcript of the "go on" that prompted it arrives.
+    if (awaitingGoOn.current && (args.from ?? "next") === "next" && interrupts.current === gateSpeech.current) return ASKED_NOTE;
     if (sleepRef.current.chapter && readsSinceListener.current > 0) {
       if (nextStartsChapter(ctxRef.current, bookRef.current.chapters)) {
         sleepingRef.current = true;
@@ -1377,12 +1383,12 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       try {
         for (const call of calls) {
           if (call.name === "read_passage") {
-            if ((call.args.from ?? "next") === "next") updateCtx((s) => finishByReading(s, bookRef.current.chapters));
             const skipped = reading || readInFlight.current === mine.gen ? CHECK_IN_NOTE : readLimit(call.args);
             if (skipped) {
               results.push({ id: call.id, name: call.name, output: { skipped } });
               continue;
             }
+            if ((call.args.from ?? "next") === "next") updateCtx((s) => finishByReading(s, bookRef.current.chapters));
             reading = true;
             readInFlight.current = mine.gen;
             readsSinceListener.current += 1;
@@ -1544,7 +1550,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       const transport = transportRef.current;
       if (!transport) return;
       readsSinceListener.current = narration ? 1 : 0;
-      if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill)) awaitingGoOn.current = !narration && !isGoOn(shown);
+      if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill)) closeGate(!narration && !isGoOn(shown));
       halted.current = false;
       setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
       if (narration) endNarration();
@@ -1565,7 +1571,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       if (narration) beginNarration(narration, false, narration.savable ?? true);
       setStatus("thinking");
     },
-    [beginNarration, endNarration, hearStudy, noteInterruption, updateCtx],
+    [beginNarration, closeGate, endNarration, hearStudy, noteInterruption, updateCtx],
   );
 
   const start = useCallback(
@@ -1756,8 +1762,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         simplify:
           "Explain this passage in very simple words, as you would to a child, in the listener's language, going through it in order from its first sentence. Then stop and wait; do not ask anything.",
       }[action];
-      const ask = () =>
+      const ask = () => {
         sendText(`${intro}\n"${passage}"\n\n${task}`, { shown, narration: { chunk: chunkIndex, start: from, savable: action === "read" } });
+        if (action !== "read" && bookRef.current.kind === "textbook") closeGate(true);
+      };
       const transport = transportRef.current;
       if (action !== "read" || from !== 0 || !transport) {
         ask();
@@ -1777,7 +1785,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         if (!replayRecording(chunkIndex, saved)) ask();
       });
     },
-    [endNarration, explainTyped, focusOn, recordingKeyFor, replayRecording, sendText, updateCtx],
+    [closeGate, endNarration, explainTyped, focusOn, recordingKeyFor, replayRecording, sendText, updateCtx],
   );
 
   const toggleMute = useCallback(() => {

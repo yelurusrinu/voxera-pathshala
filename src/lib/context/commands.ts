@@ -31,13 +31,13 @@ export function isStopRequest(text: string): boolean {
 
 const GO_ON = [
   /^(yes|yeah|ok(ay)?|sure|fine|got it|understood|clear)\b/i,
-  /\b(go on|carry on|continue|keep (going|reading)|read on|move on|next|go ahead|resume|start reading|read (it|the next))\b/i,
+  /\b(go on|carry on|continue|keep (going|reading)|read on|read more|move on|next|go ahead|resume|proceed|start reading|(please )?read( (it|the next|now))?)\b/i,
   /^(haan|ha|haa|sari|avunu|chalo|aage)\b/i,
-  /ముందుకు|కొనసాగించు|కొనసాగండి|సరే|అవును|అర్థమైంది|चलो|आगे|हाँ|हां|ठीक है|समझ गया|समझ गई/,
+  /ముందుకు|కొనసాగించ|కొనసాగండి|చదువు|చదవండి|సరే|అవును|అర్థమైంది|चलो|आगे|जारी|पढ़ो|पढ़िए|पढ़ें|शुरू करो|हाँ|हां|ठीक है|समझ गया|समझ गई/,
 ];
 
 export function isGoOn(text: string): boolean {
   const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!said || /\?|explain|again|why|what|how|meaning|didn'?t|don'?t|not clear|samajh nahi|అర్థం కాలేదు/i.test(text)) return false;
-  return said.split(" ").length <= 6 && GO_ON.some((pattern) => pattern.test(said));
+  if (!said || /\?|\b(explain|again|why|what|how|meaning|didn'?t|don'?t)\b|not clear|samajh nahi|అర్థం కాలేదు|समझ नहीं/i.test(text)) return false;
+  return said.split(" ").length <= 8 && GO_ON.some((pattern) => pattern.test(said));
 }

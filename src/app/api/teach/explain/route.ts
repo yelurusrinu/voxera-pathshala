@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   if (raw instanceof Response) return raw;
   const body = readExplainBody(raw);
   if (typeof body === "string") return Response.json({ error: body }, { status: 400 });
-  const testItems = await activeTestItems(user.id, body.bookId, body.chapter);
+  const testItems = await activeTestItems(user.id, body.bookId, body.chapter).catch(() => null);
   const input = { ...body, mode: testItems ? ("test" as const) : ("lesson" as const) };
 
   const limited = await spend(user.id, "insight");
