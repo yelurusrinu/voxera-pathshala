@@ -28,3 +28,16 @@ export function isStopRequest(text: string): boolean {
   const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
   return said.split(" ").length <= 5 && STOP_WORDS.some((pattern) => pattern.test(said));
 }
+
+const GO_ON = [
+  /^(yes|yeah|ok(ay)?|sure|fine|got it|understood|clear)\b/i,
+  /\b(go on|carry on|continue|keep (going|reading)|read on|move on|next|go ahead|resume|start reading|read (it|the next))\b/i,
+  /^(haan|ha|haa|sari|avunu|chalo|aage)\b/i,
+  /ముందుకు|కొనసాగించు|కొనసాగండి|సరే|అవును|అర్థమైంది|चलो|आगे|हाँ|हां|ठीक है|समझ गया|समझ गई/,
+];
+
+export function isGoOn(text: string): boolean {
+  const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!said || /\?|explain|again|why|what|how|meaning|didn'?t|don'?t|not clear|samajh nahi|అర్థం కాలేదు/i.test(text)) return false;
+  return said.split(" ").length <= 6 && GO_ON.some((pattern) => pattern.test(said));
+}

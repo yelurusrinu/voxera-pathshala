@@ -8,7 +8,7 @@ services:
       LOCAL_VOICE_URL: ws://localhost:8775
       OLLAMA_URL: http://ollama:11434
       LOCAL_LLM: gemma4:e2b
-      DATABASE_URL: postgres://pathshala:pathshala@postgres:5432/pathshala
+      DATABASE_URL: postgres://pathshala:${POSTGRES_PASSWORD}@postgres:5432/pathshala
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3211}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env next to docker-compose.yml (openssl rand -base64 32)}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -28,7 +28,7 @@ services:
     environment:
       POSTGRES_DB: pathshala
       POSTGRES_USER: pathshala
-      POSTGRES_PASSWORD: pathshala
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env next to docker-compose.yml (openssl rand -hex 16)}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

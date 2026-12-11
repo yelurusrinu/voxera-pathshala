@@ -308,7 +308,7 @@ function Board({ plan, lang, voice, initialUnit, onClose }: { plan: TeachPlan; l
         <Button variant="primary" onClick={() => run({ type: "next" }, "button", nextLabel(units, s))} disabled={atEnd(units, s)} iconEnd={<ArrowRight size={18} aria-hidden />}>
           {nextLabel(units, s)}
         </Button>
-        <Button variant="ghost" onClick={onClose} aria-label="Close Teach me" title="Close" icon={<X size={18} aria-hidden />} className="hidden [@media(max-height:499px)_and_(orientation:landscape)]:inline-flex" />
+        <Button variant="ghost" onClick={onClose} aria-label="Close Teach me" title="Close" icon={<X size={18} aria-hidden />} className="hidden! [@media(max-height:499px)_and_(orientation:landscape)]:inline-flex!" />
       </div>
       {voice.live && <p className="px-4 pb-2 text-center text-xs text-muted [@media(max-height:499px)_and_(orientation:landscape)]:hidden">Say “next step”, “why”, “repeat” or “let me try”.</p>}
     </div>

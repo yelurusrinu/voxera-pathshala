@@ -49,6 +49,7 @@ Open **http://localhost:3211**, tap **Start learning** to create an account, pic
 
 ```bash
 echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
 docker compose up
 ```
 

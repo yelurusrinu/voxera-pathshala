@@ -411,6 +411,10 @@ export class GeminiTransport implements VoiceTransport {
     this.sendNote("The listener interrupted you. Stop where you are and wait for what they say next.");
   }
 
+  tell(note: string) {
+    this.sendNote(note);
+  }
+
   audioClock(): AudioClock {
     return this.player?.clock() ?? { scheduled: 0, played: 0 };
   }

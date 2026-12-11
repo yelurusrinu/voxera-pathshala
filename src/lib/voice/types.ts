@@ -54,6 +54,7 @@ export interface VoiceTransport {
   readonly gradesAnswers: boolean;
   armNotes(notes: { text: string; when?: string; unless?: string; otherwise?: string; check?: { id: string; question: string; answer: string } }[]): void;
   interrupt(): void;
+  tell(note: string): void;
   requestSummary(prompt: string, input: string): boolean;
   forget(itemIds: string[]): void;
   setMuted(muted: boolean): void;

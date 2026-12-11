@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksToStart, isResetRequest, isStopRequest } from "./commands";
+import { asksToStart, isGoOn, isResetRequest, isStopRequest } from "./commands";
 import { BOARD_RULES, buildInstructions, initialContext } from "./manager";
 import { TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 
@@ -64,5 +64,19 @@ describe("whiteboard instructions", () => {
     expect(text).toContain(BOARD_RULES);
     expect(BOARD_RULES).toMatch(/Every time you explain/);
     expect(TOOL_DEFINITIONS.some((t) => t.name === "show_on_board")).toBe(true);
+  });
+});
+
+describe("go on after a doubt", () => {
+  it("hears a wish to carry on reading", () => {
+    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it"]) {
+      expect(isGoOn(said), said).toBe(true);
+    }
+  });
+
+  it("does not mistake a doubt or a request to explain for go on", () => {
+    for (const said of ["Explain it", "Explain again", "What does this mean?", "ok but why?", "I didn't get it", "next what happens to the iron?", "అర్థం కాలేదు", "Yes but how is it balanced"]) {
+      expect(isGoOn(said), said).toBe(false);
+    }
   });
 });

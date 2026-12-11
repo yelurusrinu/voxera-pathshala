@@ -336,7 +336,7 @@ function Session({
       setTeaching(false);
       boardHold(false);
     }
-    if (v.status === "idle" && book.kind === "textbook" && (text.trim().split(/\s+/).length >= 3 || text.includes("?"))) void v.explainTyped(text);
+    if (v.status === "idle" && book.kind === "textbook" && (text.trim().split(/\s+/).length >= 3 || text.includes("?"))) void v.explainTyped(text, "lesson", false, undefined, lessonIndex);
     else v.sendText(text, { detect: true });
   };
   const [composer, setComposer] = useState<NoteDraft | null>(null);
@@ -638,8 +638,8 @@ function Session({
   };
   const chipReply = (text: string) => {
     if (v.status !== "idle" || book.kind !== "textbook") return v.sendText(text, { detect: true });
-    if (text === "Explain simply") return void v.explainTyped("Explain this part of the lesson simply.");
-    if (text === "Give an everyday example") return void v.explainTyped("Give an everyday example for this part of the lesson.");
+    if (text === "Explain simply") return void v.explainTyped("Explain this part of the lesson simply.", "lesson", false, undefined, lessonIndex);
+    if (text === "Give an everyday example") return void v.explainTyped("Give an everyday example for this part of the lesson.", "lesson", false, undefined, lessonIndex);
     if (text === "Quiz me") return void startQuiz(shownChapter);
     if (text === "Revise my weak topics") return v.beginDrill("revise", 0);
     if (text === "Continue where we stopped") {
@@ -1099,7 +1099,7 @@ function Session({
               setCaptionsFrom(on && lastEntry ? { id: lastEntry.id, offset: lastEntry.text.length } : null);
             }}
             message={v.error ?? v.notice}
-            reply={boardOpen && v.doubtReply?.onBoard && v.doubtReply.status !== "loading" && v.doubtReply.status !== "busy" ? null : v.doubtReply}
+            reply={(boardOpen || teachOpen) && v.doubtReply?.onBoard && v.doubtReply.status !== "loading" && v.doubtReply.status !== "busy" ? null : v.doubtReply}
             onRetryReply={v.retryDoubt}
             onCloseReply={v.closeDoubtReply}
             isError={Boolean(v.error)}

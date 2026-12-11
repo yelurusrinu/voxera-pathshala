@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 3211 }
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 3211 },
+    { "name": "prod", "runtimeExecutable": "pnpm", "runtimeArgs": ["start"], "port": 3211 }
   ]
 }

@@ -53,7 +53,7 @@ import {
   type DrillItem,
 } from "@/lib/context/manager";
 import { advanceChapter, finishByReading } from "@/lib/context/progress";
-import { asksToStart, isResetRequest, isStopRequest } from "@/lib/context/commands";
+import { asksToStart, isGoOn, isResetRequest, isStopRequest } from "@/lib/context/commands";
 import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
@@ -155,9 +155,12 @@ const SLEEP_SETTLE_MS = 2500;
 
 const estimatedSeconds = (chars: number) => chars / (CHARS_PER_SECOND * getPlaybackSpeed());
 
+const HEARD_NOTE_CHARS = 300;
 const OVERTAKEN_NOTE = "Not used: the listener interrupted before this arrived. Deal with what they say next.";
 const SLEEP_NOTE =
   "Not read: the listener's sleep timer has ended. Say good night in one short, gentle sentence in their language and stop. Do not ask a question and do not call any tool.";
+const ASKED_NOTE =
+  "Not read: the listener asked something. Answer it first if you have not, then ask in a few words whether to go on, call offer_choices with \"Go on\" and \"Explain again\", and wait for their answer.";
 const HALTED_NOTE = "The listener asked you to stop. Say nothing more and wait silently until they speak.";
 const CHECK_IN_NOTE =
   "Not read yet: you already have a passage for this turn. Finish telling it first, then call read_passage with from=next again.";
@@ -223,6 +226,10 @@ export interface DoubtReply {
   onBoard?: boolean;
 }
 
+const lessonOfChunk = (book: Book, chunk: number) => {
+  const at = book.chapters.findIndex((c) => chunk >= c.firstChunk && chunk <= c.lastChunk);
+  return at < 0 ? undefined : at;
+};
 const boardMetaOf = (book: Book, state: ContextState) => ({ bookId: book.id, chapter: chapterNumber(book, currentLesson(state, book)) });
 
 export function useVoxera(book: Book, provider: Provider, preferredLanguage: string | null = null) {
@@ -265,6 +272,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const narrationIds = useRef(0);
   const sessionVoice = useRef("");
   const readsSinceListener = useRef(0);
+  const awaitingGoOn = useRef(false);
   const sleepingRef = useRef(false);
   const [sleepFired, setSleepFired] = useState(false);
   const sleepRef = useRef<{ until: number | null; chapter: boolean }>({ until: null, chapter: false });
@@ -333,7 +341,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const boardSeen = useRef(new Set<string>());
   const narratingRef = useRef(false);
   const [doubtReply, setDoubtReply] = useState<DoubtReply | null>(null);
-  const lastDoubt = useRef<{ question: string; mode: "lesson" | "test"; doubt: Promise<string | null> | null; context?: string } | null>(null);
+  const lastDoubt = useRef<{ question: string; mode: "lesson" | "test"; doubt: Promise<string | null> | null; context?: string; viewing?: number } | null>(null);
 
   useEffect(() => {
     narratingRef.current = narrating;
@@ -416,17 +424,17 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   );
 
   const explainTyped = useCallback(
-    async (text: string, mode: "lesson" | "test" = "lesson", retry = false, passageContext?: string) => {
+    async (text: string, mode: "lesson" | "test" = "lesson", retry = false, passageContext?: string, viewing?: number) => {
       const clean = text.trim().replace(/\s+/g, " ").slice(0, 1000);
       if (!clean) return;
       const b = bookRef.current;
       const state = ctxRef.current;
       const drill = state.drill;
       const inTest = mode === "test" && isDrillActive(drill);
-      const chapterIndex = inTest ? (drill.items[drill.next]?.chapter ?? currentLesson(state, b)) : currentLesson(state, b);
+      const chapterIndex = inTest ? (drill.items[drill.next]?.chapter ?? currentLesson(state, b)) : (viewing ?? currentLesson(state, b));
       if (!retry) {
         if (mode === "lesson") noteDoubt(clean, chapterIndex, "lesson");
-        lastDoubt.current = { question: clean, mode, doubt: pendingDoubt.current, context: passageContext };
+        lastDoubt.current = { question: clean, mode, doubt: pendingDoubt.current, context: passageContext, viewing };
         pendingDoubt.current = null;
         setEntries((list) => [...list, { id: `local_${crypto.randomUUID()}`, role: "user", text: clean, final: true }]);
       }
@@ -1095,6 +1103,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         }
         readsSinceListener.current = 0;
         halted.current = false;
+        if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill) && !detectLearner(clean)) awaitingGoOn.current = !isGoOn(clean);
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
         boardTurn.current = false;
         if (teachListener.current?.(clean)) return;
@@ -1298,6 +1307,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const readLimit = useCallback((args: Record<string, unknown>): string | null => {
     if (halted.current) return HALTED_NOTE;
     if (sleepingRef.current) return SLEEP_NOTE;
+    if (awaitingGoOn.current && (args.from ?? "next") === "next") return ASKED_NOTE;
     if (sleepRef.current.chapter && readsSinceListener.current > 0) {
       if (nextStartsChapter(ctxRef.current, bookRef.current.chapters)) {
         sleepingRef.current = true;
@@ -1423,6 +1433,22 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     return () => window.removeEventListener("pagehide", save);
   }, [noteInterruption]);
 
+  // Gemini writes ahead of playback, so without this "explain it" pointed at text the listener never heard.
+  const tellWhatWasHeard = () => {
+    const transport = transportRef.current;
+    if (!transport) return;
+    const { played, scheduled } = transport.audioClock();
+    if (scheduled - played < 0.3) return;
+    const heard = piecesRef.current
+      .filter((p) => p.at <= played)
+      .map((p) => p.text)
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(-HEARD_NOTE_CHARS);
+    if (heard) transport.tell(`The listener stopped you while hearing: "${heard}" They did not hear anything you said after that.`);
+  };
+
   const handlers: VoiceHandlers = {
     closed: (message) => {
       stop();
@@ -1432,6 +1458,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     userSpeechStarted: () => {
       setError(null);
       setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
+      tellWhatWasHeard();
       interrupts.current += 1;
       noteInterruption(false);
       setStatus("listening");
@@ -1517,6 +1544,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       const transport = transportRef.current;
       if (!transport) return;
       readsSinceListener.current = narration ? 1 : 0;
+      if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill)) awaitingGoOn.current = !narration && !isGoOn(shown);
       halted.current = false;
       setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
       if (narration) endNarration();
@@ -1636,6 +1664,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         endNarration();
         sessionVoice.current = grant.voice;
         readsSinceListener.current = 0;
+        awaitingGoOn.current = false;
         halted.current = false;
         sessionLanguage.current = sessionKey(ctxRef.current.language);
         lastInstructions.current = sessionInstructions;
@@ -1702,7 +1731,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         updateCtx((s) => ({ ...s, position: chunkIndex }));
         setCited([chunkIndex]);
         focusOn(chunkIndex);
-        void explainTyped(action === "explain" ? "Explain this part of the lesson simply." : "Say this part of the lesson in simpler words.", "lesson", false, passage);
+        void explainTyped(action === "explain" ? "Explain this part of the lesson simply." : "Say this part of the lesson in simpler words.", "lesson", false, passage, lessonOfChunk(bookRef.current, chunkIndex));
         return;
       }
       const label = { read: "Read from here", explain: "Explain this", simplify: "Make this simpler" }[action];
@@ -1828,7 +1857,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       const chunk = bookRef.current.chunks[chunkIndex];
       if (!chunk || !word.trim()) return;
       if (!transportRef.current && bookRef.current.kind === "textbook") {
-        void explainTyped(`What is the meaning of the word "${word}" here?`, "lesson", false, chunk.text);
+        void explainTyped(`What is the meaning of the word "${word}" here?`, "lesson", false, chunk.text, lessonOfChunk(bookRef.current, chunkIndex));
         return;
       }
       sendText(
@@ -1975,7 +2004,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     explainTyped,
     retryDoubt: () => {
       const last = lastDoubt.current;
-      if (last) void explainTyped(last.question, last.mode, true, last.context);
+      if (last) void explainTyped(last.question, last.mode, true, last.context, last.viewing);
     },
     closeDoubtReply: () => setDoubtReply(null),
     boardPaused,

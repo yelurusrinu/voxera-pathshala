@@ -201,6 +201,10 @@ export class LocalTransport implements VoiceTransport {
     this.send({ type: "interrupt" });
   }
 
+  tell(note: string) {
+    this.send({ type: "note", text: note });
+  }
+
   audioClock(): AudioClock {
     return this.player?.clock() ?? { scheduled: 0, played: 0 };
   }
