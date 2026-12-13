@@ -775,6 +775,8 @@ function recapMaterial(state: ContextState, book: BookBrief): string {
     .join("\n");
 }
 
+export const STUDY_GREETING_CHOICES = ["Start reading", "Explain something first"];
+
 function studyGreeting(state: ContextState, book: BookBrief, language: string): string {
   const student = state.student as Student;
   const fresh = state.furthestRead < 0;
@@ -785,7 +787,7 @@ function studyGreeting(state: ContextState, book: BookBrief, language: string): 
     ? `"Namaste ${student.firstName}! Ready to begin ${title}? I can start from Chapter 1, or explain anything first."`
     : `"Namaste ${student.firstName}! Ready for ${title}? I can start reading from where you stopped, or explain anything first."`;
   const place = fresh ? "" : ` ${describePlace(state, book)} Mention the page only if you know it; otherwise say where they stopped in a few words.`;
-  return `Greet ${student.firstName} in one warm, short sentence like this, translated if you speak another language: ${offer} Never ask which class or exam: you already know the learner${state.learner ? ` (${state.learner})` : ""}.${place} Call offer_choices with two short replies, "Start reading" and "Explain something first", then do not read yet; wait for their answer. When they choose to start, call read_passage with from=next. ${lang}\n\n${VOICE_STYLE}`;
+  return `Greet ${student.firstName} in one warm, short sentence like this, translated if you speak another language: ${offer} Never ask which class or exam: you already know the learner${state.learner ? ` (${state.learner})` : ""}.${place} Say that one sentence once and call no tool: the app already shows "Start reading" and "Explain something first" buttons. Then stop and wait for their answer. If something cuts you off and you did not hear a clear request, never greet again: just ask in a few words whether to start. When they choose to start, call read_passage with from=next. ${lang}\n\n${VOICE_STYLE}`;
 }
 
 export function buildGreeting(state: ContextState, book: BookBrief, now = Date.now()): string {

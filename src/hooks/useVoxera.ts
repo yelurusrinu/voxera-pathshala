@@ -51,6 +51,7 @@ import {
   startDrill,
   type Drill,
   type DrillItem,
+  STUDY_GREETING_CHOICES,
 } from "@/lib/context/manager";
 import { advanceChapter, finishByReading } from "@/lib/context/progress";
 import { asksToStart, isGoOn, isResetRequest, isStopRequest } from "@/lib/context/commands";
@@ -1702,7 +1703,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         setStatus("listening");
         if (opts.text) submitText(opts.text, opts.shown, opts.detect, opts.narration);
         else if (opts.note) transport.greet(opts.note);
-        else if (opts.greet) transport.greet(buildGreeting(ctxRef.current, bookRef.current));
+        else if (opts.greet) {
+          // A greeting that called offer_choices restarted itself after the tool reply: "Namaste Ravi!" two or three times.
+          if (bookRef.current.kind === "textbook" && ctxRef.current.student?.firstName) setChoices(STUDY_GREETING_CHOICES);
+          transport.greet(buildGreeting(ctxRef.current, bookRef.current));
+        }
       } catch (err) {
         transport?.close();
         if (stale()) return;
