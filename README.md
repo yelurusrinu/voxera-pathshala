@@ -2,7 +2,7 @@
 
 **Ask your textbook a doubt out loud, in your own language, and get it explained on the page.**
 
-A voice-first tutor for Indian school students, built for the Education track of the Scaler × Wispr Flow hackathon *India Runs on Voice*. A student opens the real NCERT textbook (all 157 books, Classes 6–12, English and Hindi medium) and talks to it: the tutor reads the lesson, stops the moment the student speaks, explains the exact line they heard in Telugu, Hindi, Hinglish or Tenglish, works it out on a board beside the page, and quizzes them by voice. Teachers see homework, scores and the doubts their class asked.
+A voice-first tutor for Indian school students, built for the Education track of the Scaler × Wispr Flow hackathon *India Runs on Voice*. A student opens the real NCERT textbook (all 157 books, Classes 6–12, English and Hindi medium) and talks to it: the tutor teaches the lesson, stops the moment the student speaks, explains the exact line they heard in Telugu, Hindi, Hinglish or Tenglish, works it out on a board beside the page, and quizzes them by voice. Teachers see homework, scores and the doubts their class asked.
 
 The AI explains; **our code decides what is true**. Maths answers, chemical equations and quiz scores are checked by code, and when the AI is unavailable the app still answers from code and from the book itself.
 
@@ -13,12 +13,13 @@ Today, a student stuck on a textbook line types a question into a search box or 
 ## The core flow (works end to end)
 
 1. **Open** a chapter of any NCERT book. The original pages and a plain-text view sit side by side with the tutor.
-2. **Listen.** Say "start lesson" (or tap **Start lesson**). The tutor reads each passage, highlighting every word, and explains it simply with an everyday Indian example.
-3. **Ask, any time, by voice.** Interrupt with "explain it", "idi ante enti?" or "फिर से समझाओ". The tutor stops, explains **the exact line you heard**, asks whether to go on, and waits. Say "go on" (or "ముందుకు", "आगे पढ़ो") and it resumes from the same sentence. "Stop", "ఆపు" or "रुको" pauses.
-4. **See.** Explanations with formulas or reactions appear on a **chalkboard beside the book**, line by line as the tutor speaks. Chemical equations get an atom table that code checks before showing ✓.
+2. **Listen.** Say "start lesson" (or tap **Start lesson**). The tutor teaches each passage instead of reading it aloud, highlighting every word, with an everyday Indian example. The book view scrolls to the part being taught.
+3. **Ask, any time, by voice.** Interrupt with "explain it", "idi ante enti?" or "फिर से समझाओ". The tutor stops, explains **the exact line you heard**, asks whether to go on, and waits. Say "go on" (or "ముందుకు", "आगे पढ़ो") and it resumes from the same sentence. "Stop", "ఆపు" or "रुको" pauses. The tutor keeps teaching until the student really interrupts: room noise and misheard foreign words are ignored, and a spoken command is done first.
+4. **See.** Explanations with formulas or reactions appear on a **chalkboard beside the book**, one step at a time as the tutor speaks. Chemistry is balanced as the equation changing one fix at a time, with an atom table, following the NCERT book's own Step I/II/III. Maths is taught as idea, why, a worked example one step per line, then a summary. Code checks every equation (atom counts, arithmetic) before the board shows ✓. Say "check equation 1.5" or ask for a question in the book: the tutor finds the book's in-text Questions, Examples and Exercises (including NCERT's letter-spaced "Q U E S T I O N S") and solves them on the board.
 5. **Teach me.** Say "teach me" (or tap it) for step-by-step worked examples from the chapter. "You try" steps ask the student to work out a line; code checks the answer and gives a hint, never the answer straight away. All 27 Class 10 Science and Maths lessons are built in advance.
-6. **Prove it.** "Quiz me" starts a spoken quiz (answer by voice or tap), scored on the server, with the correct answer and the reason. Missed ideas come back after 1, 3 and 7 days. "Revise my weak topics" re-teaches them.
-7. **Notes and progress.** Notes by type (important, formula, doubt, exam point), a printable revision sheet, and a progress page the student can share with a parent on WhatsApp.
+6. **Prove it.** "Quiz me" starts a spoken quiz (answer by voice or tap), scored on the server, with the correct answer and the reason. Tests can cover **This lesson**, **What I have learned so far** or the **Whole book**: 10 fresh multiple-choice questions written live each time by Gemini on Vertex, avoiding the last 40 asked, with a shuffle of the saved lesson questions as fallback. Missed ideas come back after 1, 3 and 7 days. "Revise my weak topics" re-teaches them.
+7. **Voice controls the whole reader.** One validated `app_action` tool lets the student open notes, doubts, progress, tests and saved, go to a lesson or page, turn captions on, search, change the speaking speed and more, all by voice. See Try saying.
+8. **Notes and progress.** Notes by type (important, formula, doubt, exam point), a printable revision sheet, and a progress page the student can share with a parent on WhatsApp.
 
 Typing works everywhere too ("Say or type a doubt…"), so a noisy room or a missing microphone never blocks the student.
 
@@ -104,14 +105,22 @@ Learning records are database tables (`progress`, `test_attempts`, `doubts`, `te
 | "Explain it" (while it reads) | Stops, explains the exact line you heard, then asks whether to go on |
 | "Go on" / "ముందుకు" / "आगे पढ़ो" | Resumes reading from the same sentence |
 | "Teach me" / "सिखाओ" / "నేర్పించు" | Opens step-by-step worked examples for the chapter |
-| "Show the book" / "show the text" | Switches between the original pages and the plain text |
+| "Show the book" / "show the text" / "full screen" | Switches between the original pages and the plain text, or full screen |
+| "Go to lesson 3" / "next lesson" | Opens that lesson |
+| "Go to page 6" | The book PDF scrolls to page 6 |
+| "Add this to my notes" | Saves a note under the current lesson |
+| "Open my doubts" / "notes" / "progress" / "tests" / "saved", then "close it" | Opens and closes those panels |
+| "Captions on" / "search for photosynthesis" | Turns captions on; searches the book |
+| "Speak slower" / "speak faster" / "repeat" | Changes the voice speed; says the last part again |
+| "Stop teaching" | Ends the voice lesson |
+| "Check equation 1.5" | Finds equation 1.5 in the book and checks it on the board |
 | "Still not clear" / "simpler" | A different explanation with a new example |
 | "idi ante enti?" / "ఇది అర్థం కాలేదు" | Same help, in Telugu, even with English words mixed in |
 | "Explain in Hindi" | Switches language and keeps teaching in Hindi |
 | "Stop" / "ఆపు" / "रुको", then "continue" | Pauses, then resumes from the exact sentence |
 | (at the end of a lesson) explain the idea back | Graded as understood / partly / to revise in the Progress tab |
 | "Quiz me" / "క్విజ్ పెట్టు" / "mujhe quiz do" | A lesson quiz, spoken and on screen; correct answer and reason after each |
-| "Test me on the whole book" | Whole-book test with a score and a review of every answer |
+| "Test me on what I've learned" / "test me on the whole book" | 10 fresh questions for the lesson, what you have learned so far, or the whole book; score and a review of every answer |
 | "Flashcards" / "ఫ్లాష్ కార్డ్స్" | Key-word drill: say what each word means |
 | "Revise my weak topics" | Re-teaches what you missed, then checks it again |
 
@@ -119,7 +128,8 @@ Learning records are database tables (`progress`, `test_attempts`, `doubts`, `te
 
 ```
 Browser (Next.js 16, React 19)
- ├─ Voice: Gemini Live over a WebSocket (short-lived token from /api/realtime/session)
+ ├─ Voice: Gemini Live over a WebSocket (short-lived token from /api/realtime/session), Achird voice
+ │    one validated `app_action` tool runs every reader command; one voice lesson at a time across tabs
  │    the app keeps the reading place; on barge-in it tells the model the exact line heard
  │    and holds the next passage until the student says "go on"
  ├─ Typed doubts, Teach me plans, answer checks: /api/teach/*, /api/check
@@ -132,6 +142,7 @@ Browser (Next.js 16, React 19)
 What we built beyond the APIs:
 
 - **Correctness by code.** `src/lib/teach/check.ts` is an expression checker for maths answers (2x = 2·x, ½ = 0.5, units must match); `src/lib/teach/chem.ts` parses and balances chemical equations. The model never decides right or wrong.
+- **Board steps checked by code.** Chemistry steps are verified by atom counts and maths steps by arithmetic before the ✓ is drawn.
 - **Fallbacks.** `src/lib/teach/explain.ts` tries Gemini, then a backup model, then code: `src/lib/teach/fallback.ts` solves linear and quadratic equations with every root checked, and otherwise returns the chapter's own lines; `offlineChemBoard` counts atoms.
 - **Voice control the model can't break.** `src/hooks/useVoxera.ts` keeps the reading place, sends the heard line on interruption, and gates `read_passage` until the student says go on (`isGoOn` in `src/lib/context/commands.ts`).
 - **Clean NCERT data.** 1,110 chapters in Postgres; `scripts/legacy-hindi.mjs` converted 413 chapters of 55 Hindi books from Kruti Dev / Chanakya font encoding to Unicode Devanagari.
@@ -149,7 +160,6 @@ Voxera switches to Tenglish or Hinglish when you speak or type that way ("photos
 ## Known limits
 
 - Live voice needs an internet connection; without it, typed doubts and Teach me still work.
-- The book view cannot jump to the exact PDF page of a passage yet.
 - The Hindi conversion is automatic; a few rare letter combinations may still look wrong.
 - Per-doubt cost is an estimate until the pilot measures it.
 
@@ -198,7 +208,7 @@ Teachers and students can add their own notes or books (.txt, .epub or .pdf) fro
 ## Tests
 
 ```bash
-pnpm test                                                        # 654 tests
+pnpm test                                                        # 675 tests
 cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 68 tests
 ```
 
