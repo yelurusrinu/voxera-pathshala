@@ -9,7 +9,7 @@ export const MAX_INSTRUCTIONS_CHARS = 24000;
 
 // Measured in the original Voxera: spoken question to first reply audio 1.15 s.
 export const GEMINI_LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-3.8-live";
-export const GEMINI_LIVE_VOICE = process.env.GEMINI_LIVE_VOICE || "Charon";
+export const GEMINI_LIVE_VOICE = process.env.GEMINI_LIVE_VOICE || "Achird";
 export const GEMINI_TOKEN_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
 export const GEMINI_WS_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
