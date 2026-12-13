@@ -7,8 +7,6 @@ import { currentUser } from "@/lib/server/session";
 
 export const primaryLink =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-btn bg-accent-fill px-4 text-[0.95rem] font-semibold text-on-accent hover:bg-accent-fill-strong";
-export const secondaryLink =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-btn border border-line bg-surface px-4 text-[0.95rem] font-semibold text-ink hover:border-violet/60 hover:text-violet-strong";
 const navLink =
   "inline-flex min-h-11 items-center gap-2 rounded-btn px-3 text-[0.95rem] font-semibold text-ink hover:bg-soft hover:text-violet-strong";
 

@@ -156,10 +156,6 @@ export function drillStartNote(drill: Drill): string {
     : `Start a ${name} now: ask one short question about the lesson, in the listener's language, and stop. Do not ask whether to start. ${NO_TOOLS}`;
 }
 
-export function quizStartNote(lesson: string, first: QuizItem | undefined): string {
-  return drillStartNote({ kind: "quiz", next: 0, items: [first ? asItem(first, 0) : { idea: lesson, chapter: 0 }] });
-}
-
 export function reviseStartNote(first: DrillItem | string | undefined): string {
   return first
     ? drillStartNote({ kind: "revise", next: 0, items: [typeof first === "string" ? { idea: first, chapter: 0 } : first] })

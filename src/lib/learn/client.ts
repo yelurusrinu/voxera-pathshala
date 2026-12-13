@@ -204,8 +204,6 @@ export const listAnnouncements = (classId: string) =>
 
 export const myAssignments = () => call<MyAssignment[]>("GET", "/api/assignments/mine");
 
-export const classNotesFor = (bookId: string, lesson: number) => call<LessonClassNote[]>("GET", `/api/class-notes${qs({ book: bookId, lesson })}`);
-
 export const listNotes = (bookId?: string) => call<{ notes: PersonalNote[] }>("GET", `/api/notes${qs({ bookId })}`).then((r) => r.notes);
 
 export const createNote = (n: NoteDraft) => call<{ note: PersonalNote }>("POST", "/api/notes", n).then((r) => r.note);

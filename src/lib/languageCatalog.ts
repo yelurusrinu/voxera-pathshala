@@ -8,11 +8,6 @@ export const ENGINE_LANGUAGE_CODES: Record<Provider, string[]> = {
   gemini: GEMINI.split(" "),
 };
 
-export const ENGINE_LANGUAGE_NOTE: Record<Provider, string> = {
-  local: "Languages that both Whisper (hearing) and the Indic voice model (speaking) support on this computer.",
-  gemini: "From Google's Live API documentation. Gemini picks the language from what you say.",
-};
-
 export interface CatalogLanguage {
   code: string;
   name: string;

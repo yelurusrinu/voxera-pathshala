@@ -254,14 +254,6 @@ export function useAllNotes(): MyNote[] {
   return allNotes();
 }
 
-export function resetNotesCache() {
-  allLoaded = false;
-  slots.clear();
-  serverId.clear();
-  deleting.clear();
-  emit();
-}
-
 export function searchNotes(list: MyNote[], query: string): MyNote[] {
   const q = query.trim().toLowerCase();
   if (!q) return list;

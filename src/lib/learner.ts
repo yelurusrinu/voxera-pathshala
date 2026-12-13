@@ -15,11 +15,3 @@ export function saveLearner(learner: string) {
     localStorage.setItem(scoped(KEY), learner);
   } catch {}
 }
-
-export function learnerOf(profileId: string): string | null {
-  try {
-    return localStorage.getItem(profileId === "default" ? KEY : `voxera:p:${profileId}:learner`);
-  } catch {
-    return null;
-  }
-}

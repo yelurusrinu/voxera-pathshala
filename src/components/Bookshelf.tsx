@@ -13,21 +13,10 @@ import { learnSummary } from "@/lib/learn/records";
 import { scoped } from "@/lib/profile";
 import { subjectLabel, subjectLang } from "@/lib/ncert/shelf";
 
-export function bookSize(book: CatalogItem) {
-  if (book.ncert) return { bw: 182, bh: 252, bd: 26 };
-  const bh = 232 + ((book.passages * 37 + book.chapters * 11) % 44);
-  return { bw: Math.round(bh * 0.66), bh, bd: Math.round(22 + Math.min(24, book.passages / 30)) };
-}
-
 export const coverUrl = (code: string) => `/api/ncert/cover/${code}`;
 
 export function languageLabel(language: string): string {
   return findLanguage(language)?.native ?? language;
-}
-
-export function mediumLabel(language: string): string {
-  const native = languageLabel(language);
-  return native === language ? language : `${language} · ${native}`;
 }
 
 export function plainTitle(book: CatalogItem): string {

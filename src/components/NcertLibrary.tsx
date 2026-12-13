@@ -3,7 +3,7 @@
 import { GraduationCap, Library, Plus, X } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CatalogItem } from "@/lib/book/types";
-import { NCERT_CLASSES, type Medium, type NcertBook } from "@/lib/ncert/catalog";
+import { NCERT_CLASSES, type Medium } from "@/lib/ncert/catalog";
 import type { ImportEvent } from "@/lib/ncert/import";
 import { ncertShelf } from "@/lib/ncert/shelf";
 import { Bookshelf, totalLessons, useReadProgress } from "@/components/Bookshelf";
@@ -119,10 +119,6 @@ function loadPref<T extends string | number>(key: string, fallback: T, ok: (v: s
   }
 }
 
-export function downloadedBooks(books: CatalogItem[]): CatalogItem[] {
-  return ncertShelf(books).filter((b) => !b.pending && b.chapters > 0);
-}
-
 export function useImportBusy() {
   const current = useNcertJobs();
   return Object.values(current).some((j) => j.state === "running" || j.state === "queued");
@@ -222,68 +218,6 @@ const MEDIUM_OPTIONS = [
   { value: "English" as const, label: "English", lang: "en", title: "English medium books" },
   { value: "Hindi" as const, label: "हिन्दी", lang: "hi", title: "Hindi medium books" },
 ];
-
-export function MediumSwitch({ value, onChange, className }: { value: Medium; onChange: (m: Medium) => void; className?: string }) {
-  const id = useId();
-  return (
-    <div className={cx("flex items-center gap-3", className)}>
-      <span id={id} className="text-sm font-semibold text-muted">
-        Book language
-      </span>
-      <SegmentedTabs label="Book language" options={MEDIUM_OPTIONS} value={value} onChange={onChange} />
-    </div>
-  );
-}
-
-export function NcertCover({
-  code,
-  title,
-  color,
-  lang,
-  className,
-}: {
-  code: string;
-  title: string;
-  color: string;
-  lang?: string;
-  className?: string;
-}) {
-  const img = useRef<HTMLImageElement>(null);
-  const [state, setState] = useState<"loading" | "ok" | "failed">("loading");
-  useEffect(() => {
-    const el = img.current;
-    if (el?.complete) setState(el.naturalWidth > 0 ? "ok" : "failed");
-  }, []);
-  return (
-    <span
-      className={cx("relative block aspect-[3/4] w-full overflow-hidden rounded-xl border border-line", className)}
-      style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface))` }}
-    >
-      {state !== "ok" && (
-        <span
-          lang={lang}
-          className="absolute inset-0 flex items-center justify-center p-3 text-center text-sm font-semibold leading-snug text-ink [text-wrap:balance]"
-        >
-          <span className="line-clamp-4">{title}</span>
-        </span>
-      )}
-      {state !== "failed" && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          ref={img}
-          src={`/api/ncert/cover/${code}`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          onLoad={() => setState("ok")}
-          onError={() => setState("failed")}
-          className={cx("absolute inset-0 size-full object-cover transition-opacity", state === "ok" ? "opacity-100" : "opacity-0")}
-        />
-      )}
-    </span>
-  );
-}
 
 function sizeRange(list: CatalogItem[]): string | null {
   const sizes = list
@@ -488,13 +422,4 @@ export function NcertLibraryDialog({
       </div>
     </div>
   );
-}
-
-export function ncertStatus(book: NcertBook, job?: Job, shelf?: CatalogItem): string {
-  if (job?.state === "queued") return "Waiting to download";
-  if (job?.state === "running") return `Downloading lesson ${job.chapter} of ${book.chapters}`;
-  if (job?.state === "error") return job.message === "Stopped." ? "Download stopped" : "Could not download";
-  if (!shelf || shelf.pending) return "Not downloaded";
-  if (shelf.partial) return `${Math.min(shelf.chapters, book.chapters)} of ${book.chapters} lessons ready`;
-  return "On this device";
 }

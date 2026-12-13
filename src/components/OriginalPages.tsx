@@ -189,7 +189,7 @@ function PdfPages({
 
   const pageTops = useMemo(
     () =>
-      sizes.reduce<number[]>((tops, s, i) => {
+      sizes.reduce<number[]>((tops, _, i) => {
         const prev = i === 0 ? 0 : tops[i - 1] + Math.round((pageWidth * sizes[i - 1].h) / sizes[i - 1].w) + 16;
         return [...tops, i === 0 ? 16 : prev];
       }, []),
