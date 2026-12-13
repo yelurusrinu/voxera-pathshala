@@ -294,6 +294,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const sendTextRef = useRef<(raw: string, opts?: { shown?: string }) => void>(() => {});
   const teachListener = useRef<((heard: string) => boolean) | null>(null);
   const viewListener = useRef<((heard: string) => boolean) | null>(null);
+  const pageListener = useRef<((page: number) => number) | null>(null);
   const readInFlight = useRef(-1);
   const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
   const sleepNow = useRef<() => void>(() => {});
@@ -1273,6 +1274,20 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         updateCtx((s) => setFinishedChapter(s, chapter, currentBook.chunks.length));
         return { ok: true, position: describePosition(ctxRef.current, currentBook) };
       }
+      if (name === "go_to_page") {
+        const page = Math.floor(Number(args.page));
+        const chunk = page > 0 ? (pageListener.current?.(page) ?? -1) : -1;
+        const passage = currentBook.chunks[chunk];
+        if (!passage) return { error: "That page could not be opened. Ask the listener to switch to Book view, or check the page number shown under the book." };
+        updateCtx((s) => ({ ...s, position: chunk, lastBlockSize: 1, resumeOffset: null }));
+        focusOn(chunk, true);
+        return { page, chapter: passage.chapterTitle, text: passage.text, note: "The book now shows this page. Teach this passage as the interaction style says, then wait for the listener." };
+      }
+      if (name === "set_pace") {
+        const pace = (["slower", "normal", "faster"] as const).find((p) => p === args.pace) ?? "normal";
+        updateCtx((s) => ({ ...s, pace }));
+        return { ok: true, pace, note: `From now on speak ${pace === "normal" ? "at a natural speed" : pace === "slower" ? "slower, with clear pauses between sentences" : "a little faster, with short pauses"}.` };
+      }
       if (name === "mark_topic") {
         const title = String(args.title ?? "").slice(0, 120);
         if (!title.trim()) return { error: "mark_topic needs a title." };
@@ -2015,6 +2030,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const viewListen = useCallback((fn: ((heard: string) => boolean) | null) => {
     viewListener.current = fn;
   }, []);
+  const pageListen = useCallback((fn: ((page: number) => number) | null) => {
+    pageListener.current = fn;
+  }, []);
 
   return {
     status,
@@ -2043,6 +2061,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     teachNote,
     teachListen,
     viewListen,
+    pageListen,
     board,
     doubtReply,
     explaining: doubtReply?.status === "loading",

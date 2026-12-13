@@ -682,6 +682,20 @@ function Session({
     viewListen((heard) => voiceView.current(heard));
     return () => viewListen(null);
   }, [viewListen]);
+  const { pageListen } = v;
+  const voicePage = useRef<(page: number) => number>(() => -1);
+  useEffect(() => {
+    voicePage.current = (page) => {
+      const chapter = book.chapters.find((c) => c.index === followChapter.current);
+      if (!chapter || !showBook || pdfTotal <= 0 || page > pdfTotal) return -1;
+      setJumpTo({ chapter: followChapter.current, page, id: Date.now() });
+      return page <= 1 ? chapter.firstChunk : Math.max(chapter.firstChunk, pdfPageChunk(chapter, page - 1, pdfTotal) + 1);
+    };
+  });
+  useEffect(() => {
+    pageListen((page) => voicePage.current(page));
+    return () => pageListen(null);
+  }, [pageListen]);
   const teachVoice = useMemo(() => ({ live, say: teachSay, note: teachNote, listen: teachListen }), [live, teachSay, teachNote, teachListen]);
   const teachLang = (v.ctx.language ?? book.language) === "Hindi" ? "hi" : "en";
 

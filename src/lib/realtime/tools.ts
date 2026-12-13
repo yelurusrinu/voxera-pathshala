@@ -15,9 +15,11 @@ export const LOCAL_TOOLS = [
   "reset_reading",
   "save_bookmark",
   "show_on_board",
+  "go_to_page",
+  "set_pace",
 ] as const;
 
-export const SILENT_TOOLS: readonly string[] = ["offer_choices", "mark_topic", "set_explanation_style"];
+export const SILENT_TOOLS: readonly string[] = ["offer_choices", "mark_topic", "set_explanation_style", "set_pace"];
 
 export type ServerToolName = (typeof SERVER_TOOLS)[number];
 export type LocalToolName = (typeof LOCAL_TOOLS)[number];
@@ -150,6 +152,27 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     type: "function",
+    name: "go_to_page",
+    description:
+      "Open a page of the current lesson when the listener names a page number (go to page 6, explain page 3). Scrolls the book there and returns the passage on that page; teach it, then wait.",
+    parameters: {
+      type: "object",
+      properties: { page: { type: "number", description: "Page number within the lesson, as shown under the book (Page 6 of 16)." } },
+      required: ["page"],
+    },
+  },
+  {
+    type: "function",
+    name: "set_pace",
+    description: "Change how fast you speak when the listener asks you to speak slower, faster or at normal speed. Then carry on at that pace.",
+    parameters: {
+      type: "object",
+      properties: { pace: { type: "string", enum: ["slower", "normal", "faster"] } },
+      required: ["pace"],
+    },
+  },
+  {
+    type: "function",
     name: "save_bookmark",
     description:
       "Save the line being read or discussed as a bookmark, when the listener asks to remember, save, mark or bookmark it. The app knows which line is current.",
@@ -171,7 +194,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         title: { type: "string", description: "Short title, for example Example 3 or Rusting of iron." },
         lines: {
           type: "array",
-          description: "Two to ten short lines, one key point or step each, in teaching order. A maths problem must use this order: label with the question; text \"Given: … To find: …\"; math line with the rule or formula; math line substituting the numbers; one math line per operation; the answer; a check line. A reaction must use this order: chem word equation; chem skeletal equation (say it is unbalanced); a table line counting atoms (head Element, Reactants (LHS), Products (RHS); one row per element); then one text line per fix (which atom is short, what number goes in front, reason in why) followed by the chem line after that fix; finally the balanced chem line and a text line with the reaction type. Give a why on every step that needs a reason. When the book shows its own steps (Step I, Step II…), follow the book's order and show the same intermediate equations it shows. Equations and formulas always go in chem or math lines, never as words in a text line.",
+          description: "Two to ten short lines, one key point or step each, in teaching order. A maths problem must use this order: label with the question; math line with what is given; math line with the rule or formula; math line substituting the numbers; one math line per operation; the answer; a check line. Every step is a math line, never English sentences; explain each step in say and why. A reaction must use this order: chem word equation; chem skeletal equation (say it is unbalanced); a table line counting atoms (head Element, Reactants (LHS), Products (RHS); one row per element); then one chem line per fix showing the equation after that fix (say which atom was short and what number you put in front, reason in why); finally the balanced chem line. Between the equations use no text lines: the board shows equations step by step, and the explanation is spoken in say and noted in why. Give a why on every step that needs a reason. When the book shows its own steps (Step I, Step II…), follow the book's order and show the same intermediate equations it shows. Equations and formulas always go in chem or math lines, never as words in a text line.",
           items: {
             type: "object",
             properties: {
