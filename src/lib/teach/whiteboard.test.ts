@@ -186,3 +186,10 @@ describe("offline chemistry", () => {
     expect(offlineChemBoard("is 2H2 + O2 -> 2H2O right?", [], { bookId: "b", chapter: 1 })?.lines).toHaveLength(2);
   });
 });
+
+describe("chem lines written with words for the arrow", () => {
+  it("turns arrow or gives into -> so the equation renders and is checked", () => {
+    const n = normaliseBoard({ title: "Burning magnesium", lines: [{ kind: "chem", chem: "2Mg + O2 arrow 2MgO", say: "Two magnesium and oxygen give two magnesium oxide." }] }, { source: "tutor", bookId: "ncert-jesc1", chapter: 0 });
+    expect(n.board?.lines[0].chem).toBe("2Mg + O2 -> 2MgO");
+  });
+});

@@ -129,7 +129,7 @@ function readLine(raw: unknown): BoardLine | null {
   const text = str(r.text, 300);
   const line: BoardLine = { id: "", kind };
   if (kind === "math") line.tex = str(r.tex, 300) ?? text;
-  else if (kind === "chem") line.chem = str(r.chem, 200) ?? text;
+  else if (kind === "chem") line.chem = (str(r.chem, 200) ?? text)?.replace(/\s+(?:arrow|gives|yields|forms|→)\s+/gi, " -> ");
   else if (kind === "table") line.table = table(r.table);
   else line.text = text;
   if (!shownText(line)) return null;
