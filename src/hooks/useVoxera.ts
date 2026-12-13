@@ -1274,6 +1274,17 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         updateCtx((s) => setFinishedChapter(s, chapter, currentBook.chunks.length));
         return { ok: true, position: describePosition(ctxRef.current, currentBook) };
       }
+      if (name === "add_note") {
+        const text = String(args.text ?? "").trim();
+        if (!text) return { error: "add_note needs the text to save." };
+        const mark = bookmarkHere("");
+        const chunk = currentBook.chunks[mark?.chunk ?? state.position] ?? currentBook.chunks[0];
+        const type = (["note", "important", "formula", "exam", "doubt"] as const).find((t) => t === args.type) ?? "note";
+        const note = saveNote({ bookId: currentBook.id, lesson: chunk?.chapterIndex ?? 0, quote: mark?.text, text, type });
+        if (!note) return { error: "The notebook is full or the note was empty." };
+        setNotice(`Saved to your notes · ${chunk?.chapterTitle ?? "this lesson"}`);
+        return { ok: true, lesson: chunk?.chapterTitle };
+      }
       if (name === "go_to_page") {
         const page = Math.floor(Number(args.page));
         const chunk = page > 0 ? (pageListener.current?.(page) ?? -1) : -1;

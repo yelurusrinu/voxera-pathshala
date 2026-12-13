@@ -16,6 +16,7 @@ export const LOCAL_TOOLS = [
   "save_bookmark",
   "show_on_board",
   "go_to_page",
+  "add_note",
   "set_pace",
 ] as const;
 
@@ -148,6 +149,20 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         level: { type: "string", enum: ["simple", "intermediate", "expert"] },
         language: { type: "string", description: "Language name in English, for example Telugu." },
       },
+    },
+  },
+  {
+    type: "function",
+    name: "add_note",
+    description:
+      "Save a note in the student's notebook under the current lesson, when they say add this to my notes, note this, write this down or save this point. Write the note yourself: the point, rule, formula or answer just discussed, in one to three short sentences in the listener's language, or their own words if they dictated it. Then say in a few words that it is saved.",
+    parameters: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "The note to save." },
+        type: { type: "string", enum: ["note", "important", "formula", "exam", "doubt"] },
+      },
+      required: ["text"],
     },
   },
   {
