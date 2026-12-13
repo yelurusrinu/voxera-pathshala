@@ -161,7 +161,7 @@ const OVERTAKEN_NOTE = "Not used: the listener interrupted before this arrived. 
 const SLEEP_NOTE =
   "Not read: the listener's sleep timer has ended. Say good night in one short, gentle sentence in their language and stop. Do not ask a question and do not call any tool.";
 const ASKED_NOTE =
-  "Not read: the listener asked something. Answer it first if you have not, then ask in a few words whether to go on, call offer_choices with \"Go on\" and \"Explain again\", and wait for their answer.";
+  "Not read yet: the listener asked something. Answer it fully first if you have not; then, without asking, say in a few words that you will carry on and call read_passage with from=next again.";
 const HALTED_NOTE = "The listener asked you to stop. Say nothing more and wait silently until they speak.";
 const CHECK_IN_NOTE =
   "Skipped: a passage is already playing. Do not repeat anything. When your explanation of it ends, call read_passage with from=next.";
@@ -1320,7 +1320,11 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     if (halted.current) return HALTED_NOTE;
     if (sleepingRef.current) return SLEEP_NOTE;
     // Gemini can call read_passage before the transcript of the "go on" that prompted it arrives.
-    if (awaitingGoOn.current && (args.from ?? "next") === "next" && interrupts.current === gateSpeech.current) return ASKED_NOTE;
+    // Waiting for "go on" after every question stopped the lesson each time; now the gate only makes Gemini answer first, once.
+    if (awaitingGoOn.current && (args.from ?? "next") === "next" && interrupts.current === gateSpeech.current) {
+      awaitingGoOn.current = false;
+      return ASKED_NOTE;
+    }
     if (sleepRef.current.chapter && readsSinceListener.current > 0) {
       if (nextStartsChapter(ctxRef.current, bookRef.current.chapters)) {
         sleepingRef.current = true;

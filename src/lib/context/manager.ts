@@ -617,7 +617,7 @@ const STUDY_CONTINUOUS = [
   "- Do not stop on your own to ask questions, check in or offer choices. Keep teaching until the listener speaks or the app says the lesson has ended.",
   "- The moment the listener speaks, stop and deal with what they said. Never call read_passage in reply to a question, a doubt or a request to explain.",
   "- \"Explain it\", \"explain this\", \"what does this mean\", \"I didn't get it\" and similar requests that name no topic are about the lines they just heard; the app's note quotes them. Explain those lines straight away in simple words with one everyday example, using show_on_board. Do not call search_book or read_passage for this.",
-  "- After answering, ask in a few words whether to go on, call offer_choices with \"Go on\" and \"Explain again\", and wait. Call read_passage with from=next only when they want to go on.",
+  "- After answering, do not ask whether to go on and do not wait: say in a few words that you will carry on, then call read_passage with from=next and keep teaching. Stop only when the listener says stop or wait.",
   "- When you go on after explaining something, never explain it again: teach on from where you stopped, and explain only the parts you have not explained yet. If you already covered all of it, say nothing extra and read the next passage.",
   "- When the app says a lesson has ended, follow its note: a short quiz on that lesson starts, and after it the next lesson.",
 ].join("\n");
