@@ -292,6 +292,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const answerOpen = useRef<PendingAnswer | null>(null);
   const sendTextRef = useRef<(raw: string, opts?: { shown?: string }) => void>(() => {});
   const teachListener = useRef<((heard: string) => boolean) | null>(null);
+  const viewListener = useRef<((heard: string) => boolean) | null>(null);
   const readInFlight = useRef(-1);
   const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
   const sleepNow = useRef<() => void>(() => {});
@@ -1112,6 +1113,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
         boardTurn.current = false;
         if (!isDrillActive(ctxRef.current.drill) && teachListener.current?.(clean)) return;
+        if (!isDrillActive(ctxRef.current.drill) && viewListener.current?.(clean)) return;
         if (boardCommand(clean)) return;
         const asNote = parseNoteCommand(clean);
         if (asNote) {
@@ -1978,6 +1980,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const teachListen = useCallback((fn: ((heard: string) => boolean) | null) => {
     teachListener.current = fn;
   }, []);
+  const viewListen = useCallback((fn: ((heard: string) => boolean) | null) => {
+    viewListener.current = fn;
+  }, []);
 
   return {
     status,
@@ -2005,6 +2010,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     teachSay,
     teachNote,
     teachListen,
+    viewListen,
     board,
     doubtReply,
     explaining: doubtReply?.status === "loading",

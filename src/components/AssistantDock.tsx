@@ -272,7 +272,7 @@ export function AssistantDock({
                 id="dock-doubt"
                 value={doubt}
                 onChange={(e) => setDoubt(e.target.value)}
-                placeholder="Type a doubt…"
+                placeholder="Say or type a doubt…"
                 autoComplete="off"
                 enterKeyHint="send"
                 disabled={connecting}
@@ -439,7 +439,7 @@ export function AssistantDock({
                 id="dock-doubt"
                 value={doubt}
                 onChange={(e) => setDoubt(e.target.value)}
-                placeholder="Type a doubt…"
+                placeholder="Say or type a doubt…"
                 autoComplete="off"
                 enterKeyHint="send"
                 disabled={connecting}

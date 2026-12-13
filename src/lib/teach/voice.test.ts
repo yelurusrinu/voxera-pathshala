@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBoardCommand, parseTeachCommand } from "./voice";
+import { parseBoardCommand, parseTeachCommand, parseViewCommand } from "./voice";
 
 describe("parseBoardCommand", () => {
   it.each([
@@ -29,5 +29,22 @@ describe("parseBoardCommand", () => {
   it("leaves the teach command parser unchanged", () => {
     expect(parseTeachCommand("go back")).toBe("back");
     expect(parseTeachCommand("write it")).toBeNull();
+  });
+});
+
+describe("spoken view commands", () => {
+  it("opens Teach me, the book or the text by voice", () => {
+    const cases: [string, string][] = [
+      ["Teach me", "teach"], ["open teach me please", "teach"], ["show me worked examples", "teach"], ["step by step", "teach"],
+      ["सिखाओ", "teach"], ["నేర్పించు", "teach"], ["show the book", "book"], ["open the original pages", "book"],
+      ["किताब दिखाओ", "book"], ["show text", "text"], ["open the plain text", "text"],
+    ];
+    for (const [said, want] of cases) expect(parseViewCommand(said), said).toBe(want);
+  });
+
+  it("ignores doubts that only mention these words", () => {
+    for (const said of ["can you teach me why iron rusts", "what does the book say about rust", "explain this text", "teach me the meaning of oxidation in detail please"]) {
+      expect(parseViewCommand(said), said).toBeNull();
+    }
   });
 });

@@ -1,10 +1,10 @@
 # Voxera Pathshala
 
-**Study any textbook by talking to it, in your own language.**
+**Ask your textbook a doubt out loud, in your own language, and get it explained on the page.**
 
-A voice-first tutor for India, built for the *Inclusive education* theme of the Scaler × Wispr hackathon *India Runs on Voice*. A student opens a textbook and talks: Voxera reads the lesson aloud, answers doubts in simple words with everyday Indian examples, explains in Telugu, Hindi or nine other languages, and checks understanding by asking the student to explain the idea back.
+A voice-first tutor for Indian school students, built for the Education track of the Scaler × Wispr Flow hackathon *India Runs on Voice*. A student opens the real NCERT textbook (all 157 books, Classes 6–12, English and Hindi medium) and talks to it: the tutor reads the lesson, stops the moment the student speaks, explains the exact line they heard in Telugu, Hindi, Hinglish or Tenglish, works it out on a board beside the page, and quizzes them by voice. Teachers see homework, scores and the doubts their class asked.
 
-The voice and model can run **on your own computer** with **no API keys**: Whisper hears, a local model thinks, an Indic voice speaks. Students sign in with an email and password, so their class, progress and notes follow them to any device.
+The AI explains; **our code decides what is true**. Maths answers, chemical equations and quiz scores are checked by code, and when the AI is unavailable the app still answers from code and from the book itself.
 
 ## The problem
 
@@ -12,38 +12,31 @@ Today, a student stuck on a textbook line types a question into a search box or 
 
 ## The core flow (works end to end)
 
-1. Open a textbook from the shelf and tap the orb (or press Space).
-2. Voxera asks **which class or exam** you are studying for. Say "Class 10", "పదో తరగతి", "कक्षा 8" or "UPSC". The app recognises it and pitches every explanation to that level.
-3. It **teaches the whole lesson in one go**: it reads each passage, highlighting every word, explains it in two or three simple sentences with an everyday example, and moves straight on. It never stops to ask questions. It only stops when you say "stop".
-4. **Interrupt any time with a doubt.** You get the direct answer first, in everyday words, then one real-life example. Say "still not clear" and it explains differently. Every doubt is saved in the Notebook's **Doubts** tab under its lesson.
-5. **At the end of each lesson a quiz starts by itself.** It is spoken and also appears on screen as multiple choice: tap an option or say the answer. Each answer is checked *before* Voxera replies, so "that's right" or "almost there" is always accurate, and you always get **the correct answer with the reason**. Then the next lesson starts automatically.
-6. **More practice, by voice or from the Notebook:**
-   - "quiz me" runs a **lesson quiz**.
-   - "test me on the whole book" runs a **whole-book test**: up to 10 questions from every lesson, with a score and a review of every answer and reason.
-   - "flashcards" drills the **key words**.
-   - "revise my weak topics" re-teaches what you missed.
-7. **Spaced revision.** A missed idea comes back after 1, 3 and 7 days until you get it right.
-8. **Study notes for every lesson:** key points (with Listen), key words, a **mind map** and practice questions with answers and reasons. One tap shows the notes **in your language** (Telugu, Hindi, Tamil and others, translated on your computer).
-9. **My study** on the home screen shows each unit's progress, your score, streak, ideas to revise today and your doubts. **Share with parent or teacher** sends a progress report (or opens WhatsApp). Each student has their own account, so brothers and sisters sharing a phone each keep their own class, progress and streak.
+1. **Open** a chapter of any NCERT book. The original pages and a plain-text view sit side by side with the tutor.
+2. **Listen.** Say "start lesson" (or tap **Start lesson**). The tutor reads each passage, highlighting every word, and explains it simply with an everyday Indian example.
+3. **Ask, any time, by voice.** Interrupt with "explain it", "idi ante enti?" or "फिर से समझाओ". The tutor stops, explains **the exact line you heard**, asks whether to go on, and waits. Say "go on" (or "ముందుకు", "आगे पढ़ो") and it resumes from the same sentence. "Stop", "ఆపు" or "रुको" pauses.
+4. **See.** Explanations with formulas or reactions appear on a **chalkboard beside the book**, line by line as the tutor speaks. Chemical equations get an atom table that code checks before showing ✓.
+5. **Teach me.** Say "teach me" (or tap it) for step-by-step worked examples from the chapter. "You try" steps ask the student to work out a line; code checks the answer and gives a hint, never the answer straight away. All 27 Class 10 Science and Maths lessons are built in advance.
+6. **Prove it.** "Quiz me" starts a spoken quiz (answer by voice or tap), scored on the server, with the correct answer and the reason. Missed ideas come back after 1, 3 and 7 days. "Revise my weak topics" re-teaches them.
+7. **Notes and progress.** Notes by type (important, formula, doubt, exam point), a printable revision sheet, and a progress page the student can share with a parent on WhatsApp.
 
-Say "stop", "ఆపు" or "रुको" to pause. It always resumes from the exact sentence where you stopped.
+Typing works everywhere too ("Say or type a doubt…"), so a noisy room or a missing microphone never blocks the student.
 
 ## Run it
 
-Needs macOS or Linux with about 16 GB RAM and about 10 GB free disk. Tested on an Apple M2 with 16 GB.
+Needs Node 20+, pnpm and Postgres 17. Put a Gemini API key in `.env.local` for voice (`GEMINI_API_KEY`); the local voice engine below is optional.
 
 ```bash
-brew install whisper-cpp ollama uv postgresql@17   # or the Linux equivalents
+brew install postgresql@17             # or the Linux equivalent
 pnpm install
 cp .env.example .env.local             # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 createdb pathshala                     # matches DATABASE_URL in .env.local
 pnpm db:migrate                        # applies every db/*.sql (app.sql first); safe to run again
 pnpm db:seed                           # optional: demo school, see Demo below
-./local-voice/start.sh                 # first run downloads Whisper large-v3-turbo (~0.6 GB) and gemma4:e2b (~7.5 GB)
-pnpm dev                               # in another terminal: http://localhost:3211
+pnpm build && pnpm start               # http://localhost:3211 (or pnpm dev while developing)
 ```
 
-Open **http://localhost:3211**, tap **Start learning** to create an account, pick **Biology**, open *Photosynthesis* (or the Telugu *కిరణజన్య సంయోగక్రియ*), allow the microphone and tap the orb. Headphones stop the app hearing itself.
+Open **http://localhost:3211**, log in (see Demo below) or create an account, open Class 10 Science, Chapter 1, allow the microphone and say "start lesson". Headphones stop the app hearing itself.
 
 ### Run with Docker
 
@@ -108,6 +101,10 @@ Learning records are database tables (`progress`, `test_attempts`, `doubts`, `te
 |---|---|
 | "Class 7" / "పదో తరగతి" / "कक्षा 8" / "UPSC" | Sets your level; explanations match it |
 | "What is chlorophyll?" | Direct answer in simple words, plus one everyday example |
+| "Explain it" (while it reads) | Stops, explains the exact line you heard, then asks whether to go on |
+| "Go on" / "ముందుకు" / "आगे पढ़ो" | Resumes reading from the same sentence |
+| "Teach me" / "सिखाओ" / "నేర్పించు" | Opens step-by-step worked examples for the chapter |
+| "Show the book" / "show the text" | Switches between the original pages and the plain text |
 | "Still not clear" / "simpler" | A different explanation with a new example |
 | "idi ante enti?" / "ఇది అర్థం కాలేదు" | Same help, in Telugu, even with English words mixed in |
 | "Explain in Hindi" | Switches language and keeps teaching in Hindi |
@@ -121,21 +118,24 @@ Learning records are database tables (`progress`, `test_attempts`, `doubts`, `te
 ## How it works
 
 ```
-Browser (Next.js)                         local-voice/ (Python, ws://127.0.0.1:8775)
- mic ── 16 kHz PCM ──────────────────────▶ Silero VAD ─▶ whisper.cpp (large-v3-turbo)
- reading place, level, progress            │
- book tools: read_passage, search_book ◀── gemma4:e2b via Ollama (tool calls)
- /api/check: grades explain-back answers    │  quiz answers are graded here, before the reply
- armed notes: next quiz step ─────────────▶ attached to the learner's next turn
- speaker ◀──────────── audio + text ────── Indic Parler TTS, or MMS-TTS
+Browser (Next.js 16, React 19)
+ ├─ Voice: Gemini Live over a WebSocket (short-lived token from /api/realtime/session)
+ │    the app keeps the reading place; on barge-in it tells the model the exact line heard
+ │    and holds the next passage until the student says "go on"
+ ├─ Typed doubts, Teach me plans, answer checks: /api/teach/*, /api/check
+ │    Gemini via Vertex AI (VERTEX_PROJECT) or the Gemini API key
+ │    └─ fallback: backup model → code (maths solved step by step, atoms counted,
+ │       or the matching lines from the chapter)
+ └─ Postgres: accounts, classes, books and chapters, progress, tests, doubts, notes
 ```
 
-- The **app keeps the reading place**, not the model, so "continue" is always exact.
-- Answers are grounded in the book. The model searches the text, the passages it used are highlighted, and it is told to say when the book doesn't cover something.
-- The small local model is not trusted with bookkeeping. The **app** detects the learner's class, decides when a lesson has ended, and asks a separate local call to grade the explain-back answer.
-- The **app drives quizzes**, not the model. Before each answer it hands the voice server a note for the learner's next turn: which question was asked, its correct answer, and the exact next question. The server grades the answer with a one-word local check (about 0.3 s), tells the tutor the verdict, and sends the same verdict to Progress. Left to itself, the 2B model asked "shall I start?", answered its own questions and called wrong answers right.
-- Study notes, mind maps and quiz questions (with four options each) for the built-in units were written by hand, alongside the lessons. For uploaded books the local model writes them on demand. Notes in another language are translated line by line by the local model.
-- The voice server stops a reply that starts repeating itself (the 2B model sometimes loops in Telugu).
+What we built beyond the APIs:
+
+- **Correctness by code.** `src/lib/teach/check.ts` is an expression checker for maths answers (2x = 2·x, ½ = 0.5, units must match); `src/lib/teach/chem.ts` parses and balances chemical equations. The model never decides right or wrong.
+- **Fallbacks.** `src/lib/teach/explain.ts` tries Gemini, then a backup model, then code: `src/lib/teach/fallback.ts` solves linear and quadratic equations with every root checked, and otherwise returns the chapter's own lines; `offlineChemBoard` counts atoms.
+- **Voice control the model can't break.** `src/hooks/useVoxera.ts` keeps the reading place, sends the heard line on interruption, and gates `read_passage` until the student says go on (`isGoOn` in `src/lib/context/commands.ts`).
+- **Clean NCERT data.** 1,110 chapters in Postgres; `scripts/legacy-hindi.mjs` converted 413 chapters of 55 Hindi books from Kruti Dev / Chanakya font encoding to Unicode Devanagari.
+- **Privacy.** The student's voice is streamed to be understood, never stored. Teachers see only their class's books, only after the student joined, never personal notes.
 
 ## Languages, including Tenglish and Hinglish
 
@@ -148,18 +148,16 @@ Voxera switches to Tenglish or Hinglish when you speak or type that way ("photos
 
 ## Known limits
 
-- The local model is small (2B parameters), so Telugu and Hindi explanations are weaker than English ones.
-- For a question outside the textbook it sometimes says it will explain but stops short.
-- Telugu revision is weaker than Telugu quizzes. When a topic name is English ("Neutralisation"), the 2B model can garble it. Quizzes work in English, Telugu and Hinglish.
-- Notes generated for uploaded PDFs, and notes translated into other languages, are only as good as the 2B model (for example it can blur "transparent" and "translucent" in Telugu). The app labels them as machine-translated.
-- With the fallback MMS voices, a Tenglish or Hinglish sentence switches between an English voice and a Telugu or Hindi voice mid-sentence. The Indic Parler voice (below) speaks mixed sentences in one voice.
+- Live voice needs an internet connection; without it, typed doubts and Teach me still work.
+- The book view cannot jump to the exact PDF page of a passage yet.
+- The Hindi conversion is automatic; a few rare letter combinations may still look wrong.
+- Per-doubt cost is an estimate until the pilot measures it.
 
-## Two voice engines
+## Voice and AI engines
 
-- **On this computer** (default with no keys): Whisper hears, a local model answers, an Indic voice speaks. Works offline.
-- **Gemini Live** (optional): add `GEMINI_API_KEY=...` to `.env.local` and restart `pnpm dev`. Gemini Live then hears, answers and speaks in one natural realtime voice, and Gemini also writes notes, translations and quiz grades. The key stays on the server: the browser only gets a short-lived session token.
-
-Switch between them any time in **Reading settings → Voice engine**. `VOXERA_ENGINE=local` forces the local engine even when a key is present.
+- **Gemini Live** (default when `GEMINI_API_KEY` is set) hears, answers and speaks in one realtime voice. The key stays on the server; the browser gets a short-lived token.
+- **Text calls through Vertex AI** (optional): set `VERTEX_PROJECT`, `VERTEX_LOCATION` (default `asia-south1`) and `GOOGLE_APPLICATION_CREDENTIALS` to bill doubts, Teach me plans and checks to Google Cloud.
+- **On this computer** (optional, no keys): `local-voice/` runs Whisper, a local model through Ollama and an Indic voice. Start it with `./local-voice/start.sh`. Switch engines in **Reading settings → Voice engine**; `VOXERA_ENGINE=local` forces it.
 
 ## Voice
 
@@ -167,10 +165,9 @@ The preferred voice is `ai4bharat/indic-parler-tts`. It is gated on Hugging Face
 
 ## Planned next
 
-- **Optional ElevenLabs voice.** If `ELEVENLABS_API_KEY` is set, use ElevenLabs for the tutor's spoken voice (multilingual voices for Indian languages); otherwise keep Indic Parler-TTS or MMS-TTS.
-- Telugu versions of every science and social unit, checked by teachers; then Hindi and Kannada.
-- A teacher view for a whole class: common doubts and weak topics.
-- An Android app with a smaller on-device model, so a shared family phone works offline.
+- Pilot with one school's Class 10 Science and Maths before board exams.
+- Weekly progress report for parents on WhatsApp.
+- State-board books in Telugu and Hindi; low-data offline mode for shared family phones.
 
 ## The shelf
 
@@ -201,7 +198,7 @@ Teachers and students can add their own notes or books (.txt, .epub or .pdf) fro
 ## Tests
 
 ```bash
-pnpm test                                                        # 287 tests
+pnpm test                                                        # 654 tests
 cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 68 tests
 ```
 

@@ -60,3 +60,17 @@ export function stepNote({ unitTitle, stepLabel, say, show, lang = "en", chem = 
   const ask = why ? "Explain why this step is done, in two short sentences." : "Say it in your own warm, simple words in at most two sentences.";
   return `Teaching board, ${unitTitle}, ${stepLabel}.${line} The idea to say: "${said}" ${ask} Do not add new maths, do not judge answers, and do not go to the next step until the student asks.`;
 }
+
+export type ViewCommand = "teach" | "book" | "text";
+
+const VIEWS: [ViewCommand, RegExp][] = [
+  ["teach", /^(?:(?:open|start|show(?:\s+me)?)\s+)?(?:teach\s+me|(?:the\s+)?worked\s+examples?|(?:the\s+)?teaching\s+board|step\s+by\s+step)(?:\s+(?:this|this\s+chapter|this\s+lesson))?$|^(?:मुझे\s+)?(?:सिखाओ|पढ़ाओ\s+स्टेप\s+बाय\s+स्टेप|उदाहरण\s+दिखाओ)$|^(?:నాకు\s+)?(?:నేర్పించు|నేర్పు)$/i],
+  ["book", /^(?:show|open|go\s+to)\s+(?:me\s+)?(?:the\s+)?(?:book|original\s+pages?|pdf|real\s+book)$|^(?:किताब|पुस्तक)\s+दिखाओ$|^పుస్తకం\s+చూపించు$/i],
+  ["text", /^(?:show|open|go\s+to)\s+(?:me\s+)?(?:the\s+)?(?:plain\s+)?text(?:\s+view)?$|^टेक्स्ट\s+दिखाओ$/i],
+];
+
+export function parseViewCommand(heard: string): ViewCommand | null {
+  const said = heard.toLowerCase().replace(/[.!?,।"“”]+/g, " ").replace(/\b(?:please|now)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!said || said.split(" ").length > 6) return null;
+  return VIEWS.find(([, re]) => re.test(said))?.[0] ?? null;
+}

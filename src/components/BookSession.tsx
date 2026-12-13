@@ -21,6 +21,7 @@ import { recordProgress } from "@/lib/learn/records";
 import { chapterRecords, pdfPageChunk } from "@/lib/context/progress";
 import { TeachingBoard } from "@/components/teach/TeachingBoard";
 import { Whiteboard } from "@/components/board/Whiteboard";
+import { parseViewCommand } from "@/lib/teach/voice";
 import { chooseBoardLayout, chromeFor, compactHeaderSlots, layoutIssues, showSidebar, stageMinHeight } from "@/lib/teach/boardLayout";
 import { findNcertBook } from "@/lib/ncert/catalog";
 import { TEACH_SUBJECTS } from "@/lib/teach/types";
@@ -652,6 +653,26 @@ function Session({
   const lessonsOpen = wideLayout ? sidebarShown : sideDrawer;
   const menuReplies = v.choices.length > 0 ? v.choices : quickReplies(v.ctx.language, v.narrating, v.ctx.furthestRead >= 0, book.kind === "textbook");
   const { teachSay, teachNote, teachListen } = v;
+  const { viewListen } = v;
+  const voiceView = useRef<(heard: string) => boolean>(() => false);
+  useEffect(() => {
+    voiceView.current = (heard) => {
+      const cmd = parseViewCommand(heard);
+      if (cmd === "teach" && teachable) {
+        setTeaching(true);
+        return true;
+      }
+      if ((cmd === "book" && ncertBook) || cmd === "text") {
+        setView(cmd);
+        return true;
+      }
+      return false;
+    };
+  });
+  useEffect(() => {
+    viewListen((heard) => voiceView.current(heard));
+    return () => viewListen(null);
+  }, [viewListen]);
   const teachVoice = useMemo(() => ({ live, say: teachSay, note: teachNote, listen: teachListen }), [live, teachSay, teachNote, teachListen]);
   const teachLang = (v.ctx.language ?? book.language) === "Hindi" ? "hi" : "en";
 
