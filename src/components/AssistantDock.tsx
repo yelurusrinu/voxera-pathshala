@@ -40,6 +40,7 @@ export function AssistantDock({
   onEnd,
   sleep,
   onSleep,
+  showSleep = true,
   onReply,
   onAsk,
   reply,
@@ -70,6 +71,7 @@ export function AssistantDock({
   onEnd: () => void;
   sleep: { until: number | null; chapter: boolean };
   onSleep: (minutes: number | null, chapter?: boolean) => void;
+  showSleep?: boolean;
   onReply: (text: string) => void;
   onAsk?: (text: string) => void;
   reply?: DoubtReply | null;
@@ -484,9 +486,11 @@ export function AssistantDock({
             <ClosedCaption size={20} aria-hidden="true" />
             Captions
           </button>
-          <div className="hidden shrink-0 @min-[56rem]:block">
-            <SleepTimer sleep={sleep} onSleep={onSleep} />
-          </div>
+          {showSleep && (
+            <div className="hidden shrink-0 @min-[56rem]:block">
+              <SleepTimer sleep={sleep} onSleep={onSleep} />
+            </div>
+          )}
 
           {moreMenu("relative order-3 shrink-0 @min-[40rem]:order-none @min-[56rem]:hidden")}
         </div>

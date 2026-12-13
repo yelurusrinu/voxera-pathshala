@@ -64,7 +64,7 @@ function loadSidebar(): boolean {
     const saved = localStorage.getItem(SIDEBAR_KEY);
     if (saved) return saved === "1";
   } catch {}
-  return typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches;
+  return false;
 }
 const WIDE = "(min-width: 1024px)";
 
@@ -117,7 +117,7 @@ const PDF_FINISH_MS = 3000;
 function quickReplies(language: string | null, reading: boolean, started: boolean, study = false): string[] {
   if (reading) return study ? ["Explain simply", "Give an everyday example", "Continue reading"] : ["Explain that", "Continue reading", "Recap so far"];
   const chosen = findLanguage(language);
-  if (started) return study ? ["Continue where we stopped", "Quiz me", "Revise my weak topics"] : ["Continue where we stopped", "Recap so far", "Reset the memory"];
+  if (started) return study ? ["Quiz me", "Revise my weak topics"] : ["Continue where we stopped", "Recap so far", "Reset the memory"];
   if (chosen) return [chosen.startPrompt, "Tell me about this book first"];
   return [
     LANGUAGES[0].startPrompt,
@@ -1113,6 +1113,7 @@ function Session({
             onInterrupt={v.interrupt}
             onEnd={v.stop}
             sleep={v.sleep}
+            showSleep={book.kind !== "textbook"}
             onSleep={v.setSleep}
             onReply={chipReply}
             onAsk={typedDoubt}
