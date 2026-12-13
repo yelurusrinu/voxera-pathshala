@@ -211,6 +211,13 @@ describe("step-by-step balancing", () => {
     expect(n.dropped).toEqual([]);
     expect(n.board?.lines.map((l) => l.check?.status)).toEqual(["unchecked", "unchecked", "unchecked", "verified"]);
   });
+  it("removes a wrong equation of a different reaction even before a balanced one", () => {
+    const n = normaliseBoard(
+      { lines: [{ kind: "chem", chem: "Fe + O2 -> Fe2O3", say: "Rusting." }, { kind: "chem", chem: "3Fe + 4H2O -> Fe3O4 + 4H2", say: "Iron." }] },
+      { source: "tutor", bookId: "b", chapter: 0 },
+    );
+    expect(n.dropped.length).toBe(1);
+  });
   it("still removes an unbalanced final equation", () => {
     const n = normaliseBoard({ lines: [{ kind: "chem", chem: "Fe + H2O -> Fe3O4 + H2", say: "Done." }] }, { source: "tutor", bookId: "b", chapter: 0 });
     expect(n.dropped.length).toBe(1);

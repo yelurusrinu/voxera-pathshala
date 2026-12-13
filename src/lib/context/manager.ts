@@ -248,7 +248,7 @@ export function applyHeardLanguage(state: ContextState, text: string): ContextSt
   const requested = requestedLanguage(text);
   if (requested) return state.language === requested && state.languagePinned ? state : pinLanguage(state, requested);
   // A one-word "हां" or "సరే" switched a whole maths lesson to Hindi or Gujarati mid-way.
-  if (text.trim().split(/\s+/).length < 4) return state;
+  if (state.language && text.trim().split(/\s+/).length < 4) return state;
   const detected = nextLanguage(text, state.language);
   if (state.languagePinned && typeof detected === "string" && detected !== state.language) {
     return pinLanguage(state, detected);

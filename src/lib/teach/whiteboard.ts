@@ -141,6 +141,11 @@ function readLine(raw: unknown): BoardLine | null {
   return line;
 }
 
+function speciesKey(eq: string | undefined): string | null {
+  const sp = eq ? speciesOf(eq) : null;
+  return sp ? `${[...sp.left].sort().join("+")}>${[...sp.right].sort().join("+")}` : null;
+}
+
 export function normaliseBoard(raw: unknown, meta: BoardMeta): Normalised {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const rawLines = Array.isArray(r.lines) ? r.lines.slice(0, MAX_LINES) : [];
@@ -150,13 +155,14 @@ export function normaliseBoard(raw: unknown, meta: BoardMeta): Normalised {
   const read = rawLines.map(readLine);
   // Step-by-step balancing shows half-balanced equations on purpose; checking each as final made the tutor apologise for "slips" in a loop.
   const lastBalanced = read.reduce((at, l, i) => (l?.kind === "chem" && l.chem && atomTable(l.chem)?.balanced ? i : at), -1);
+  const finalSpecies = lastBalanced >= 0 ? speciesKey(read[lastBalanced]?.chem) : null;
   read.forEach((line, i) => {
     if (!line) {
       dropped.push({ line: i + 1, shown: "", reason: "It was empty." });
       return;
     }
     const first = checkLine(line);
-    const check = first.status === "wrong" && line.kind === "chem" && i < lastBalanced ? { status: "unchecked" as const, note: "A balancing step, not balanced yet." } : first;
+    const check = first.status === "wrong" && line.kind === "chem" && i < lastBalanced && finalSpecies !== null && speciesKey(line.chem) === finalSpecies ? { status: "unchecked" as const, note: "A balancing step, not balanced yet." } : first;
     if (check.status === "wrong") {
       dropped.push({ line: i + 1, shown: shownText(line), reason: check.note ?? "It is wrong." });
       return;

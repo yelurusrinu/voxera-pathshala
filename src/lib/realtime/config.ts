@@ -6,6 +6,8 @@ export const LOCAL_LLM_CTX = Number(process.env.LOCAL_LLM_CTX) || 8192;
 
 // 12000 refused a returning student's textbook lesson ("Invalid session instructions") on 13 Dec 2026.
 export const MAX_INSTRUCTIONS_CHARS = 24000;
+// Keeps the local voice model's prompt inside LOCAL_LLM_CTX (8192 tokens) with room for the conversation.
+export const LOCAL_MAX_INSTRUCTIONS_CHARS = 12000;
 
 // Measured in the original Voxera: spoken question to first reply audio 1.15 s.
 export const GEMINI_LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-3.8-live";

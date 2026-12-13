@@ -358,6 +358,10 @@ describe("language from what the listener says", () => {
     expect(applyHeardLanguage(initialContext(), "हिंदी में समझाओ").language).toBe("Hindi");
   });
 
+  it("picks up a short question when no language is set yet", () => {
+    expect(applyHeardLanguage(initialContext(), "ఇది ఏమిటి?").language).toBe("Telugu");
+  });
+
   it("keeps the language for short replies in another script", () => {
     const english = pinLanguage(initialContext(), "English");
     for (const t of ["हां।", "बराबर है।", "సరే", "ok"]) expect(applyHeardLanguage(english, t).language).toBe("English");

@@ -97,7 +97,6 @@ export function testChapters(scope: TestScope, lesson: number, learnedUpTo: numb
   return Array.from({ length: last + 1 }, (_, i) => i);
 }
 
-// Recently asked questions go last, so each test is new until the bank runs out.
 export function pickTest(pool: DrillItem[], recent: readonly string[], n = MAX_TEST, rand: () => number = Math.random): DrillItem[] {
   const seen = new Set(recent);
   const shuffled = pool.map((x) => ({ x, k: rand() })).sort((a, b) => a.k - b.k).map((p) => p.x);

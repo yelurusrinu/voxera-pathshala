@@ -45,7 +45,7 @@ function toPassage(book: Book, i: number): Passage {
 // The word search splits "1.5" into "1" and "5", so "check equation 1.5" found nothing.
 // NCERT prints "Q U E S T I O N S" letter-spaced, so "question 1" never matched it either.
 const QUESTION_HEAD = /Q\s?U\s?E\s?S\s?T\s?I\s?O\s?N\s?S|E\s?X\s?E\s?R\s?C\s?I\s?S\s?E\s?S/;
-const ASKS_QUESTIONS = /\b(questions?|exercises?|intext)\b|प्रश्न|सवाल|ప్రశ్న|அப்பியாச|ಪ್ರಶ್ನೆ/i;
+const ASKS_QUESTIONS = /\b(?:(?:first|second|third|next|last|\d+(?:st|nd|rd|th)?)\s+(?:in-?text\s+)?(?:question|exercise)s?|(?:question|exercise)s?\s+(?:no\.?\s*)?\d+|in-?text questions)\b|(?:प्रश्न|सवाल|ప్రశ్న|ಪ್ರಶ್ನೆ)\s*\d/i;
 
 function numberedPassages(book: Book, query: string, maxChunk?: number, chapter?: number): Passage[] {
   const label = query.match(/\b(\d{1,2}\.\d{1,2})\b/)?.[1];

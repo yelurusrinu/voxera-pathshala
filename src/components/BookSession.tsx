@@ -618,6 +618,7 @@ function Session({
     [beginDrill, book],
   );
   const learnedUpTo = Math.max(-1, ...Object.keys(v.ctx.chapterFurthest ?? {}).map(Number).filter((n) => Number.isInteger(n)));
+  const testLanguage = v.ctx.language ?? book.language;
   const startTest = useCallback(
     async (scope: TestScope) => {
       const chapters = testChapters(scope, lessonIndex, learnedUpTo, book.chapters.length);
@@ -633,7 +634,7 @@ function Session({
         const fresh: Fresh[] = await fetch("/api/insights", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "test", bookId: book.id, chapters, avoid: recent.slice(0, 40), language: book.language }),
+          body: JSON.stringify({ kind: "test", bookId: book.id, chapters, avoid: recent.slice(0, 40), language: testLanguage }),
         })
           .then(async (r) => (r.ok ? (((await r.json()) as { quiz?: Fresh[] }).quiz ?? []) : []))
           .catch(() => []);
@@ -654,7 +655,7 @@ function Session({
         setQuizNote("Could not prepare this test right now. Please try again in a moment.");
       }
     },
-    [beginDrill, book, learnedUpTo, lessonIndex],
+    [beginDrill, book, learnedUpTo, lessonIndex, testLanguage],
   );
   useEffect(() => {
     if (!quizNote || quizNote.endsWith("…")) return;
@@ -722,7 +723,7 @@ function Session({
       const chapter = book.chapters.find((c) => c.index === followChapter.current);
       if (!chapter || !showBook || pdfTotal <= 0 || page > pdfTotal) return -1;
       setJumpTo({ chapter: followChapter.current, page, id: Date.now() });
-      return page <= 1 ? chapter.firstChunk : Math.max(chapter.firstChunk, pdfPageChunk(chapter, page - 1, pdfTotal) + 1);
+      return page <= 1 ? chapter.firstChunk : Math.min(chapter.lastChunk, Math.max(chapter.firstChunk, pdfPageChunk(chapter, page - 1, pdfTotal) + 1));
     };
   });
   useEffect(() => {

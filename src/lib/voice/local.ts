@@ -1,4 +1,5 @@
 import { base64ToPcm16, MicCapture, PcmPlayer } from "./pcm";
+import { LOCAL_MAX_INSTRUCTIONS_CHARS } from "@/lib/realtime/config";
 import {
   levelOf,
   type AudioClock,
@@ -70,7 +71,7 @@ export class LocalTransport implements VoiceTransport {
       ws.onopen = () =>
         this.send({
           type: "setup",
-          instructions: this.opts.instructions,
+          instructions: fitLocal(this.opts.instructions),
           tools: this.opts.tools,
           language: this.opts.languageCode,
           mixed: this.opts.mixed ?? false,
@@ -186,7 +187,7 @@ export class LocalTransport implements VoiceTransport {
   }
 
   updateInstructions(full: string, stateNote: string) {
-    this.send({ type: "instructions", text: full });
+    this.send({ type: "instructions", text: fitLocal(full) });
     this.send({ type: "note", text: stateNote });
   }
 
@@ -239,4 +240,10 @@ export class LocalTransport implements VoiceTransport {
     void this.audioCtx?.close().catch(() => {});
     this.analysers = [];
   }
+}
+
+function fitLocal(text: string): string {
+  if (text.length <= LOCAL_MAX_INSTRUCTIONS_CHARS) return text;
+  const tail = Math.floor(LOCAL_MAX_INSTRUCTIONS_CHARS / 3);
+  return `${text.slice(0, LOCAL_MAX_INSTRUCTIONS_CHARS - tail)}\n…\n${text.slice(-tail)}`;
 }

@@ -87,6 +87,12 @@ describe("search_book tool", () => {
     expect(out.passages[0]?.chunkIndex).toBe(5);
   });
 
+  it("does not put question boxes first for a doubt that only mentions a question", () => {
+    const chunks = book.chunks.map((c, i) => (i === 5 ? { ...c, text: `${c.text} Q U E S T I O N S 1. Why should a magnesium ribbon be cleaned?` } : c));
+    const out = searchBook({ ...deps, book: { ...book, chunks } }, { query: "I have a question about the Cheshire Cat", scope: "whole_book" }, state({ spoilerGuard: false }));
+    expect(out.passages[0]?.chunkIndex).not.toBe(5);
+  });
+
   it("finds an equation by its number", () => {
     const chunks = book.chunks.map((c, i) => (i === 3 ? { ...c, text: `${c.text} Fe + H2O → Fe3O4 + H2 (1.5)` } : c));
     const numbered = { ...deps, book: { ...book, chunks } };
