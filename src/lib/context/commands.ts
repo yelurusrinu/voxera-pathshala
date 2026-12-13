@@ -36,6 +36,15 @@ const GO_ON = [
   /ముందుకు|కొనసాగించ|కొనసాగండి|చదువు|చదవండి|సరే|అవును|అర్థమైంది|चलो|आगे|जारी|पढ़ो|पढ़िए|पढ़ें|शुरू करो|हाँ|हां|ठीक है|समझ गया|समझ गई/,
 ];
 
+const ACKNOWLEDGE = /^(ok|okay|hmm+|mm+|uh+|um+|yeah|accha|achha|theek|thik|sare|సరే|हाँ|हां|ठीक|अच्छा|ಸರಿ)$/i;
+
+export function isNoise(text: string): boolean {
+  const words = text.trim().replace(/[.!,।]+/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0 || /\?/.test(text)) return false;
+  if (words.length <= 2 && words.every((w) => ACKNOWLEDGE.test(w))) return true;
+  return words.length === 1 && /^[a-z]{1,3}$/i.test(words[0]) && !isGoOn(text) && !/^(why|how|wha|no|yes|ruk|aur|kya)$/i.test(words[0]);
+}
+
 export function isGoOn(text: string): boolean {
   const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
   if (!said || /\?|\b(explain|again|why|what|how|meaning|didn'?t|don'?t)\b|not clear|samajh nahi|అర్థం కాలేదు|समझ नहीं/i.test(text)) return false;

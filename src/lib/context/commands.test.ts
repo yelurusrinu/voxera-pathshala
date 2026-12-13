@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksToStart, isGoOn, isResetRequest, isStopRequest } from "./commands";
+import { asksToStart, isGoOn, isResetRequest, isStopRequest, isNoise } from "./commands";
 import { BOARD_RULES, buildInstructions, initialContext } from "./manager";
 import { TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 
@@ -78,5 +78,14 @@ describe("go on after a doubt", () => {
     for (const said of ["Explain it", "Explain again", "What does this mean?", "ok but why?", "I didn't get it", "next what happens to the iron?", "అర్థం కాలేదు", "Yes but how is it balanced", "समझ नहीं आया", "Why is it red"]) {
       expect(isGoOn(said), said).toBe(false);
     }
+  });
+});
+
+describe("isNoise", () => {
+  it("treats a lone stray word as noise", () => {
+    for (const t of ["at", "the", "Hmm.", "ok", "Okay okay", "accha", "సరే"]) expect(isNoise(t)).toBe(true);
+  });
+  it("keeps real requests and commands", () => {
+    for (const t of ["Why?", "continue", "stop", "explain this part", "What is a reaction", "matlab", "ruko", "Meaning", "simpler", "చెప్పు", "मतलब", "Photosynthesis"]) expect(isNoise(t)).toBe(false);
   });
 });

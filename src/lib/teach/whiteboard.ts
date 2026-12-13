@@ -50,7 +50,7 @@ export function shownText(line: BoardLine): string {
   return line.tex ?? line.chem ?? line.text ?? (line.table ? line.table.head.join(" | ") : "");
 }
 
-const SKELETAL = /\b(?:unbalanced|skeletal|not (?:yet )?balanced|before balancing)\b|असंतुलित|కంకాళ/i;
+const SKELETAL = /\b(?:unbalanced|skeletal|not (?:yet )?balanced|before balancing)\b|असंतुलित|కంకాళ|అసమతుల్య|ಅಸಮತೋಲ|ಅಸಂತುಲಿತ|சமநிலையற்ற|சமன்செய்யப்படாத|അസന്തുലിത|সমতাবিহীন|অসমতুল|અસંતુલિત|ਅਸੰਤੁਲਿਤ/i;
 
 export function checkLine(line: BoardLine): NonNullable<BoardLine["check"]> {
   if (line.kind === "chem" && line.chem) {

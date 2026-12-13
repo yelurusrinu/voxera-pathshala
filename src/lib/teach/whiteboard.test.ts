@@ -70,6 +70,7 @@ describe("checkLine", () => {
     expect(checkLine({ id: "a", kind: "text", text: "Iron rusts in moist air" }).status).toBe("unchecked");
     expect(checkLine({ id: "a", kind: "chem", chem: "2H2 + O2 -> 2H2O" }).status).toBe("verified");
     expect(checkLine({ id: "a", kind: "chem", chem: "Fe + H2O -> Fe3O4 + H2", say: "First the unbalanced equation" }).status).toBe("unchecked");
+    expect(checkLine({ id: "k", kind: "chem", chem: "Mg + O2 -> MgO", say: "ಇದು ಅಸಮತೋಲಿತ ಸಮೀಕರಣ" }).status).toBe("unchecked");
     expect(checkLine({ id: "a", kind: "chem", chem: "Fe + H2O -> Fe3O4 + H2", say: "Iron and steam" }).status).toBe("wrong");
   });
 });

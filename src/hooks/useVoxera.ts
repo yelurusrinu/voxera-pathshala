@@ -54,7 +54,7 @@ import {
   STUDY_GREETING_CHOICES,
 } from "@/lib/context/manager";
 import { advanceChapter, finishByReading } from "@/lib/context/progress";
-import { asksToStart, isGoOn, isResetRequest, isStopRequest } from "@/lib/context/commands";
+import { asksToStart, isGoOn, isNoise, isResetRequest, isStopRequest } from "@/lib/context/commands";
 import { nextStartsChapter } from "@/lib/context/reading";
 import { findLanguage, isMixed } from "@/lib/languages";
 import { scoped } from "@/lib/profile";
@@ -164,7 +164,7 @@ const ASKED_NOTE =
   "Not read: the listener asked something. Answer it first if you have not, then ask in a few words whether to go on, call offer_choices with \"Go on\" and \"Explain again\", and wait for their answer.";
 const HALTED_NOTE = "The listener asked you to stop. Say nothing more and wait silently until they speak.";
 const CHECK_IN_NOTE =
-  "Not read yet: you already have a passage for this turn. Finish telling it first, then call read_passage with from=next again.";
+  "Skipped: a passage is already playing. Do not repeat anything. When your explanation of it ends, call read_passage with from=next.";
 const GUIDED_NOTE =
   "Not read: guided mode is on. Finish telling the passage you have, then check in with one short question in the listener's language, call offer_choices, and wait for their answer.";
 const CHAPTER_END_NOTE =
@@ -1110,7 +1110,10 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         }
         readsSinceListener.current = 0;
         halted.current = false;
-        if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill) && !detectLearner(clean)) closeGate(!isGoOn(clean));
+        if (bookRef.current.kind === "textbook" && !isDrillActive(ctxRef.current.drill) && !detectLearner(clean)) {
+          if (isNoise(clean)) gateSpeech.current = interrupts.current;
+          else closeGate(!isGoOn(clean));
+        }
         setNotice((n) => (n?.startsWith("Stopped.") ? null : n));
         boardTurn.current = false;
         if (!isDrillActive(ctxRef.current.drill) && teachListener.current?.(clean)) return;
