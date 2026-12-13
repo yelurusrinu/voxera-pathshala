@@ -1,10 +1,9 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { generateWithFallback, textOf, type GeminiResponse } from "@/lib/gemini";
+import { generateWithFallback, geminiTextReady, textOf, type GeminiResponse } from "@/lib/gemini";
 import { jsonIn } from "@/lib/ollama";
 import { chapterFile, readCached } from "@/lib/ncert/fetch";
 import { GEMINI_TEXT_MODEL } from "@/lib/realtime/config";
-import { geminiKey } from "@/lib/realtime/keys";
 import { checkArithmetic, compile, texToExpr } from "./check";
 import { EXERCISE_HINTS, offlinePlan } from "./offline";
 import { PlanSchema, UnitSchema, type TeachPlan, type TryIt, type Unit } from "./types";
@@ -179,7 +178,7 @@ export async function buildPlan(code: string, lesson: number, deps: BuildDeps = 
   const pdf = deps.pdf !== undefined ? deps.pdf : await readCached(chapterFile(code, lesson));
   if (!pdf) throw new Error("This lesson's pages are not downloaded yet.");
   const meta = { bookId: code, lesson };
-  if (deps.useGemini ?? Boolean(geminiKey())) {
+  if (deps.useGemini ?? geminiTextReady()) {
     try {
       const data = await withTimeout((deps.ask ?? defaultAsk)(geminiBody(pdf)), GEMINI_TIMEOUT_MS, "Preparing the lesson");
       const plan = validatePlan(jsonIn(textOf(data)), { ...meta, source: "gemini" });
@@ -200,7 +199,7 @@ export async function readPlan(code: string, lesson: number, dir = teachDir()): 
   const parsed = PlanSchema.safeParse(JSON.parse(raw));
   if (!parsed.success) return null;
   const plan = parsed.data;
-  if (plan.source === "offline" && geminiKey() && Date.now() - Date.parse(plan.createdAt) > OFFLINE_STALE_MS) return null;
+  if (plan.source === "offline" && geminiTextReady() && Date.now() - Date.parse(plan.createdAt) > OFFLINE_STALE_MS) return null;
   return plan;
 }
 

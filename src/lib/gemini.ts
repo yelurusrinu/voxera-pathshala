@@ -1,5 +1,6 @@
 import { GEMINI_GENERATE_URL } from "@/lib/realtime/config";
 import { geminiKey } from "@/lib/realtime/keys";
+import { vertexProject, vertexToken, vertexUrl } from "@/lib/vertex";
 
 export interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string; inlineData?: { data: string; mimeType: string } }[] } }[];
@@ -7,13 +8,17 @@ export interface GeminiResponse {
 
 const RETRIES = 3;
 
+export const geminiTextReady = () => Boolean(vertexProject() || geminiKey());
+
 export async function generate(model: string, body: unknown, retries = RETRIES, signal?: AbortSignal): Promise<GeminiResponse> {
+  const vertex = Boolean(vertexProject());
   const key = geminiKey();
-  if (!key) throw new Error("GEMINI_API_KEY is not set.");
+  if (!vertex && !key) throw new Error("GEMINI_API_KEY is not set.");
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(GEMINI_GENERATE_URL(model), {
+    const auth: Record<string, string> = vertex ? { Authorization: `Bearer ${await vertexToken()}` } : { "x-goog-api-key": key! };
+    const res = await fetch(vertex ? vertexUrl(model) : GEMINI_GENERATE_URL(model), {
       method: "POST",
-      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal,
     });

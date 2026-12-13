@@ -1,8 +1,7 @@
 import { loadBook } from "@/lib/book/store";
-import { generate, textOf } from "@/lib/gemini";
+import { generate, geminiTextReady, textOf } from "@/lib/gemini";
 import { localComplete, localReachable } from "@/lib/ollama";
 import { GEMINI_TEXT_MODEL } from "@/lib/realtime/config";
-import { geminiKey } from "@/lib/realtime/keys";
 import { readJson } from "@/lib/server/body";
 import { crossOrigin, requireUser, sameOrigin } from "@/lib/server/session";
 import { refund, spend } from "@/lib/server/usage";
@@ -45,7 +44,7 @@ export async function POST(request: Request) {
     sources,
     grade: user.grade,
     models: [process.env.GEMINI_EXPLAIN_MODEL || process.env.GEMINI_TEACH_MODEL || "gemini-3.5-flash", process.env.GEMINI_FALLBACK_MODEL || GEMINI_TEXT_MODEL],
-    gemini: geminiKey() ? async (model, request, signal) => textOf(await generate(model, request, 0, signal)) : undefined,
+    gemini: geminiTextReady() ? async (model, request, signal) => textOf(await generate(model, request, 0, signal)) : undefined,
     local: localComplete,
     localReachable,
   });
