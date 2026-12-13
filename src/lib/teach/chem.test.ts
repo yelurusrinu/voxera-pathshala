@@ -19,3 +19,16 @@ describe("chemEquationTex", () => {
     expect(chemTex("CaCO3 --heat--> CaO + CO2")).toBe("\\mathrm{CaCO_{3} \\xrightarrow{\\text{heat}} CaO + CO_{2}}");
   });
 });
+
+describe("word equations", () => {
+  it("renders words as text and keeps + and the arrow as symbols", () => {
+    expect(chemTex("Magnesium + Oxygen → Magnesium oxide")).toBe("\\text{Magnesium} + \\text{Oxygen} \\rightarrow \\text{Magnesium oxide}");
+  });
+
+  it("still renders formulas, including arrow conditions, as chemistry", () => {
+    expect(chemTex("2Mg + O2 → 2MgO")).toBe("\\mathrm{2Mg + O_{2} \\rightarrow 2MgO}");
+    expect(chemTex("CaCO3 --heat--> CaO + CO2")).toContain("\\xrightarrow{\\text{heat}}");
+    expect(chemTex("CaO(s) + H2O(l) → Ca(OH)2(aq) + Heat")).toContain("H_{2}O");
+    expect(chemTex("Na + Cl2 → NaCl")).toContain("\\mathrm{");
+  });
+});

@@ -96,7 +96,19 @@ export function balanceEquation(eq: string, maxCoeff = 8): string | null {
   }
 }
 
+const WORD_EQUATION = /[a-z]{3,}/;
+
+function wordEquationTex(eq: string): string {
+  return eq
+    .split(/(\s*\+\s*|\s*(?:→|⟶|->)\s*)/)
+    .map((part) => (/^\s*\+\s*$/.test(part) ? " + " : /^\s*(?:→|⟶|->)\s*$/.test(part) ? " \\rightarrow " : part.trim() ? `\\text{${part.trim()}}` : ""))
+    .join("");
+}
+
 export function chemTex(eq: string): string {
+  const words = plainEquation(eq).replace(/\s*\(\d+\.\d+\)\s*$/, "");
+  const bare = words.replace(/-{1,2}[^->]+?-{1,2}>/g, " ").replace(/\\[a-zA-Z]+(?:\{[^}]*\})?/g, "");
+  if (WORD_EQUATION.test(bare) && !/\d|[A-Z][a-z]?[A-Z]/.test(bare)) return wordEquationTex(words);
   const body = plainEquation(eq)
     .replace(/\s*\(\d+\.\d+\)\s*$/, "")
     .replace(/([A-Za-z)])(\d+)/g, "$1_{$2}")

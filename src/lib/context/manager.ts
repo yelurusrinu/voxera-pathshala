@@ -547,7 +547,7 @@ function stateLines(state: ContextState, book: BookBrief): string[] {
         ? "Spoiler guard is ON: do not reveal anything from beyond the reading position, even from your own knowledge of the book. If asked about later events, say it is ahead of where they are and offer to turn the guard off in settings."
         : "Spoiler guard is OFF: the whole book may be discussed.",
     study ? STUDY_CONTINUOUS : state.guided ? GUIDED : CONTINUOUS,
-    ANSWER_LENGTH[state.answerLength ?? "brief"],
+    study && !state.answerLength ? STUDY_ANSWER : ANSWER_LENGTH[state.answerLength ?? "brief"],
     PACE[state.pace ?? "normal"],
   ];
   if (state.level) lines.push(`Explanation level: ${(study ? STUDY_LEVEL_TEXT : LEVEL_TEXT)[state.level]}`);
@@ -608,13 +608,16 @@ const STUDY_TEACHING = [
 // local-voice/server.py looks for "Interaction style: continuous" to stop retellings ending in a check-in question.
 const STUDY_CONTINUOUS = [
   "Interaction style: continuous teaching, like a teacher explaining the whole lesson in one go.",
-  "- After each passage, explain its main idea in two or three short, simple sentences with one everyday example, then call read_passage with from=next straight away.",
+  "- After each passage, explain its main idea in three to five short, simple sentences with one everyday example, then call read_passage with from=next straight away.",
   "- Do not stop on your own to ask questions, check in or offer choices. Keep teaching until the listener speaks or the app says the lesson has ended.",
   "- The moment the listener speaks, stop and deal with what they said. Never call read_passage in reply to a question, a doubt or a request to explain.",
   "- \"Explain it\", \"explain this\", \"what does this mean\", \"I didn't get it\" and similar requests that name no topic are about the lines they just heard; the app's note quotes them. Explain those lines straight away in simple words with one everyday example, using show_on_board. Do not call search_book or read_passage for this.",
   "- After answering, ask in a few words whether to go on, call offer_choices with \"Go on\" and \"Explain again\", and wait. Call read_passage with from=next only when they want to go on.",
   "- When the app says a lesson has ended, follow its note: a short quiz on that lesson starts, and after it the next lesson.",
 ].join("\n");
+
+const STUDY_ANSWER =
+  "Answer length: explain fully but simply. Give the direct answer, then the idea step by step in four to seven short spoken sentences with one worked example using real numbers or an everyday Indian situation. Always finish the whole explanation before you ask anything or stop; never stop halfway.";
 
 const ANSWER_LENGTH: Record<AnswerLength, string> = {
   brief:
@@ -652,7 +655,9 @@ export function buildStateNote(state: ContextState, book: BookBrief): string {
 
 export const BOARD_RULES = [
   "Whiteboard:",
-  "- Every time you explain (a passage, a simpler version, a doubt, a recap, a worked example), call show_on_board first: 2 to 5 short key-point lines (kind text), plus math or chem lines for any formula, equation or reaction. Then say each line's say text as that line appears, one line at a time. Plain reading aloud of the book needs no board.",
+  "- Every time you explain (a passage, a simpler version, a doubt, a recap, a worked example), call show_on_board first: 3 to 6 lines that carry the actual content, plus math or chem lines for any formula, equation or reaction. Then say each line's say text as that line appears, one line at a time. Plain reading aloud of the book needs no board.",
+  "- Board lines must teach something specific from this lesson: the exact definition or rule (for example a = bq + r, where 0 ≤ r < b), the formula with what each letter means, and one worked example with real numbers (for example 17 = 5 × 3 + 2). Never write vague lines like \"divide any number\" or \"this is important\".",
+  "- For maths, always include at least one math line with a worked numerical example. For a reaction, write the balanced equation as a chem line.",
   "- Also call it when the listener says show it on the board or write it.",
   "- Keep lines short: one step per line, at most eight lines. Work every number out carefully first; never put a number or equation on the board you have not checked. If you show an unbalanced skeletal equation first, put the word unbalanced in its say.",
   "- If the result says a line was wrong and removed, say you made a slip, give the correct step, and call show_on_board again with the fixed lines.",
