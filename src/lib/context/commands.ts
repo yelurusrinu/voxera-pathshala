@@ -31,7 +31,7 @@ export function isStopRequest(text: string): boolean {
 
 const GO_ON = [
   /^(yes|yeah|ok(ay)?|sure|fine|got it|understood|clear)\b/i,
-  /\b(go on|carry on|continue|keep (going|reading)|read on|read more|move on|next|go ahead|resume|proceed|start reading|(please )?read( (it|the next|now))?)\b/i,
+  /\b(go on|carry on|continue|keep (going|reading)|read on|read more|move on|next|go ahead|resume|proceed|start|start reading|start again|where (we|i) (stopped|left( off)?)|(please )?read( (it|the next|now))?)\b/i,
   /^(haan|ha|haa|sari|avunu|chalo|aage)\b/i,
   /ముందుకు|కొనసాగించ|కొనసాగండి|చదువు|చదవండి|సరే|అవును|అర్థమైంది|चलो|आगे|जारी|पढ़ो|पढ़िए|पढ़ें|शुरू करो|हाँ|हां|ठीक है|समझ गया|समझ गई/,
 ];

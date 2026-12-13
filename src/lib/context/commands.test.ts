@@ -69,7 +69,7 @@ describe("whiteboard instructions", () => {
 
 describe("go on after a doubt", () => {
   it("hears a wish to carry on reading", () => {
-    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it", "కొనసాగించండి", "చదవండి", "जारी रखो", "पढ़ो", "Please read", "Proceed", "Go on, show me", "Okay, now show me the next one"]) {
+    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it", "కొనసాగించండి", "చదవండి", "जारी रखो", "पढ़ो", "Please read", "Proceed", "Go on, show me", "Okay, now show me the next one", "start from where we stopped", "Start from where we are", "resume where I left off"]) {
       expect(isGoOn(said), said).toBe(true);
     }
   });

@@ -142,7 +142,7 @@ export function readPassage(
   const verse = meanings.length > 0 || isVerse(text);
   const note =
     offset > 0
-      ? "This picks up mid-passage where the listener interrupted. Continue naturally from here without re-introducing it. Deliver it as the Language rules say, then follow the interaction style."
+      ? "This picks up mid-passage where the listener interrupted. Continue naturally from here without re-introducing it, and do not repeat any explanation you already gave. Deliver it as the Language rules say, then follow the interaction style."
       : "Deliver this as the Language rules say, then follow the interaction style. To go on afterwards, call read_passage with from=next.";
   return {
     result: {
