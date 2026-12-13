@@ -1088,7 +1088,7 @@ function Session({
             </aside>
           )}
           </div>
-          {reading && v.speaking && !chrome.compactDock && !((teachOpen || boardOpen) && !wideLayout) && (
+          {reading && v.speaking && !chrome.compactDock && !teachOpen && !boardOpen && (
             <div className="mx-2 mb-2 flex items-center gap-2 rounded-btn bg-speak px-3 py-1.5 shadow-raise sm:mx-4 sm:px-4 lg:mx-5">
               <p lang={book.lang} className="line-clamp-2 min-w-0 flex-1 text-sm text-speak-ink sm:text-base">
                 <span className="mr-1.5 font-semibold">Reading:</span>
@@ -1125,7 +1125,7 @@ function Session({
             onCloseReply={v.closeDoubtReply}
             isError={Boolean(v.error)}
             compact={chrome.compactDock || (boardOpen && layout.compact) || Boolean(v.ctx.drill)}
-            replies={!chrome.chips || (!wideLayout && (teachOpen || boardOpen || Boolean(v.ctx.drill))) || (boardOpen && layout.compact) ? [] : menuReplies}
+            replies={v.ctx.drill ? [] : v.choices.length > 0 ? v.choices : !chrome.chips || teachOpen || boardOpen || v.status === "speaking" ? [] : menuReplies}
             onDismissMessage={v.dismissMessage}
             language={v.ctx.language ?? ""}
             getLevel={v.getLevel}
