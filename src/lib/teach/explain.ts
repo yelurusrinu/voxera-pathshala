@@ -3,7 +3,9 @@ import { jsonIn } from "@/lib/jsonIn";
 import { offlineBookBoard, offlineMathBoard } from "./fallback";
 import { normaliseBoard, offlineChemBoard } from "./whiteboard";
 
-export const EXPLAIN_DEADLINE_MS = 30_000;
+export const EXPLAIN_DEADLINE_MS = 22_000;
+// Vertex normally answers in 3-5 s; on 13 Dec one call hung 30 s and used the whole deadline, so the retry never ran.
+const ATTEMPT_MS = 12_000;
 const MIN_ATTEMPT_MS = 1_000;
 const MIN_LOCAL_MS = 5_000;
 export const NO_MODEL_ANSWER = "I'll explain this when voice is on. Your doubt is saved, so you can ask me again or show it to your teacher.";
@@ -155,7 +157,7 @@ export async function explain(input: ExplainInput, deps: ExplainDeps): Promise<E
     if (pause) await sleep(pause);
     tried = true;
     try {
-      const parsed = parse(await within(attempt, left()));
+      const parsed = parse(await within(attempt, Math.min(left(), ATTEMPT_MS)));
       if (parsed) return parsed;
       log("unreadable reply");
     } catch (err) {

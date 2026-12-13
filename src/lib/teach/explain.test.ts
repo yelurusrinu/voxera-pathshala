@@ -114,8 +114,8 @@ describe("explain", () => {
       localReachable: async () => true,
     });
     expect(budgets).toEqual([1500]);
-    expect(order).toEqual(["main", "main", "lite"]);
-    expect(clock).toBe(29_500);
+    expect(order).toEqual(["main", "main"]);
+    expect(clock).toBe(25_500);
     expect(local).not.toHaveBeenCalled();
     expect(out.fallback).toBe(true);
   });
