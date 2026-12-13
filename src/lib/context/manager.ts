@@ -247,6 +247,8 @@ export function followLanguage(state: ContextState, detected: string | null | un
 export function applyHeardLanguage(state: ContextState, text: string): ContextState {
   const requested = requestedLanguage(text);
   if (requested) return state.language === requested && state.languagePinned ? state : pinLanguage(state, requested);
+  // A one-word "हां" or "సరే" switched a whole maths lesson to Hindi or Gujarati mid-way.
+  if (text.trim().split(/\s+/).length < 4) return state;
   const detected = nextLanguage(text, state.language);
   if (state.languagePinned && typeof detected === "string" && detected !== state.language) {
     return pinLanguage(state, detected);
@@ -570,7 +572,7 @@ function stateLines(state: ContextState, book: BookBrief): string[] {
     lines.push(
       state.languagePinned
         ? `The listener chose ${state.language}. Speak ${state.language} until they ask for another language, even if they say a few words in a different one.`
-        : `The listener is currently speaking ${state.language}. Speak ${state.language}, and switch at once if they start speaking another language.`,
+        : `The listener is currently speaking ${state.language}. Speak ${state.language}; switch only if they ask for another language or ask a whole question in it, never for a short reply.`,
     );
     if (state.language !== book.language) {
       lines.push(onlyLanguage(state.language, book.language), retellRule(state.language, book.language, book.kind));
@@ -711,7 +713,7 @@ export function buildInstructions(state: ContextState, book: BookBrief): string 
     ].join("\n"),
     [
       "Language:",
-      "- Follow the listener's language automatically. Each time they speak, notice which language they used and answer in it, without being asked and without commenting on the switch.",
+      "- Keep one language for the lesson. Switch only when the listener asks for a language (explain in Hindi, Telugu lo cheppu) or asks a whole question of several words in another language; then answer in it without commenting on the switch. Short replies such as yes, ok, haan, barabar hai, sare, and questions like do you know Gujarati, never change the language: answer them in the current language.",
       study
         ? `- Whatever the language, do not read read_passage text aloud word for word: teach it in your own words, as the interaction style below says.`
         : `- If that language is ${book.language}, read read_passage text aloud exactly as written, except verses that come with verse_meanings: tell those in their prose meaning, flowing on with the story.`,
