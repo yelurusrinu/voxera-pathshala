@@ -102,6 +102,9 @@ export function searchBook(
   };
 }
 
+export const PRACTICE_NOTE =
+  "This passage has the book's own questions, examples or exercises. Take them one by one: read the question aloud, then solve it step by step on the board (maths as math lines, chemistry as equations), give the final answer clearly, and only then go on to the next question and the rest of the lesson. Never skip them.";
+
 export const VERSE_NOTE =
   "This passage contains verse. Read the story as normal prose. For each verse, say its prose meaning (verse_meanings gives it when present) naturally in the flow of the story; you may first recite the verse briefly only if it is short. Never stop to analyse a verse.";
 
@@ -158,6 +161,7 @@ export function readPassage(
   const text = passage.text.slice(offset);
   const meanings = versesFrom(book.chunks[chunk], offset);
   const verse = meanings.length > 0 || isVerse(text);
+  const practice = QUESTION_HEAD.test(text) || /\b(Example|Activity|Exercise)\s+\d/.test(text);
   const note =
     offset > 0
       ? "This picks up mid-passage where the listener interrupted. Continue naturally from here without re-introducing it, and do not repeat any explanation you already gave. Deliver it as the Language rules say, then follow the interaction style."
@@ -173,7 +177,7 @@ export function readPassage(
       end_of_book: chunk === book.chunks.length - 1,
       ...(verse ? { is_verse: true } : {}),
       ...(meanings.length ? { verse_meanings: meanings } : {}),
-      note: verse ? `${VERSE_NOTE} ${note}` : note,
+      note: [verse ? VERSE_NOTE : "", practice ? PRACTICE_NOTE : "", note].filter(Boolean).join(" "),
     },
     passages: [passage],
     start: offset,

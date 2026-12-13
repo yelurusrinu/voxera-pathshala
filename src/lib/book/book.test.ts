@@ -229,3 +229,12 @@ describe("pagination", () => {
     expect(small[pageOfChunk(small, last)].items.some((item) => item.chunk === last)).toBe(true);
   });
 });
+
+describe("book questions in a passage", () => {
+  it("tells the tutor to solve them", () => {
+    const at = book.chunks.findIndex((c) => c.chapterIndex === 0);
+    const chunks = book.chunks.map((c, i) => (i === at ? { ...c, text: `${c.text} Q U E S T I O N S 1. Why should a magnesium ribbon be cleaned?` } : c));
+    const out = readPassage({ ...deps, book: { ...book, chunks } }, { from: "passage", passage: at + 1 }, state({ spoilerGuard: false }));
+    expect(String(out.result.note)).toContain("solve it step by step");
+  });
+});
