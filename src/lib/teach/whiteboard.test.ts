@@ -193,3 +193,26 @@ describe("chem lines written with words for the arrow", () => {
     expect(n.board?.lines[0].chem).toBe("2Mg + O2 -> 2MgO");
   });
 });
+
+describe("step-by-step balancing", () => {
+  it("keeps half-balanced steps that lead to a balanced final equation", () => {
+    const n = normaliseBoard(
+      {
+        title: "Iron and steam",
+        lines: [
+          { kind: "chem", chem: "Fe + H2O -> Fe3O4 + H2", say: "Start here." },
+          { kind: "chem", chem: "3Fe + H2O -> Fe3O4 + H2", say: "Three iron on the left." },
+          { kind: "chem", chem: "3Fe + 4H2O -> Fe3O4 + H2", say: "Four water for the oxygen." },
+          { kind: "chem", chem: "3Fe + 4H2O -> Fe3O4 + 4H2", say: "Four hydrogen molecules." },
+        ],
+      },
+      { source: "tutor", bookId: "ncert-jesc1", chapter: 0 },
+    );
+    expect(n.dropped).toEqual([]);
+    expect(n.board?.lines.map((l) => l.check?.status)).toEqual(["unchecked", "unchecked", "unchecked", "verified"]);
+  });
+  it("still removes an unbalanced final equation", () => {
+    const n = normaliseBoard({ lines: [{ kind: "chem", chem: "Fe + H2O -> Fe3O4 + H2", say: "Done." }] }, { source: "tutor", bookId: "b", chapter: 0 });
+    expect(n.dropped.length).toBe(1);
+  });
+});

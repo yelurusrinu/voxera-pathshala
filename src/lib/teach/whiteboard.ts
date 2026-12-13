@@ -146,13 +146,16 @@ export function normaliseBoard(raw: unknown, meta: BoardMeta): Normalised {
   if (!rawLines.length) return { board: null, dropped: [], error: "The board needs at least one line." };
   const lines: BoardLine[] = [];
   const dropped: DroppedLine[] = [];
-  rawLines.forEach((raw, i) => {
-    const line = readLine(raw);
+  const read = rawLines.map(readLine);
+  // Step-by-step balancing shows half-balanced equations on purpose; checking each as final made the tutor apologise for "slips" in a loop.
+  const lastBalanced = read.reduce((at, l, i) => (l?.kind === "chem" && l.chem && atomTable(l.chem)?.balanced ? i : at), -1);
+  read.forEach((line, i) => {
     if (!line) {
       dropped.push({ line: i + 1, shown: "", reason: "It was empty." });
       return;
     }
-    const check = checkLine(line);
+    const first = checkLine(line);
+    const check = first.status === "wrong" && line.kind === "chem" && i < lastBalanced ? { status: "unchecked" as const, note: "A balancing step, not balanced yet." } : first;
     if (check.status === "wrong") {
       dropped.push({ line: i + 1, shown: shownText(line), reason: check.note ?? "It is wrong." });
       return;
@@ -188,11 +191,11 @@ export function boardToolResult(n: Normalised): Record<string, unknown> {
     };
   }
   const shown = n.board.lines.length;
-  if (!n.dropped.length) return { shown, note: "The board is open. Say each line's say text as it appears, one line at a time." };
+  if (!n.dropped.length) return { shown, note: "The board is open. Say each line's say text once as it appears, one line at a time. Do not repeat anything you already said before the board opened; carry on from there." };
   return {
     shown,
     wrong_lines: n.dropped,
-    note: `The app removed ${n.dropped.length === 1 ? "a wrong line" : `${n.dropped.length} wrong lines`} from the board. Tell the student you made a slip, say the correct step, and call show_on_board again with the fixed lines.`,
+    note: `The app removed ${n.dropped.length === 1 ? "a wrong line" : `${n.dropped.length} wrong lines`} from the board. Tell the student you made a slip in one short sentence, say the correct step, and call show_on_board again with the fixed lines. Do not repeat what you already said.`,
   };
 }
 
