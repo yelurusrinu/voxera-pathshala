@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksToStart, isGoOn, isResetRequest, isStopRequest, isNoise } from "./commands";
+import { toAppAction, asksToStart, isGoOn, isResetRequest, isStopRequest, isNoise } from "./commands";
 import { BOARD_RULES, buildInstructions, initialContext } from "./manager";
 import { TOOL_DEFINITIONS } from "@/lib/realtime/tools";
 
@@ -96,5 +96,37 @@ describe("commands that are not go on", () => {
   });
   it("stops on stop teaching", () => {
     expect(isStopRequest("stop teaching")).toBe(true);
+  });
+});
+
+describe("toAppAction", () => {
+  it("accepts valid actions", () => {
+    expect(toAppAction({ action: "test", scope: "learned" })).toEqual({ action: "test", scope: "learned" });
+    expect(toAppAction({ action: "quiz", scope: "junk" })).toEqual({ action: "quiz" });
+    expect(toAppAction({ action: "open_notebook", tab: "doubts" })).toEqual({ action: "open_notebook", tab: "doubts" });
+    expect(toAppAction({ action: "view", view: "fullscreen" })).toEqual({ action: "view", view: "fullscreen" });
+    expect(toAppAction({ action: "search", query: "  photosynthesis " })).toEqual({ action: "search", query: "photosynthesis" });
+    expect(toAppAction({ action: "captions", on: false })).toEqual({ action: "captions", on: false });
+  });
+  it("takes lesson numbers given as strings", () => {
+    expect(toAppAction({ action: "lesson", number: "3" })).toEqual({ action: "lesson", number: 3 });
+    expect(toAppAction({ action: "lesson", number: 2 })).toEqual({ action: "lesson", number: 2 });
+  });
+  it("rejects unknown or incomplete input", () => {
+    for (const args of [
+      {},
+      { action: "delete_everything" },
+      { action: "test", scope: "all" },
+      { action: "open_notebook", tab: "settings" },
+      { action: "view", view: "tv" },
+      { action: "lesson", number: 0 },
+      { action: "lesson", number: "x" },
+      { action: "lesson", number: "" },
+      { action: "lesson", number: 1.5 },
+      { action: "captions" },
+      { action: "search", query: "  " },
+    ]) {
+      expect(toAppAction(args)).toBeNull();
+    }
   });
 });

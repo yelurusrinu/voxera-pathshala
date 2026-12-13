@@ -3,7 +3,7 @@
 import { ArrowRight, Search, TextSearch } from "lucide-react";
 import { cleanLessonTitle } from "@/components/OriginalPages";
 import { Button, cx, SheetHeader, Spinner, TextField } from "@/components/ui";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import type { ReadingState } from "@/lib/book/tools";
 import type { Passage } from "@/lib/book/types";
@@ -11,7 +11,21 @@ import { snippet } from "@/lib/home/snippet";
 
 type Result = { status: "idle" } | { status: "loading" } | { status: "error" } | { status: "done"; passages: Passage[]; limited: boolean };
 
-export function SearchPanel({ bookId, reading, onOpenPassage, textbook = false }: { bookId: string; reading: ReadingState; onOpenPassage: (chunkIndex: number) => void; textbook?: boolean }) {
+export function SearchPanel({
+  bookId,
+  reading,
+  onOpenPassage,
+  textbook = false,
+  request,
+  closeId,
+}: {
+  bookId: string;
+  reading: ReadingState;
+  onOpenPassage: (chunkIndex: number) => void;
+  textbook?: boolean;
+  request?: { query: string; id: number } | null;
+  closeId?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [onlyRead, setOnlyRead] = useState(() => !textbook && reading.spoilerGuard);
   const [query, setQuery] = useState("");
@@ -20,12 +34,21 @@ export function SearchPanel({ bookId, reading, onOpenPassage, textbook = false }
   const close = useCallback(() => setOpen(false), []);
   const ref = useDismiss<HTMLDivElement>(open, close);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (!q) return;
-    setAsked(q);
+  const [seenRequest, setSeenRequest] = useState(0);
+  const [seenClose, setSeenClose] = useState(closeId ?? 0);
+  if (request && request.id !== seenRequest) {
+    setSeenRequest(request.id);
+    setQuery(request.query);
+    setOpen(true);
+    setAsked(request.query.trim());
     setResult({ status: "loading" });
+  }
+  if ((closeId ?? 0) !== seenClose) {
+    setSeenClose(closeId ?? 0);
+    setOpen(false);
+  }
+
+  const load = async (q: string): Promise<Result> => {
     try {
       const res = await fetch("/api/tools", {
         method: "POST",
@@ -45,10 +68,26 @@ export function SearchPanel({ bookId, reading, onOpenPassage, textbook = false }
       });
       if (!res.ok) throw new Error();
       const data = (await res.json()) as { passages: Passage[] };
-      setResult({ status: "done", passages: data.passages, limited: onlyRead });
+      return { status: "done", passages: data.passages, limited: onlyRead };
     } catch {
-      setResult({ status: "error" });
+      return { status: "error" };
     }
+  };
+
+  const requestId = request?.id;
+  const requestQuery = request?.query.trim();
+  useEffect(() => {
+    if (requestId && requestQuery) void load(requestQuery).then(setResult);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestId, requestQuery]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    setAsked(q);
+    setResult({ status: "loading" });
+    void load(q).then(setResult);
   };
 
   return (

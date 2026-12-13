@@ -1,3 +1,5 @@
+import type { AppAction } from "@/lib/realtime/appAction";
+
 const RESET_PATTERNS = [
   /\b(reset|clear|erase|wipe|delete)\b.{0,30}\b(memory|memories|progress|history|everything)\b/i,
   /\b(memory|progress)\b.{0,12}\b(reset|clear)\b/i,
@@ -54,4 +56,50 @@ export function isGoOn(text: string): boolean {
   if (POLITE_GO_ON.test(said) && !/\b(explain|why|what|how|again|meaning)\b/i.test(said)) return said.split(" ").length <= 14;
   if (!said || /\?|\b(explain|again|why|what|how|meaning|didn'?t|don'?t)\b|not clear|samajh nahi|అర్థం కాలేదు|समझ नहीं/i.test(text)) return false;
   return said.split(" ").length <= 8 && GO_ON.some((pattern) => pattern.test(said));
+}
+
+const TEST_SCOPES = ["lesson", "learned", "book"] as const;
+const NOTEBOOK_TABS = ["notes", "study", "doubts", "progress", "tests", "saved"] as const;
+const VIEWS = ["book", "text", "teach", "fullscreen"] as const;
+
+function oneOf<T extends string>(options: readonly T[], value: unknown): T | null {
+  return options.find((option) => option === value) ?? null;
+}
+
+export function toAppAction(args: Record<string, unknown>): AppAction | null {
+  switch (args.action) {
+    case "test": {
+      const scope = oneOf(TEST_SCOPES, args.scope);
+      return scope ? { action: "test", scope } : null;
+    }
+    case "quiz":
+    case "flashcards":
+    case "revise":
+    case "close_panel":
+    case "next_lesson":
+    case "previous_lesson":
+      return { action: args.action };
+    case "open_notebook": {
+      const tab = oneOf(NOTEBOOK_TABS, args.tab);
+      return tab ? { action: "open_notebook", tab } : null;
+    }
+    case "view": {
+      const view = oneOf(VIEWS, args.view);
+      return view ? { action: "view", view } : null;
+    }
+    case "lesson": {
+      const number = typeof args.number === "string" && args.number.trim() ? Number(args.number) : args.number;
+      return typeof number === "number" && Number.isInteger(number) && number >= 1 ? { action: "lesson", number } : null;
+    }
+    case "captions": {
+      const on = args.on === "true" ? true : args.on === "false" ? false : args.on;
+      return typeof on === "boolean" ? { action: "captions", on } : null;
+    }
+    case "search": {
+      const query = typeof args.query === "string" ? args.query.trim() : "";
+      return query ? { action: "search", query } : null;
+    }
+    default:
+      return null;
+  }
 }

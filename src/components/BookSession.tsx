@@ -1,5 +1,6 @@
 "use client";
 
+import type { AppAction, AppActionResult, NotebookTab } from "@/lib/realtime/appAction";
 import { pickTest, testChapters, type TestScope } from "@/lib/study";
 
 import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, FileText, GraduationCap, ListOrdered, Maximize2, Minimize2, MoreHorizontal, NotebookPen, Pause, Play, X } from "lucide-react";
@@ -247,6 +248,9 @@ function Session({
   const [translating, setTranslating] = useState<number | null>(null);
   const [notesFor, setNotesFor] = useState<number | null>(null);
   const [pagesFor, setPagesFor] = useState<number | null>(null);
+  const [notebookRequest, setNotebookRequest] = useState<{ tab: NotebookTab; id: number } | null>(null);
+  const [notebookClose, setNotebookClose] = useState(0);
+  const [searchRequest, setSearchRequest] = useState<{ query: string; id: number } | null>(null);
   const [view, setViewState] = useState<ReaderView>(loadView);
   const [textStart, setTextStart] = useState<number | undefined>(initial?.firstChunk);
   const chapterOf = (chunk: number) => book.chunks[chunk]?.chapterIndex ?? book.chapters[0]?.index ?? 0;
@@ -536,6 +540,11 @@ function Session({
   const [captions, setCaptions] = useState(loadCaptions);
   const [captionsFrom, setCaptionsFrom] = useState<{ id: string; offset: number } | null>(null);
   const lastEntry = v.entries.length > 0 ? v.entries[v.entries.length - 1] : null;
+  const applyCaptions = (on: boolean) => {
+    setCaptions(on);
+    saveCaptions(on);
+    setCaptionsFrom(on && lastEntry ? { id: lastEntry.id, offset: lastEntry.text.length } : null);
+  };
   const latest = (() => {
     if (!captions || !lastEntry) return null;
     if (!captionsFrom || lastEntry.id !== captionsFrom.id) {
@@ -720,6 +729,80 @@ function Session({
     pageListen((page) => voicePage.current(page));
     return () => pageListen(null);
   }, [pageListen]);
+  const { actionListen } = v;
+  const voiceAction = useRef<(a: AppAction) => AppActionResult>(() => ({ ok: false, message: "Not ready yet." }));
+  useEffect(() => {
+    const lessonAt = (i: number): AppActionResult => {
+      const target = book.chapters[i];
+      if (!target) return { ok: false, message: `This book has ${book.chapters.length} lessons.` };
+      goToLesson(target.index);
+      return { ok: true, message: `Lesson ${lessonNumber(book, i)}: ${cleanLessonTitle(target.title)}.` };
+    };
+    const lessonName = (i: number) => lessonNumber(book, i);
+    voiceAction.current = (a) => {
+      switch (a.action) {
+        case "test": {
+          const chapters = testChapters(a.scope, lessonIndex, learnedUpTo, book.chapters.length);
+          void startTest(a.scope);
+          const span = chapters.length > 1 ? `lessons ${lessonName(chapters[0])} to ${lessonName(chapters[chapters.length - 1])}` : `lesson ${lessonName(chapters[0] ?? lessonIndex)}`;
+          return { ok: true, message: `Getting a test ready on ${span}.` };
+        }
+        case "quiz":
+          void startQuiz(shownChapter);
+          return { ok: true, message: `Getting a quiz ready on lesson ${lessonNo}.` };
+        case "flashcards":
+          void startCards(shownChapter);
+          return { ok: true, message: `Getting flashcards ready for lesson ${lessonNo}.` };
+        case "revise":
+          return v.beginDrill("revise", 0)
+            ? { ok: true, message: "Started revising your weak topics." }
+            : { ok: false, message: "There are no weak topics to revise yet." };
+        case "open_notebook": {
+          if (book.kind !== "textbook" && a.tab !== "saved" && a.tab !== "study") return { ok: false, message: "This book's notebook only has chapters and saved lines." };
+          setNotebookRequest((r) => ({ tab: a.tab, id: (r?.id ?? 0) + 1 }));
+          const names: Record<NotebookTab, string> = { notes: "your notes", study: "your study notes", doubts: "your doubts", progress: "your progress", tests: "your tests", saved: "your saved lines" };
+          return { ok: true, message: `Opened ${names[a.tab]}.` };
+        }
+        case "close_panel":
+          setNotebookClose((n) => n + 1);
+          setNotesFor(null);
+          setPagesFor(null);
+          return { ok: true, message: "Closed." };
+        case "view":
+          if (a.view === "teach") {
+            if (!teachable) return { ok: false, message: "Teaching mode is not available for this book." };
+            setTeaching(true);
+            return { ok: true, message: "Teaching mode is on." };
+          }
+          if (a.view === "fullscreen") {
+            if (!ncertBook) return { ok: false, message: "Full-screen pages are only for textbooks." };
+            setPagesFor(follow.chapter);
+            return { ok: true, message: "Showing the pages full screen." };
+          }
+          if (a.view === "book" && !ncertBook) return { ok: false, message: "The original book pages are not available here." };
+          setTeaching(false);
+          setView(a.view);
+          return { ok: true, message: a.view === "book" ? "Showing the book." : "Showing the text." };
+        case "lesson":
+          return lessonAt(a.number - 1);
+        case "next_lesson":
+          return lessonIndex + 1 < book.chapters.length ? lessonAt(lessonIndex + 1) : { ok: false, message: "This is the last lesson." };
+        case "previous_lesson":
+          return lessonIndex > 0 ? lessonAt(lessonIndex - 1) : { ok: false, message: "This is the first lesson." };
+        case "captions":
+          applyCaptions(a.on);
+          return { ok: true, message: a.on ? "Captions are on." : "Captions are off." };
+        case "search":
+          if (!a.query.trim()) return { ok: false, message: "What should I search for?" };
+          setSearchRequest((r) => ({ query: a.query.trim(), id: (r?.id ?? 0) + 1 }));
+          return { ok: true, message: `Searching for ${a.query.trim()}.` };
+      }
+    };
+  });
+  useEffect(() => {
+    actionListen((a) => voiceAction.current(a));
+    return () => actionListen(null);
+  }, [actionListen]);
   const teachVoice = useMemo(() => ({ live, say: teachSay, note: teachNote, listen: teachListen }), [live, teachSay, teachNote, teachListen]);
   const teachLang = (v.ctx.language ?? book.language) === "Hindi" ? "hi" : "en";
 
@@ -865,7 +948,7 @@ function Session({
                   {text}
                 </Button>
               ))}
-            <SearchPanel bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} textbook={book.kind === "textbook"} />
+            <SearchPanel request={searchRequest} closeId={notebookClose} bookId={book.id} reading={v.ctx} onOpenPassage={v.showPassage} textbook={book.kind === "textbook"} />
             <div>
               <button
                 type="button"
@@ -882,6 +965,8 @@ function Session({
               current={shownChapter}
               onAddNote={addLessonNote}
               onOpenNote={openNote}
+              request={notebookRequest}
+              closeId={notebookClose}
               book={book}
               furthestRead={v.ctx.furthestRead}
               language={insightLanguage}
@@ -1161,11 +1246,7 @@ function Session({
             muted={v.muted}
             latest={latest}
             captions={captions}
-            onCaptions={(on) => {
-              setCaptions(on);
-              saveCaptions(on);
-              setCaptionsFrom(on && lastEntry ? { id: lastEntry.id, offset: lastEntry.text.length } : null);
-            }}
+            onCaptions={applyCaptions}
             message={v.error ?? v.notice}
             reply={(boardOpen || teachOpen) && v.doubtReply?.onBoard && v.doubtReply.status !== "loading" && v.doubtReply.status !== "busy" ? null : v.doubtReply}
             onRetryReply={v.retryDoubt}

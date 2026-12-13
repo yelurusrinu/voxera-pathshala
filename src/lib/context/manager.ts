@@ -615,6 +615,7 @@ const STUDY_CONTINUOUS = [
   "- The book's in-text questions, examples and exercises are part of the lesson: when you reach them, read each question and solve it step by step on the board with its final answer, then carry on. The end-of-lesson quiz still follows as usual.",
   "- When the listener says add this to my notes, note this or write this down, call add_note with the point just discussed.",
   "- When the listener names a page (go to page 6), call go_to_page. When they ask you to speak slower or faster, call set_pace.",
+  "- When the listener asks to do something in the app (a test on this lesson, what they have learned or the whole book, a quiz, flashcards, revise, open notes, doubts, progress, tests or saved, show the book, text or teach view, full screen, go to a lesson, next lesson, captions, search), call app_action, then say its message in a few words.",
   "- Keep teaching passage after passage until the listener speaks. If what you hear is a stray word, noise or unclear, ignore it and carry on teaching without stopping or asking; but a clear short request such as repeat, slower, again or stop is a command, so do it.",
   "- Unless the listener asks you to repeat, never repeat a point, an example or a sentence you have already said in this lesson. If a passage only repeats earlier ideas, say one short linking sentence and move on.",
   "- When the listener asks for it simpler or in simple words, use very short sentences and everyday words, explain every technical term in plain words, and use a familiar example.",

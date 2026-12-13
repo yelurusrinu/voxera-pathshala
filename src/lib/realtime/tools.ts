@@ -18,6 +18,7 @@ export const LOCAL_TOOLS = [
   "go_to_page",
   "add_note",
   "set_pace",
+  "app_action",
 ] as const;
 
 export const SILENT_TOOLS: readonly string[] = ["offer_choices", "mark_topic", "set_explanation_style", "set_pace"];
@@ -174,6 +175,25 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       type: "object",
       properties: { page: { type: "number", description: "Page number within the lesson, as shown under the book (Page 6 of 16)." } },
       required: ["page"],
+    },
+  },
+  {
+    type: "function",
+    name: "app_action",
+    description:
+      "Do something in the app when the student asks: start a test (scope lesson = this lesson, learned = what they have learned so far, book = the whole book), a quiz, flashcards or revision of weak topics, open the notebook on a tab, close the open panel, switch the view, go to a lesson by number or the next or previous lesson, turn captions on or off, or search the book. Then say the returned message in a few words.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["test", "quiz", "flashcards", "revise", "open_notebook", "close_panel", "view", "lesson", "next_lesson", "previous_lesson", "captions", "search"] },
+        scope: { type: "string", enum: ["lesson", "learned", "book"], description: "For test." },
+        tab: { type: "string", enum: ["notes", "study", "doubts", "progress", "tests", "saved"], description: "For open_notebook." },
+        view: { type: "string", enum: ["book", "text", "teach", "fullscreen"], description: "For view." },
+        number: { type: "number", description: "For lesson: the lesson number as the student says it (lesson 3 is 3)." },
+        on: { type: "boolean", description: "For captions: true to show, false to hide." },
+        query: { type: "string", description: "For search: the words to look for." },
+      },
+      required: ["action"],
     },
   },
   {

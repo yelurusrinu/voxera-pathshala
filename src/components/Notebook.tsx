@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { cleanLessonTitle, lessonNumber, ncertLessons } from "@/components/OriginalPages";
 import type { Book } from "@/lib/book/types";
+import type { NotebookTab } from "@/lib/realtime/appAction";
 import { type Bookmark, type Check, type CheckResult, type Doubt, type TestResult } from "@/lib/context/manager";
 import { ClassNotes } from "@/components/teacher/ClassNotes";
 import { MyNotes } from "@/components/notes/MyNotes";
@@ -55,6 +56,8 @@ const STUDY_TABS: { value: Tab; label: string }[] = [
   { value: "tests", label: "Tests" },
   { value: "bookmarks", label: "Saved" },
 ];
+
+const REQUEST_TAB: Record<NotebookTab, Tab> = { notes: "mine", study: "summaries", doubts: "doubts", progress: "progress", tests: "tests", saved: "bookmarks" };
 
 const shortDate = stamp;
 const testName = (t: TestAttemptSummary, title?: string) => (t.kind === "test" ? "Test" : `Quiz · ${title || `Lesson ${t.chapter ?? ""}`}`);
@@ -98,6 +101,8 @@ export function Notebook({
   tests,
   onAddNote,
   onOpenNote,
+  request,
+  closeId,
 }: {
   book: Book;
   furthestRead: number;
@@ -118,6 +123,8 @@ export function Notebook({
   tests: TestResult[];
   onAddNote: () => void;
   onOpenNote: (note: MyNote) => void;
+  request?: { tab: NotebookTab; id: number } | null;
+  closeId?: number;
 }) {
   const [now] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
@@ -155,6 +162,17 @@ export function Notebook({
   const [charactersFor, setCharactersFor] = useState("");
   const [expanded, setExpanded] = useState<number | null>(null);
   const close = useCallback(() => setOpen(false), []);
+  const [seenRequest, setSeenRequest] = useState(0);
+  const [seenClose, setSeenClose] = useState(closeId ?? 0);
+  if (request && request.id !== seenRequest) {
+    setSeenRequest(request.id);
+    setTab(REQUEST_TAB[request.tab]);
+    setOpen(true);
+  }
+  if ((closeId ?? 0) !== seenClose) {
+    setSeenClose(closeId ?? 0);
+    setOpen(false);
+  }
 
   const tabs = book.kind === "textbook" ? STUDY_TABS : STORY_TABS;
   const reached = book.chapters.filter((c) => c.firstChunk <= furthestRead);

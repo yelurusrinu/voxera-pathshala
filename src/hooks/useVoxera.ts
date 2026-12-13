@@ -72,6 +72,8 @@ import type { Board } from "@/lib/board/types";
 import { findNcertBook } from "@/lib/ncert/catalog";
 import { askExplain, cachedPlan } from "@/lib/teach/explainClient";
 import { TEACH_SUBJECTS } from "@/lib/teach/types";
+import type { AppActionHandler } from "@/lib/realtime/appAction";
+import { toAppAction } from "@/lib/context/commands";
 import { parseBoardCommand } from "@/lib/teach/voice";
 import { matchPlanUnit, withAnswerPoints, boardLineNote, boardToolResult, captionBoard, normaliseBoard, pageBoard, planBoard, revealDelayMs, revealedBy, SHOW_NOTE, tryBoardAnswer, type BoardVoiceCommand } from "@/lib/teach/whiteboard";
 import {
@@ -295,6 +297,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const teachListener = useRef<((heard: string) => boolean) | null>(null);
   const viewListener = useRef<((heard: string) => boolean) | null>(null);
   const pageListener = useRef<((page: number) => number) | null>(null);
+  const actionListener = useRef<AppActionHandler | null>(null);
   const readInFlight = useRef(-1);
   const sleepLine = useRef<{ chunk: number; start: number } | null>(null);
   const sleepNow = useRef<() => void>(() => {});
@@ -1294,6 +1297,14 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         focusOn(chunk, true);
         return { page, chapter: passage.chapterTitle, text: passage.text, note: "The book now shows this page. Teach this passage as the interaction style says, then wait for the listener." };
       }
+      if (name === "app_action") {
+        const action = toAppAction(args);
+        if (!action) return { error: "That app action was not understood. Check the action name and its parameters." };
+        const handler = actionListener.current;
+        if (!handler) return { error: "The reader screen is not ready for that. Ask the listener to open the book." };
+        const result = await handler(action);
+        return { done: result.ok, message: result.message };
+      }
       if (name === "set_pace") {
         const pace = (["slower", "normal", "faster"] as const).find((p) => p === args.pace) ?? "normal";
         updateCtx((s) => ({ ...s, pace }));
@@ -2041,6 +2052,9 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
   const viewListen = useCallback((fn: ((heard: string) => boolean) | null) => {
     viewListener.current = fn;
   }, []);
+  const actionListen = useCallback((fn: AppActionHandler | null) => {
+    actionListener.current = fn;
+  }, []);
   const pageListen = useCallback((fn: ((page: number) => number) | null) => {
     pageListener.current = fn;
   }, []);
@@ -2073,6 +2087,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     teachListen,
     viewListen,
     pageListen,
+    actionListen,
     board,
     doubtReply,
     explaining: doubtReply?.status === "loading",
