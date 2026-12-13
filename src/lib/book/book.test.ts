@@ -81,6 +81,12 @@ describe("search", () => {
 });
 
 describe("search_book tool", () => {
+  it("finds the in-text questions NCERT prints letter-spaced", () => {
+    const chunks = book.chunks.map((c, i) => (i === 5 ? { ...c, text: `${c.text} Q U E S T I O N S 1. Why should a magnesium ribbon be cleaned?` } : c));
+    const out = searchBook({ ...deps, book: { ...book, chunks } }, { query: "first question", scope: "whole_book" }, state({ spoilerGuard: false }));
+    expect(out.passages[0]?.chunkIndex).toBe(5);
+  });
+
   it("finds an equation by its number", () => {
     const chunks = book.chunks.map((c, i) => (i === 3 ? { ...c, text: `${c.text} Fe + H2O → Fe3O4 + H2 (1.5)` } : c));
     const numbered = { ...deps, book: { ...book, chunks } };

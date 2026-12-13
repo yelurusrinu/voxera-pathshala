@@ -43,14 +43,19 @@ function toPassage(book: Book, i: number): Passage {
 }
 
 // The word search splits "1.5" into "1" and "5", so "check equation 1.5" found nothing.
-function numberedPassages(book: Book, query: string, maxChunk?: number): Passage[] {
+// NCERT prints "Q U E S T I O N S" letter-spaced, so "question 1" never matched it either.
+const QUESTION_HEAD = /Q\s?U\s?E\s?S\s?T\s?I\s?O\s?N\s?S|E\s?X\s?E\s?R\s?C\s?I\s?S\s?E\s?S/;
+const ASKS_QUESTIONS = /\b(questions?|exercises?|intext)\b|प्रश्न|सवाल|ప్రశ్న|அப்பியாச|ಪ್ರಶ್ನೆ/i;
+
+function numberedPassages(book: Book, query: string, maxChunk?: number, chapter?: number): Passage[] {
   const label = query.match(/\b(\d{1,2}\.\d{1,2})\b/)?.[1];
-  if (!label) return [];
-  const mark = `(${label})`;
-  return book.chunks
-    .filter((c) => c.text.includes(mark) && (maxChunk === undefined || c.index <= maxChunk))
-    .slice(0, 2)
-    .map((c) => toPassage(book, c.index));
+  const inScope = (c: Book["chunks"][number]) => (maxChunk === undefined || c.index <= maxChunk) && (chapter === undefined || c.chapterIndex === chapter);
+  if (label) {
+    const mark = `(${label})`;
+    return book.chunks.filter((c) => c.text.includes(mark) && inScope(c)).slice(0, 2).map((c) => toPassage(book, c.index));
+  }
+  if (!ASKS_QUESTIONS.test(query)) return [];
+  return book.chunks.filter((c) => QUESTION_HEAD.test(c.text) && inScope(c)).slice(0, 3).map((c) => toPassage(book, c.index));
 }
 
 function forModel(p: Passage) {
@@ -79,7 +84,7 @@ export function searchBook(
     maxChunkIndex: bounded ? state.furthestRead : undefined,
     chapterIndex: args.chapter ? args.chapter - 1 : undefined,
   });
-  const numbered = numberedPassages(book, args.query, bounded ? state.furthestRead : undefined);
+  const numbered = numberedPassages(book, args.query, bounded ? state.furthestRead : undefined, args.chapter ? args.chapter - 1 : undefined);
   const passages = [...numbered, ...found.filter((p) => !numbered.some((n) => n.chunkIndex === p.chunkIndex))].slice(0, Math.max(found.length, numbered.length));
 
   return {
