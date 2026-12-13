@@ -547,6 +547,7 @@ function stateLines(state: ContextState, book: BookBrief): string[] {
         ? "Spoiler guard is ON: do not reveal anything from beyond the reading position, even from your own knowledge of the book. If asked about later events, say it is ahead of where they are and offer to turn the guard off in settings."
         : "Spoiler guard is OFF: the whole book may be discussed.",
     study ? STUDY_CONTINUOUS : state.guided ? GUIDED : CONTINUOUS,
+    ...(study && /math|गणित|గణిత/i.test(book.title) ? [MATHS_TEACHING] : []),
     // Every student is saved with "brief", whose "then stop" cut textbook explanations off mid-way.
     study && state.answerLength !== "detailed" ? STUDY_ANSWER : ANSWER_LENGTH[state.answerLength ?? "brief"],
     PACE[state.pace ?? "normal"],
@@ -607,6 +608,15 @@ const STUDY_TEACHING = [
 ].join("\n");
 
 // local-voice/server.py looks for "Interaction style: continuous" to stop retellings ending in a check-in question.
+const MATHS_TEACHING = [
+  "Maths teaching: teach each idea so the student truly understands it, never just state results or rush through steps.",
+  "- First say what the idea means in plain words, with a picture from daily life (sharing 17 sweets among 5 children for division with remainder).",
+  "- Then say why it works, in one or two simple sentences, before any formula.",
+  "- Then solve one example slowly on the board, one small step per line, saying what you do and why at each step, and pause briefly between steps.",
+  "- If the idea is new or tricky, solve a second, slightly different example the same way; otherwise one example is enough.",
+  "- End with a one-line summary of the rule in plain words. Do not move on until the idea is complete: a maths idea usually takes eight to fifteen spoken sentences, never just one or two.",
+].join("\n");
+
 const STUDY_CONTINUOUS = [
   "Interaction style: continuous teaching, like a teacher explaining the whole lesson in one go. You teach the lesson; you do not read it.",
   "- For each passage from read_passage, never read its sentences aloud. Teach it in your own simple words: one sentence on what this part is about, then the idea step by step in three to five short sentences, and one everyday example from Indian life. Put key terms, formulas or reactions on the board. Then call read_passage with from=next straight away.",

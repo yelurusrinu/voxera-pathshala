@@ -192,7 +192,7 @@ export function boardToolResult(n: Normalised): Record<string, unknown> {
     };
   }
   const shown = n.board.lines.length;
-  if (!n.dropped.length) return { shown, note: "The board is open. Say each line's say text once as it appears, one line at a time. Do not repeat anything you already said before the board opened; carry on from there." };
+  if (!n.dropped.length) return { shown, note: "The board is open. Now teach it: go through the lines in order, say each line's say text and add a sentence or two on what it means or why the step is done, slowly, one line at a time. This is the main explanation, so never skip it. Do not repeat anything you said before the board opened." };
   return {
     shown,
     wrong_lines: n.dropped,
