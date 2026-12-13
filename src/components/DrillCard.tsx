@@ -11,7 +11,7 @@ const LETTERS = ["A", "B", "C", "D", "E"];
 
 const KIND_LABEL: Record<Drill["kind"], string> = {
   quiz: "Quiz",
-  test: "Whole-book test",
+  test: "Test",
   cards: "Flashcards",
   revise: "Revision",
 };

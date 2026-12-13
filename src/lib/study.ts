@@ -89,6 +89,28 @@ const asItem = (x: QuizItem, chapter: number): DrillItem => ({
   ...(x.options ? { options: x.options, correct: x.correct } : {}),
 });
 
+export type TestScope = "lesson" | "learned" | "book";
+
+export function testChapters(scope: TestScope, lesson: number, learnedUpTo: number, chapters: number): number[] {
+  if (scope === "lesson") return [lesson];
+  const last = scope === "learned" ? Math.max(lesson, learnedUpTo) : chapters - 1;
+  return Array.from({ length: last + 1 }, (_, i) => i);
+}
+
+// Recently asked questions go last, so each test is new until the bank runs out.
+export function pickTest(pool: DrillItem[], recent: readonly string[], n = MAX_TEST, rand: () => number = Math.random): DrillItem[] {
+  const seen = new Set(recent);
+  const shuffled = pool.map((x) => ({ x, k: rand() })).sort((a, b) => a.k - b.k).map((p) => p.x);
+  return [...shuffled.filter((x) => !seen.has(x.q ?? x.idea)), ...shuffled.filter((x) => seen.has(x.q ?? x.idea))].slice(0, n);
+}
+
+function testTitle(items: DrillItem[], book: BookBrief): string {
+  const chapters = [...new Set(items.map((x) => x.chapter))].sort((a, b) => a - b);
+  if (chapters.length === 1) return `Lesson test: ${ideaOf(book.chapters[chapters[0]] ?? book.chapters[0])}`;
+  if (chapters.length < book.chapters.length) return `Test: lessons 1 to ${chapters[chapters.length - 1] + 1}`;
+  return `Whole-book test: ${book.title}`;
+}
+
 export function cardQuestion(term: string, language: string): string {
   if (language === "Telugu") return `"${term}" అంటే ఏమిటి?`;
   if (language === "Hindi") return `"${term}" का क्या मतलब है?`;
@@ -105,7 +127,7 @@ export function buildDrill(kind: DrillKind, state: ContextState, book: BookBrief
     return weak.length ? { kind, items: weak, next: 0, title: "Revise weak topics" } : null;
   }
   if (kind === "test") {
-    if (given?.length) return { kind, items: given.slice(0, MAX_TEST), next: 0, title: `Whole-book test: ${book.title}` };
+    if (given?.length) return { kind, items: given.slice(0, MAX_TEST), next: 0, title: testTitle(given, book) };
     const lessons = book.chapters.map((_, i) => (book.notes?.[i]?.quiz ?? []).map((x) => asItem(x, i))).filter((l) => l.length);
     const per = lessons.length > MAX_TEST / 2 ? 1 : 2;
     const items = lessons.flatMap((l) => l.slice(0, per)).slice(0, MAX_TEST);

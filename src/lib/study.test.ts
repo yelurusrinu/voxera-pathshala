@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceDrill, initialContext, recordCheck, startDrill, type BookBrief } from "./context/manager";
-import { alreadyChecked, answerPrompt, armedNotes, isQuestion, buildDrill, cardQuestion, drillStartNote, drillRequest, drillRequests, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult } from "./study";
+import { alreadyChecked, answerPrompt, armedNotes, isQuestion, buildDrill, cardQuestion, drillStartNote, drillRequest, drillRequests, drillStep, isDoubt, lessonQuizNote, optionResult, verdictNote, isAgreement, detectLearner, finishedChapter, ideaOf, isDrillStop, isQuizRequest, isReviseRequest, isSkip, parseResult, pickTest, testChapters } from "./study";
 
 const chapters = [
   { index: 0, title: "Lesson 1 — What is electric current?", firstChunk: 0, lastChunk: 1 },
@@ -266,5 +266,21 @@ describe("questions during a quiz", () => {
     expect(new RegExp(step.unless!, "i").test("Okay, stop now please.")).toBe(true);
     expect(new RegExp(step.unless!, "i").test("Light travels in straight lines")).toBe(false);
     expect(step.otherwise).toContain('say only this question again and stop: "Question 1: Q1?"');
+  });
+});
+
+describe("tests by scope", () => {
+  it("covers this lesson, lessons learned so far, or the whole book", () => {
+    expect(testChapters("lesson", 3, 5, 10)).toEqual([3]);
+    expect(testChapters("learned", 1, 3, 10)).toEqual([0, 1, 2, 3]);
+    expect(testChapters("book", 1, 3, 4)).toEqual([0, 1, 2, 3]);
+  });
+  it("picks 10 at random and puts recently asked questions last", () => {
+    const pool = Array.from({ length: 25 }, (_, i) => ({ idea: `q${i}`, chapter: 0, q: `q${i}` }));
+    const recent = pool.slice(0, 15).map((x) => x.q);
+    const picked = pickTest(pool, recent);
+    expect(picked).toHaveLength(10);
+    expect(picked.every((x) => !recent.includes(x.q ?? ""))).toBe(true);
+    expect(pickTest(pool, []).map((x) => x.q)).not.toEqual(pool.slice(0, 10).map((x) => x.q));
   });
 });

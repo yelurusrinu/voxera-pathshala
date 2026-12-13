@@ -189,7 +189,7 @@ const DRILL_RUNNING_NOTE =
   "Not read: a quiz is running. Follow the app's note on the listener's answer and do not read until the quiz is finished.";
 
 const studyCheckNote = (idea: string) =>
-  `Not read: the lesson "${idea}" has ended. Before going on, ask the learner in one short, friendly question to explain the main idea of this lesson in their own words. Do not answer it yourself and do not call any tool; wait for their answer. When they answer, tell them kindly what was right, add anything important they missed, then ask whether to go on.`;
+  `Not read: the lesson "${idea}" has ended. Before going on, ask the learner in one short, friendly question to explain the main idea of this lesson in their own words. First call show_on_board with the title \"Quick check\" and one label line holding the question, so they can see it is a quiz question; do not answer it yourself, and wait for their answer. When they answer, tell them kindly what was right, add anything important they missed, then ask whether to go on.`;
 
 const RESUMED_NOTE =
   "[App note: the connection was renewed while you were reading, and the listener heard up to their saved place. Carry on reading now with read_passage from=next. Do not apologise or mention the connection.]";

@@ -1,15 +1,15 @@
 import { loadBook } from "@/lib/book/store";
 import type { Book } from "@/lib/book/types";
-import { cleanNotes, fillNotes, notesLines, parseNumbered } from "@/lib/book/notes";
+import { cleanNotes, cleanQuiz, fillNotes, notesLines, parseNumbered } from "@/lib/book/notes";
 import { jsonIn } from "@/lib/jsonIn";
 import { complete } from "@/lib/ollama";
 import { readJson } from "@/lib/server/body";
 import { crossOrigin, requireUser, sameOrigin } from "@/lib/server/session";
 import { refund, spend } from "@/lib/server/usage";
 
-type Kind = "summary" | "characters" | "translate" | "notes" | "notes-translate";
+type Kind = "summary" | "characters" | "translate" | "notes" | "notes-translate" | "test";
 
-const KINDS: Kind[] = ["summary", "characters", "translate", "notes", "notes-translate"];
+const KINDS: Kind[] = ["summary", "characters", "translate", "notes", "notes-translate", "test"];
 
 function translatePrompt(lines: string[], language: string): string {
   return `Translate each numbered line of these school revision notes into ${language}, in its own script, in simple words a school student understands. Keep scientific terms students learn in English in brackets after the translation, such as "పత్రహరితం (chlorophyll)". Keep numbers as they are. Reply with every line, using the same numbers, one per line, such as "1. <translation of line 1>", and nothing else.\n\n${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}`;
@@ -101,6 +101,38 @@ export async function POST(request: Request) {
       console.error("notes translation failed", err instanceof Error ? err.message : "");
       await refund(user.id, "insight");
       return fail("Voxera could not translate these notes right now. Try again in a moment.", 502);
+    }
+  }
+
+  if (kind === "test") {
+    const picked = (Array.isArray(body.chapters) ? body.chapters : []).map(Number).filter((n) => book.chapters[n]).slice(0, 20);
+    if (!picked.length) return fail("No such chapter.", 400);
+    const avoid = (Array.isArray(body.avoid) ? body.avoid : []).filter((q): q is string => typeof q === "string").slice(0, 40);
+    const share = Math.floor(MAX_SOURCE_CHARS / picked.length);
+    const source = picked
+      .map((n) => {
+        const c = book.chapters[n];
+        const text = textOf(book, c.firstChunk, c.lastChunk);
+        const start = text.length > share ? Math.floor(Math.random() * (text.length - share)) : 0;
+        return `[Chapter ${n}: ${c.title}]\n${text.slice(start, start + share)}`;
+      })
+      .join("\n\n");
+    const limited = await spend(user.id, "insight");
+    if (limited) return limited;
+    try {
+      const reply = await ask(
+        `You are a school teacher writing a fresh test from the textbook "${book.title}". Write in ${language}, in plain everyday words. Use only the text below. Write exactly 10 new multiple-choice questions spread across the chapters given, mixing facts, reasons and, where the text has maths or equations, short problems to work out. Do not repeat or reword any of these earlier questions: ${avoid.length ? avoid.map((q) => `"${q}"`).join("; ") : "none"}. Reply with JSON only: [{"chapter": <the chapter number in brackets>, "q": "question", "a": "the answer in one sentence, with the working for a problem", "options": ["four short choices"], "correct": <index of the right choice, varied>}]\n\n${source}`,
+      );
+      const quiz = cleanQuiz(jsonIn(reply), 10).filter((x) => x.options);
+      if (quiz.length < 5) {
+        await refund(user.id, "insight");
+        return fail("The test came back incomplete. Try again.", 502);
+      }
+      return Response.json({ quiz });
+    } catch (err) {
+      console.error("test failed", err instanceof Error ? err.message : "");
+      await refund(user.id, "insight");
+      return fail("Voxera could not prepare this test right now. Try again in a moment.", 502);
     }
   }
 

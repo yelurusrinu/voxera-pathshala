@@ -1,5 +1,7 @@
 "use client";
 
+import type { TestScope } from "@/lib/study";
+
 import {
   Bookmark as BookmarkIcon,
   BookOpenCheck,
@@ -55,7 +57,7 @@ const STUDY_TABS: { value: Tab; label: string }[] = [
 ];
 
 const shortDate = stamp;
-const testName = (t: TestAttemptSummary, title?: string) => (t.kind === "test" ? "Whole-book test" : `Quiz · ${title || `Lesson ${t.chapter ?? ""}`}`);
+const testName = (t: TestAttemptSummary, title?: string) => (t.kind === "test" ? "Test" : `Quiz · ${title || `Lesson ${t.chapter ?? ""}`}`);
 
 const RESULT_LABEL: Record<CheckResult, { text: string; tone: ChipTone }> = {
   understood: { text: "Understood", tone: "success" },
@@ -110,7 +112,7 @@ export function Notebook({
   onNotes: (chapter: number) => void;
   onQuiz: (chapter: number) => void;
   onCards: (chapter: number) => void;
-  onTest: () => void;
+  onTest: (scope: TestScope) => void;
   onRevise: () => void;
   doubts: Doubt[];
   tests: TestResult[];
@@ -547,12 +549,18 @@ export function Notebook({
                       <ClipboardCheck size={22} aria-hidden="true" />
                     </span>
                     <div>
-                      <p className="font-display text-xl font-semibold leading-tight text-ink">Test the whole book</p>
-                      <p className="mt-1 text-[0.95rem] text-muted">Up to 10 questions from each lesson on this device.</p>
+                      <p className="font-display text-xl font-semibold leading-tight text-ink">Take a test</p>
+                      <p className="mt-1 text-[0.95rem] text-muted">10 random questions, new ones each time.</p>
                     </div>
                   </div>
-                  <Button fullWidth icon={<ClipboardCheck size={18} aria-hidden="true" />} onClick={pick(onTest)}>
-                    Start test
+                  <Button fullWidth icon={<ClipboardCheck size={18} aria-hidden="true" />} onClick={pick(() => onTest("lesson"))}>
+                    This lesson
+                  </Button>
+                  <Button fullWidth variant="secondary" onClick={pick(() => onTest("learned"))}>
+                    What I have learned so far
+                  </Button>
+                  <Button fullWidth variant="secondary" onClick={pick(() => onTest("book"))}>
+                    Whole book
                   </Button>
                 </Card>
                 {serverTests === undefined ? (
@@ -701,7 +709,7 @@ function TestsList({ server, local, book }: { server: TestAttemptSummary[] | nul
   );
   const rows = server
     ? done.map((t) => ({ key: t.id, name: nameOf(t), when: shortDate(t.finishedAt ?? t.startedAt), score: t.score ?? 0, total: t.total ?? 0 }))
-    : [...local].reverse().map((t) => ({ key: String(t.at), name: "Whole-book test", when: stamp(t.at), score: t.score, total: t.total }));
+    : [...local].reverse().map((t) => ({ key: String(t.at), name: "Test", when: stamp(t.at), score: t.score, total: t.total }));
   if (rows.length === 0 && open.length === 0) return <p className="px-1 text-[0.95rem] text-muted">Your test and quiz scores will show here.</p>;
   return (
     <div className="flex flex-col gap-4">

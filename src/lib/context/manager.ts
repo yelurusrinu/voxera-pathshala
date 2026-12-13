@@ -676,6 +676,7 @@ export const BOARD_RULES = [
   "- Also call it when the listener says show it on the board or write it.",
   "- Keep lines short: one step per line, at most ten lines. Work every number out carefully first; never put a number or equation on the board you have not checked. If you show an unbalanced skeletal equation first, put the word unbalanced in its say.",
   "- If the result says a line was wrong and removed, say you made a slip, give the correct step, and call show_on_board again with the fixed lines.",
+  "- Whenever you ask the listener a question to check what they understood, put it on the board first: call show_on_board with the title \"Quick check\" and a label line with the question (and the choices, if any), then ask it aloud and wait for their answer. After they answer, say whether it is right and show the correct answer on the board.",
   "- When the listener says why, explain the reason for the line being spoken in two short sentences. When they say let me try, ask them to work out the next line themselves and wait.",
 ].join("\n");
 

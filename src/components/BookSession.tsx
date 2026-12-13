@@ -1,5 +1,7 @@
 "use client";
 
+import { pickTest, testChapters, type TestScope } from "@/lib/study";
+
 import { AlignLeft, ArrowLeft, ArrowUp, BookOpen, ChevronDown, FileText, GraduationCap, ListOrdered, Maximize2, Minimize2, MoreHorizontal, NotebookPen, Pause, Play, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BookSidebar } from "@/components/BookSidebar";
@@ -606,23 +608,45 @@ function Session({
     },
     [beginDrill, book],
   );
-  const startTest = useCallback(async () => {
-    if (book.notes?.some((n) => n?.quiz.length)) {
-      if (!beginDrill("test", 0)) setQuizNote("There are no questions for this book yet.");
-      return;
-    }
-    setQuizNote("Getting your test ready…");
-    try {
-      const picks = book.chapters.map((_, i) => i).slice(0, 5);
-      const lists = await Promise.all(picks.map((i) => fetchNotes(book, i).then((n) => n.quiz.slice(0, 2).map((x) => ({ idea: x.q, chapter: i, q: x.q, a: x.a, ...(x.options ? { options: x.options, correct: x.correct } : {}) }))).catch(() => [])));
-      const items = lists.flat();
-      if (!items.length) throw new Error("empty");
-      setQuizNote(null);
-      beginDrill("test", 0, items);
-    } catch {
-      setQuizNote("Could not prepare this test right now. Please try again in a moment.");
-    }
-  }, [beginDrill, book]);
+  const learnedUpTo = Math.max(-1, ...Object.keys(v.ctx.chapterFurthest ?? {}).map(Number).filter((n) => Number.isInteger(n)));
+  const startTest = useCallback(
+    async (scope: TestScope) => {
+      const chapters = testChapters(scope, lessonIndex, learnedUpTo, book.chapters.length);
+      setQuizNote("Getting your test ready…");
+      const key = `voxera:recent-test:${book.id}`;
+      let recent: string[] = [];
+      try {
+        recent = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
+      } catch {}
+      type Fresh = { chapter?: number; q: string; a: string; options?: string[]; correct?: number };
+      const toItem = (x: Fresh, chapter: number) => ({ idea: x.q, chapter, q: x.q, a: x.a, ...(x.options ? { options: x.options, correct: x.correct } : {}) });
+      try {
+        const fresh: Fresh[] = await fetch("/api/insights", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "test", bookId: book.id, chapters, avoid: recent.slice(0, 40), language: book.language }),
+        })
+          .then(async (r) => (r.ok ? (((await r.json()) as { quiz?: Fresh[] }).quiz ?? []) : []))
+          .catch(() => []);
+        const items =
+          fresh.length >= 5
+            ? fresh.map((x) => toItem(x, chapters.includes(x.chapter ?? -1) ? (x.chapter as number) : chapters[0]))
+            : pickTest(
+                (await Promise.all(chapters.map((i) => fetchNotes(book, i).then((n) => n.quiz.map((x) => toItem(x, i))).catch(() => [])))).flat(),
+                recent,
+              );
+        if (!items.length) throw new Error("empty");
+        try {
+          localStorage.setItem(key, JSON.stringify([...items.map((x) => x.q), ...recent].slice(0, 60)));
+        } catch {}
+        setQuizNote(null);
+        beginDrill("test", chapters[0], items);
+      } catch {
+        setQuizNote("Could not prepare this test right now. Please try again in a moment.");
+      }
+    },
+    [beginDrill, book, learnedUpTo, lessonIndex],
+  );
   useEffect(() => {
     if (!quizNote || quizNote.endsWith("…")) return;
     const id = setTimeout(() => setQuizNote(null), 6000);
@@ -870,7 +894,7 @@ function Session({
               onNotes={setNotesFor}
               onQuiz={(chapter) => void startQuiz(chapter)}
               onCards={(chapter) => void startCards(chapter)}
-              onTest={() => void startTest()}
+              onTest={(scope) => void startTest(scope)}
               onRevise={() => v.beginDrill("revise", 0)}
               doubts={v.ctx.doubts ?? []}
               tests={v.ctx.tests ?? []}

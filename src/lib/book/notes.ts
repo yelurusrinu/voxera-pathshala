@@ -52,8 +52,15 @@ export function cleanNotes(v: unknown): LessonNotes | null {
         .filter((w): w is KeyWord => w !== null)
         .slice(0, 8)
     : [];
-  const quiz = Array.isArray(o.quiz)
-    ? o.quiz
+  const quiz = cleanQuiz(o.quiz, 5);
+  const map = mapNode(o.map, 0);
+  if (!points.length || !map) return null;
+  return { points, words, map, quiz };
+}
+
+export function cleanQuiz(raw: unknown, max: number): (QuizItem & { chapter?: number })[] {
+  return Array.isArray(raw)
+    ? raw
         .map((x) => {
           const q = text((x as QuizItem)?.q, 240);
           const a = text((x as QuizItem)?.a, 300);
@@ -62,15 +69,14 @@ export function cleanNotes(v: unknown): LessonNotes | null {
           const options = Array.isArray(raw) ? raw.map((o) => text(o, 80)).filter((o): o is string => !!o) : [];
           const correct = (x as QuizItem).correct;
           const valid = options.length >= 2 && options.length <= 5 && new Set(options).size === options.length && Number.isInteger(correct) && correct! >= 0 && correct! < options.length;
-          const item: QuizItem = valid ? { q, a, options, correct } : { q, a };
+          const item: QuizItem & { chapter?: number } = valid ? { q, a, options, correct } : { q, a };
+          const chapter = Number((x as { chapter?: unknown }).chapter);
+          if (Number.isInteger(chapter) && chapter >= 0) item.chapter = chapter;
           return item;
         })
-        .filter((x): x is QuizItem => x !== null)
-        .slice(0, 5)
+        .filter((x): x is QuizItem & { chapter?: number } => x !== null)
+        .slice(0, max)
     : [];
-  const map = mapNode(o.map, 0);
-  if (!points.length || !map) return null;
-  return { points, words, map, quiz };
 }
 
 function mapLabels(node: MapNode): string[] {

@@ -187,7 +187,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     type: "function",
     name: "show_on_board",
     description:
-      "Write on the whiteboard beside the page. Call it every time you explain something (key points as short text lines) and for every formula, chemical equation and worked example, before you speak. Not for plain reading aloud. The app checks each line and removes wrong ones, telling you which.",
+      "Write on the whiteboard beside the page. Also call it before every question you ask the listener to check them, with the title Quick check and the question as a label line, so they see it is a quiz. Call it every time you explain something (key points as short text lines) and for every formula, chemical equation and worked example, before you speak. Not for plain reading aloud. The app checks each line and removes wrong ones, telling you which.",
     parameters: {
       type: "object",
       properties: {
