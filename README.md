@@ -208,7 +208,7 @@ Teachers and students can add their own notes or books (.txt, .epub or .pdf) fro
 ## Tests
 
 ```bash
-pnpm test                                                        # 675 tests
+pnpm test                                                        # 680 tests
 cd local-voice && .venv/bin/python -m unittest test_routing test_prosody   # 68 tests
 ```
 
