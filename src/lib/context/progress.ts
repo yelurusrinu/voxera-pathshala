@@ -41,6 +41,12 @@ export function pdfPageChunk(chapter: Span, page: number, pages: number): number
   return read > 0 ? chapter.firstChunk + read - 1 : -1;
 }
 
+export function chunkPdfPage(chapter: Span, chunk: number, pages: number): number {
+  if (pages <= 0 || chunk < chapter.firstChunk || chunk > chapter.lastChunk) return -1;
+  const passages = chapter.lastChunk - chapter.firstChunk + 1;
+  return Math.min(pages, Math.max(1, Math.ceil(((chunk - chapter.firstChunk + 0.5) / passages) * pages)));
+}
+
 export function chapterRecords(state: ChapterProgress, chapters: Span[]): { index: number; furthest: number; finished: boolean }[] {
   const finished = new Set(state.finishedChapters ?? []);
   return chapters.flatMap((c, index) => {

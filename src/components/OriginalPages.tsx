@@ -224,7 +224,7 @@ function PdfPages({
     const el = scrollRef.current;
     if (!doc || !el || !scrollTo || jumped.current === scrollTo.id) return;
     jumped.current = scrollTo.id;
-    el.scrollTop = Math.max(0, (pageTops[scrollTo.page - 1] ?? 0) - 8);
+    el.scrollTo({ top: Math.max(0, (pageTops[scrollTo.page - 1] ?? 0) - 8), behavior: "smooth" });
   }, [doc, scrollTo, pageTops]);
 
   return (

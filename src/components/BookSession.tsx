@@ -18,7 +18,7 @@ import { fetchNotes, StudyNotes } from "@/components/StudyNotes";
 import { DrillCard } from "@/components/DrillCard";
 import type { AttemptRow } from "@/lib/learn/attempt";
 import { recordProgress } from "@/lib/learn/records";
-import { chapterRecords, pdfPageChunk } from "@/lib/context/progress";
+import { chapterRecords, chunkPdfPage, pdfPageChunk } from "@/lib/context/progress";
 import { TeachingBoard } from "@/components/teach/TeachingBoard";
 import { Whiteboard } from "@/components/board/Whiteboard";
 import { parseViewCommand } from "@/lib/teach/voice";
@@ -350,9 +350,11 @@ function Session({
   }, [follow.chapter]);
   const pdfRead = useRef<{ key: string; timer?: ReturnType<typeof setTimeout> }>({ key: "" });
   const markRead = v.markRead;
+  const [pdfTotal, setPdfTotal] = useState(0);
   const onPdfPage = useCallback(
     (n: number, total: number) => {
       pageRef.current = n;
+      setPdfTotal(total);
       const at = book.chapters.findIndex((c) => c.index === followChapter.current);
       if (at < 0 || total <= 0) return;
       const key = `${at}:${n}`;
@@ -365,6 +367,13 @@ function Session({
     [book.chapters, markRead],
   );
   const showBook = ncertBook !== null && view === "book";
+  const taughtChunk = v.focus?.chunk ?? -1;
+  useEffect(() => {
+    if (!showBook || taughtChunk < 0 || pdfTotal <= 0) return;
+    const chapter = book.chapters.find((c) => c.index === followChapter.current);
+    const page = chapter ? chunkPdfPage(chapter, taughtChunk, pdfTotal) : -1;
+    if (page > 0 && page !== pageRef.current) setJumpTo({ chapter: followChapter.current, page, id: Date.now() });
+  }, [book.chapters, pdfTotal, showBook, taughtChunk]);
   const setView = (next: ReaderView) => {
     if (next === "book" && view !== "book") setFollow((f) => ({ ...f, chapter: visibleChapter }));
     if (next === "text" && view !== "text") {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceChapter, chapterRecords, finishByReading, pdfPageChunk, type ChapterProgress } from "./progress";
+import { advanceChapter, chapterRecords, finishByReading, pdfPageChunk, chunkPdfPage, type ChapterProgress } from "./progress";
 
 const chapters = [
   { firstChunk: 0, lastChunk: 4 },
@@ -54,5 +54,18 @@ describe("pdfPageChunk", () => {
     expect(pdfPageChunk(chapters[1], 4, 10)).toBe(6);
     expect(pdfPageChunk(chapters[1], 8, 10)).toBe(8);
     expect(pdfPageChunk(chapters[1], 10, 10)).toBe(9);
+  });
+});
+
+describe("chunkPdfPage", () => {
+  const span = { firstChunk: 10, lastChunk: 19 };
+  it("maps passages through the chapter onto its pages", () => {
+    expect(chunkPdfPage(span, 10, 16)).toBe(1);
+    expect(chunkPdfPage(span, 14, 16)).toBe(8);
+    expect(chunkPdfPage(span, 19, 16)).toBe(16);
+  });
+  it("ignores passages outside the chapter", () => {
+    expect(chunkPdfPage(span, 9, 16)).toBe(-1);
+    expect(chunkPdfPage(span, 12, 0)).toBe(-1);
   });
 });
