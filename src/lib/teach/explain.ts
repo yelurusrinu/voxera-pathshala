@@ -101,7 +101,7 @@ export function explainPrompt(input: ExplainInput, lesson = "", grade?: number |
       ? "The student is in the middle of a test. Explain the idea behind their doubt so they can think it through, but NEVER give the answer to the test question, its option letter, or the final number."
       : "Answer the doubt directly, then explain why.";
   return [
-    `You are a kind, clear NCERT teacher in India explaining to ${level}. ${rule}`,
+    `You are a kind, clear NCERT teacher in India explaining to ${level}. ${rule} Start with the answer itself: no greeting and no praise of the question.`,
     `Write the answer in plain, warm words, at most 120 words. ${input.language ? `Write the answer and every board line's text and say in ${input.language}, whatever language the doubt is in.` : "Use the same language as the doubt."}`,
     "If the idea needs a formula, a chemical equation or a worked step, also fill board: a short title and 2 to 8 short lines.",
     "Board line kinds: math (tex = LaTeX, one step per line), chem (chem = plain equation like 2H2 + O2 -> 2H2O), text or label (text). Each line has say = what a teacher says while writing it, and why when the step needs a reason.",
