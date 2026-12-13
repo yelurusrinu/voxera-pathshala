@@ -1,5 +1,6 @@
 import type { Board } from "@/lib/board/types";
 import { jsonIn } from "@/lib/ollama";
+import { offlineBookBoard, offlineMathBoard } from "./fallback";
 import { normaliseBoard, offlineChemBoard } from "./whiteboard";
 
 export const EXPLAIN_DEADLINE_MS = 30_000;
@@ -7,6 +8,8 @@ const MIN_ATTEMPT_MS = 1_000;
 const MIN_LOCAL_MS = 5_000;
 export const NO_MODEL_ANSWER = "I'll explain this when voice is on. Your doubt is saved, so you can ask me again or show it to your teacher.";
 export const BUSY_ANSWER = "Saved. The tutor is busy right now, try again in a minute.";
+export const BUSY_MATH_ANSWER = "Saved. The tutor is busy right now, so the app has solved it step by step on the board and checked every root.";
+export const BUSY_BOOK_ANSWER = "Saved. The tutor is busy right now, so here is what your book says about it. Ask again in a minute for a full explanation.";
 export const BUSY_BOARD_ANSWER = "Saved. The tutor is busy right now, so the atoms are counted for you on the board. Try again in a minute for the full explanation.";
 const FATAL = /\b40[0134]\b|API key|permission|invalid argument/i;
 
@@ -171,5 +174,10 @@ export async function explain(input: ExplainInput, deps: ExplainDeps): Promise<E
   }
   const board = offlineChemBoard(input.question, [...(deps.sources ?? []), deps.lesson ?? ""], { bookId: input.bookId, chapter: input.chapter });
   if (board) return { answer: BUSY_BOARD_ANSWER, board, fallback: true };
+  const meta = { bookId: input.bookId, chapter: input.chapter };
+  const solved = offlineMathBoard(input.question, meta);
+  if (solved) return { answer: BUSY_MATH_ANSWER, board: solved, fallback: true };
+  const fromBook = offlineBookBoard(input.question, deps.lesson ?? "", meta);
+  if (fromBook) return { answer: BUSY_BOOK_ANSWER, board: fromBook, fallback: true };
   return { answer: tried ? BUSY_ANSWER : NO_MODEL_ANSWER, fallback: true };
 }
