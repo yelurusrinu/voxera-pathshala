@@ -89,3 +89,12 @@ describe("isNoise", () => {
     for (const t of ["Why?", "continue", "stop", "explain this part", "What is a reaction", "matlab", "ruko", "Meaning", "simpler", "చెప్పు", "मतलब", "Photosynthesis"]) expect(isNoise(t)).toBe(false);
   });
 });
+
+describe("commands that are not go on", () => {
+  it("does not read on for next question or read page 6", () => {
+    for (const t of ["next question", "read page 6", "start question 2"]) expect(isGoOn(t)).toBe(false);
+  });
+  it("stops on stop teaching", () => {
+    expect(isStopRequest("stop teaching")).toBe(true);
+  });
+});

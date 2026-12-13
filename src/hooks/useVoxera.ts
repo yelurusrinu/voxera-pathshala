@@ -161,7 +161,7 @@ const OVERTAKEN_NOTE = "Not used: the listener interrupted before this arrived. 
 const SLEEP_NOTE =
   "Not read: the listener's sleep timer has ended. Say good night in one short, gentle sentence in their language and stop. Do not ask a question and do not call any tool.";
 const ASKED_NOTE =
-  "Not read yet: the listener asked something. Answer it fully first if you have not; then, without asking, say in a few words that you will carry on and call read_passage with from=next again.";
+  "Not read yet: the listener said something. If it was a command (repeat, a question or exercise, an equation, a page, slower, show something), do exactly that and then wait silently for them; do not call read_passage. If it was a doubt about the lesson, answer it fully, then say in a few words that you will carry on and call read_passage with from=next again.";
 const HALTED_NOTE = "The listener asked you to stop. Say nothing more and wait silently until they speak.";
 const CHECK_IN_NOTE =
   "Skipped: a passage is already playing. Do not repeat anything. When your explanation of it ends, call read_passage with from=next.";

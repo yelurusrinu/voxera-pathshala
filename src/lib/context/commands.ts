@@ -17,7 +17,7 @@ export function asksToStart(text: string): boolean {
 }
 
 const STOP_WORDS = [
-  /^(please\s+)?(stop|pause|wait|enough|quiet|hold on|be quiet|shut up|that'?s enough)(\s+(it|now|please|reading|talking|there|a (second|minute|moment)))*$/i,
+  /^(please\s+)?(stop|pause|wait|enough|quiet|hold on|be quiet|shut up|that'?s enough)(\s+(it|now|please|reading|talking|teaching|explaining|there|a (second|minute|moment)))*$/i,
   /^(ok(ay)?|no|hey)\s+(stop|wait|pause|enough)(\s+(it|now|please|reading|talking))*$/i,
   /^(ఆపు|ఆపండి|ఆపేయ్|ఆపేయండి|ఆగు|ఆగండి|ఆగుము|చాలు|చాలండి)(\s+(ఇక|ఇప్పుడు|చదవడం))*$/,
   /^(ఇక\s+)?(ఆపు|ఆపండి|చాలు)$/,
@@ -50,6 +50,7 @@ const POLITE_GO_ON = /^(can|could|will|would) you (please )?(start|continue|go o
 
 export function isGoOn(text: string): boolean {
   const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
+  if (/\b(next|read|start)\s+(question|exercise|example|activity|page|chapter|lesson|\d)/i.test(said)) return false;
   if (POLITE_GO_ON.test(said) && !/\b(explain|why|what|how|again|meaning)\b/i.test(said)) return said.split(" ").length <= 14;
   if (!said || /\?|\b(explain|again|why|what|how|meaning|didn'?t|don'?t)\b|not clear|samajh nahi|అర్థం కాలేదు|समझ नहीं/i.test(text)) return false;
   return said.split(" ").length <= 8 && GO_ON.some((pattern) => pattern.test(said));
