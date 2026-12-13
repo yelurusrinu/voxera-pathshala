@@ -7,6 +7,7 @@ import {
   MAX_TURN_CHARS,
   buildInstructions,
   applyHeardLanguage,
+  spokenLanguage,
   buildStateNote,
   describePlace,
   normalizeLanguage,
@@ -441,5 +442,13 @@ describe("jumps do not count as reading", () => {
     expect(s.furthestRead).toBe(2);
     const chapter = { firstChunk: 0, lastChunk: 9 };
     expect(chapter.lastChunk <= s.furthestRead).toBe(false);
+  });
+});
+
+describe("mixed languages are spelled out", () => {
+  it("names the base language and script, and warns against drifting", () => {
+    expect(spokenLanguage("Tenglish")).toContain("Telugu mixed with English words, written in Telugu script, never drifting into Hindi");
+    expect(spokenLanguage("Hinglish")).toContain("never switching to another language");
+    expect(spokenLanguage("Tamil")).toBe("Tamil");
   });
 });

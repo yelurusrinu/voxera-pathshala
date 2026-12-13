@@ -477,10 +477,18 @@ export function describePosition(state: ReadingState, book: BookBrief): string {
     : "The listener has finished the book.";
 }
 
+// Gemini does not reliably know "Tenglish" or "Tanglish"; on its own the name let it drift into Hinglish mid-lesson.
+const driftWarning = (base: string) => (base === "Hindi" ? "never switching to another language" : "never drifting into Hindi, Hinglish or any other language");
+
+export function spokenLanguage(language: string): string {
+  const base = MIXED_BASE[language];
+  return base ? `${language}: ${base} mixed with English words, written in ${base} script, ${driftWarning(base)}` : language;
+}
+
 export function onlyLanguage(language: string, bookLanguage = "English"): string {
   const base = MIXED_BASE[language];
   if (base) {
-    return `Speak ${language}, the way Indian students really talk: everyday ${base} mixed with common English words such as school terms, science and maths words, numbers, and words like exam, doubt, simple and example. Write the whole reply in ${base} script, spelling the English words the way they sound, so the voice says them naturally. Keep each English word only where a student would actually say it in English.`;
+    return `Speak ${language}, the way Indian students really talk: everyday ${base} mixed with common English words such as school terms, science and maths words, numbers, and words like exam, doubt, simple and example. Write the whole reply in ${base} script, spelling the English words the way they sound, so the voice says them naturally. Keep each English word only where a student would actually say it in English. Stay in ${language} for the whole lesson, ${driftWarning(base)}.`;
   }
   if (language === "English") {
     return `Speak only natural, everyday English. Never read ${bookLanguage} words aloud: say the book's title and chapter titles by their English meaning, and say character and place names in plain English spelling (Harishchandra, Savitri, Hastinapura).`;

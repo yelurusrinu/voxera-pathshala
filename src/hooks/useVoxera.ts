@@ -52,6 +52,7 @@ import {
   type Drill,
   type DrillItem,
   STUDY_GREETING_CHOICES,
+  spokenLanguage,
 } from "@/lib/context/manager";
 import { advanceChapter, finishByReading } from "@/lib/context/progress";
 import { asksToStart, isGoOn, isNoise, isResetRequest, isStopRequest } from "@/lib/context/commands";
@@ -1203,7 +1204,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
           const language = ctxRef.current.language;
           if (name === "read_passage" && language && language !== currentBook.language && data.passages.length > 0) {
             const verse = data.result.is_verse === true ? `\n${VERSE_NOTE}` : "";
-            data.result = { ...data.result, note: `${retellRule(language, currentBook.language, currentBook.kind)}${verse}\nSpeak only ${language}. To go on afterwards, follow the interaction style.` };
+            data.result = { ...data.result, note: `${retellRule(language, currentBook.language, currentBook.kind)}${verse}\nSpeak only ${spokenLanguage(language)}. To go on afterwards, follow the interaction style.` };
           }
           const passage = data.passages[0];
           // Replayed recordings from earlier sessions changed the voice mid-lesson and repeated old readings.
