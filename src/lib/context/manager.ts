@@ -547,7 +547,8 @@ function stateLines(state: ContextState, book: BookBrief): string[] {
         ? "Spoiler guard is ON: do not reveal anything from beyond the reading position, even from your own knowledge of the book. If asked about later events, say it is ahead of where they are and offer to turn the guard off in settings."
         : "Spoiler guard is OFF: the whole book may be discussed.",
     study ? STUDY_CONTINUOUS : state.guided ? GUIDED : CONTINUOUS,
-    study && !state.answerLength ? STUDY_ANSWER : ANSWER_LENGTH[state.answerLength ?? "brief"],
+    // Every student is saved with "brief", whose "then stop" cut textbook explanations off mid-way.
+    study && state.answerLength !== "detailed" ? STUDY_ANSWER : ANSWER_LENGTH[state.answerLength ?? "brief"],
     PACE[state.pace ?? "normal"],
   ];
   if (state.level) lines.push(`Explanation level: ${(study ? STUDY_LEVEL_TEXT : LEVEL_TEXT)[state.level]}`);

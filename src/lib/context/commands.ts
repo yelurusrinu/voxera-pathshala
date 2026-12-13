@@ -31,7 +31,7 @@ export function isStopRequest(text: string): boolean {
 
 const GO_ON = [
   /^(yes|yeah|ok(ay)?|sure|fine|got it|understood|clear)\b/i,
-  /\b(go on|carry on|continue|keep (going|reading)|read on|read more|move on|next|go ahead|resume|proceed|start|start reading|start again|where (we|i) (stopped|left( off)?)|(please )?read( (it|the next|now))?)\b/i,
+  /\b(go on|carry on|continue|keep (going|reading)|read on|read more|move on|next|go ahead|resume|proceed|start|start reading|start again|where (we|i) (have )?(stopped|left( off)?)|(please )?read( (it|the next|now))?)\b/i,
   /^(haan|ha|haa|sari|avunu|chalo|aage)\b/i,
   /ముందుకు|కొనసాగించ|కొనసాగండి|చదువు|చదవండి|సరే|అవును|అర్థమైంది|चलो|आगे|जारी|पढ़ो|पढ़िए|पढ़ें|शुरू करो|हाँ|हां|ठीक है|समझ गया|समझ गई/,
 ];
@@ -42,11 +42,15 @@ export function isNoise(text: string): boolean {
   const words = text.trim().replace(/[.!,।]+/g, " ").split(/\s+/).filter(Boolean);
   if (words.length === 0 || /\?/.test(text)) return false;
   if (words.length <= 2 && words.every((w) => ACKNOWLEDGE.test(w))) return true;
+  if (words.length === 1 && /[à-ÿ]/i.test(words[0])) return true;
   return words.length === 1 && /^[a-z]{1,3}$/i.test(words[0]) && !isGoOn(text) && !/^(why|how|wha|no|yes|ruk|aur|kya)$/i.test(words[0]);
 }
 
+const POLITE_GO_ON = /^(can|could|will|would) you (please )?(start|continue|go on|carry on|resume|teach)\b/i;
+
 export function isGoOn(text: string): boolean {
   const said = text.trim().replace(/[.!?,।]+/g, " ").replace(/\s+/g, " ").trim();
+  if (POLITE_GO_ON.test(said) && !/\b(explain|why|what|how|again|meaning)\b/i.test(said)) return said.split(" ").length <= 14;
   if (!said || /\?|\b(explain|again|why|what|how|meaning|didn'?t|don'?t)\b|not clear|samajh nahi|అర్థం కాలేదు|समझ नहीं/i.test(text)) return false;
   return said.split(" ").length <= 8 && GO_ON.some((pattern) => pattern.test(said));
 }

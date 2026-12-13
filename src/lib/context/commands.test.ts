@@ -69,7 +69,7 @@ describe("whiteboard instructions", () => {
 
 describe("go on after a doubt", () => {
   it("hears a wish to carry on reading", () => {
-    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it", "కొనసాగించండి", "చదవండి", "जारी रखो", "पढ़ो", "Please read", "Proceed", "Go on, show me", "Okay, now show me the next one", "start from where we stopped", "Start from where we are", "resume where I left off"]) {
+    for (const said of ["Go on", "Yes, continue.", "ok next", "Carry on please", "ముందుకు", "సరే", "आगे पढ़ो", "haan chalo", "Got it", "కొనసాగించండి", "చదవండి", "जारी रखो", "पढ़ो", "Please read", "Proceed", "Go on, show me", "Okay, now show me the next one", "start from where we stopped", "Start from where we are", "resume where I left off", "Can you start the lesson where we have left?", "Could you please continue?"]) {
       expect(isGoOn(said), said).toBe(true);
     }
   });
@@ -83,7 +83,7 @@ describe("go on after a doubt", () => {
 
 describe("isNoise", () => {
   it("treats a lone stray word as noise", () => {
-    for (const t of ["at", "the", "Hmm.", "ok", "Okay okay", "accha", "సరే"]) expect(isNoise(t)).toBe(true);
+    for (const t of ["at", "the", "tétine", "Hmm.", "ok", "Okay okay", "accha", "సరే"]) expect(isNoise(t)).toBe(true);
   });
   it("keeps real requests and commands", () => {
     for (const t of ["Why?", "continue", "stop", "explain this part", "What is a reaction", "matlab", "ruko", "Meaning", "simpler", "చెప్పు", "मतलब", "Photosynthesis"]) expect(isNoise(t)).toBe(false);
