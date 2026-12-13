@@ -1435,6 +1435,24 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
 
   useEffect(() => teardown, [teardown]);
 
+  // A lesson left running in another tab talked over the new one; only the newest lesson keeps its voice.
+  const lessonChannel = useRef<BroadcastChannel | null>(null);
+  const [lessonId] = useState(() => crypto.randomUUID());
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("voxera:voice-lesson");
+    channel.onmessage = (e: MessageEvent<{ from?: string }>) => {
+      if (e.data?.from === lessonId || !transportRef.current) return;
+      stop();
+      setNotice("This lesson stopped because you started one in another tab or window.");
+    };
+    lessonChannel.current = channel;
+    return () => {
+      channel.close();
+      lessonChannel.current = null;
+    };
+  }, [lessonId, stop]);
+
   useEffect(() => {
     const save = () => noteInterruption(true);
     window.addEventListener("pagehide", save);
@@ -1669,6 +1687,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
           return;
         }
         transportRef.current = transport;
+        lessonChannel.current?.postMessage({ from: lessonId });
         endNarration();
         sessionVoice.current = grant.voice;
         readsSinceListener.current = 0;
@@ -1691,7 +1710,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         setError(err instanceof Error ? err.message : "Could not start a voice session.");
       }
     },
-    [endNarration, submitText, teardown, withCarryover],
+    [endNarration, lessonId, submitText, teardown, withCarryover],
   );
 
   const sendText = useCallback(
