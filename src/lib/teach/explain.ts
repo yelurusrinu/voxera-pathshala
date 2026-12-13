@@ -1,5 +1,5 @@
 import type { Board } from "@/lib/board/types";
-import { jsonIn } from "@/lib/ollama";
+import { jsonIn } from "@/lib/jsonIn";
 import { offlineBookBoard, offlineMathBoard } from "./fallback";
 import { normaliseBoard, offlineChemBoard } from "./whiteboard";
 

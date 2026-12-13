@@ -2,7 +2,7 @@ import { nextStart } from "./book/tools";
 import type { Chapter } from "./book/types";
 import type { QuizItem } from "./book/notes";
 import { currentLesson, isDrillActive, toRevise, type BookBrief, type CheckResult, type ContextState, type Drill, type DrillItem, type DrillKind } from "./context/manager";
-import { jsonIn } from "./ollama";
+import { jsonIn } from "./jsonIn";
 
 const TELUGU_ORDINALS: Record<string, number> = {
   ఒకటో: 1, రెండో: 2, మూడో: 3, నాలుగో: 4, ఐదో: 5, ఆరో: 6, ఏడో: 7, ఎనిమిదో: 8, తొమ్మిదో: 9, పదో: 10,

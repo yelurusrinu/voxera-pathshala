@@ -1,7 +1,8 @@
 import { loadBook } from "@/lib/book/store";
 import type { Book } from "@/lib/book/types";
 import { cleanNotes, fillNotes, notesLines, parseNumbered } from "@/lib/book/notes";
-import { complete, jsonIn } from "@/lib/ollama";
+import { jsonIn } from "@/lib/jsonIn";
+import { complete } from "@/lib/ollama";
 import { readJson } from "@/lib/server/body";
 import { crossOrigin, requireUser, sameOrigin } from "@/lib/server/session";
 import { refund, spend } from "@/lib/server/usage";

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { generateWithFallback, geminiTextReady, textOf, type GeminiResponse } from "@/lib/gemini";
-import { jsonIn } from "@/lib/ollama";
+import { jsonIn } from "@/lib/jsonIn";
 import { chapterFile, readCached } from "@/lib/ncert/fetch";
 import { GEMINI_TEXT_MODEL } from "@/lib/realtime/config";
 import { checkArithmetic, compile, texToExpr } from "./check";
