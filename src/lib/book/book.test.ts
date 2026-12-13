@@ -81,6 +81,13 @@ describe("search", () => {
 });
 
 describe("search_book tool", () => {
+  it("finds an equation by its number", () => {
+    const chunks = book.chunks.map((c, i) => (i === 3 ? { ...c, text: `${c.text} Fe + H2O → Fe3O4 + H2 (1.5)` } : c));
+    const numbered = { ...deps, book: { ...book, chunks } };
+    const out = searchBook(numbered, { query: "equation 1.5", scope: "whole_book" }, state({ spoilerGuard: false }));
+    expect(out.passages[0]?.chunkIndex).toBe(3);
+  });
+
   it("returns no passages when the guard is on and nothing has been read", () => {
     const out = searchBook(deps, { query: "Cheshire Cat", scope: "whole_book" }, state());
     expect(out.passages).toEqual([]);

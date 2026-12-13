@@ -8,8 +8,8 @@ export function ChalkTable({ head, rows, note }: { head: string[]; rows: string[
       <table className="wb-table w-full border-collapse text-lg">
         <thead>
           <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="border-b border-[var(--wb-chalk-dim)] px-3 py-2 text-left text-sm font-semibold uppercase tracking-wide text-[var(--wb-chalk-dim)]">
+            {head.map((h, i) => (
+              <th key={i} scope="col" className="border-b border-[var(--wb-chalk-dim)] px-3 py-2 text-left text-sm font-semibold uppercase tracking-wide text-[var(--wb-chalk-dim)]">
                 {h}
               </th>
             ))}

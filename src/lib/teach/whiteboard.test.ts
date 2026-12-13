@@ -216,3 +216,18 @@ describe("step-by-step balancing", () => {
     expect(n.dropped.length).toBe(1);
   });
 });
+
+describe("atom count tables", () => {
+  it("keeps a table sent with kind text", () => {
+    const n = normaliseBoard(
+      { lines: [{ kind: "text", say: "Count the atoms.", table: { head: ["Element", "LHS", "RHS"], rows: [["Fe", "1", "3"], ["O", "1", "4"]] } }] },
+      { source: "tutor", bookId: "b", chapter: 0 },
+    );
+    expect(n.board?.lines[0].kind).toBe("table");
+    expect(n.board?.lines[0].table?.rows.length).toBe(2);
+  });
+  it("keeps numbers and tables without a head", () => {
+    const n = normaliseBoard({ lines: [{ kind: "table", say: "Atoms.", table: { rows: [["Fe", 1, 3]] } }] }, { source: "tutor", bookId: "b", chapter: 0 });
+    expect(n.board?.lines[0].table?.rows[0]).toEqual(["Fe", "1", "3"]);
+  });
+});

@@ -171,16 +171,24 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         title: { type: "string", description: "Short title, for example Example 3 or Rusting of iron." },
         lines: {
           type: "array",
-          description: "Two to ten short lines, one key point or step each, in teaching order. A maths problem must use this order: label with the question; text \"Given: … To find: …\"; math line with the rule or formula; math line substituting the numbers; one math line per operation; the answer; a check line. A reaction must use this order: chem word equation; chem skeletal equation (say it is unbalanced); text atom count for each side; then one text line per fix (which atom is short, what number goes in front, reason in why) followed by the chem line after that fix; finally the balanced chem line and a text line with the reaction type. Give a why on every step that needs a reason.",
+          description: "Two to ten short lines, one key point or step each, in teaching order. A maths problem must use this order: label with the question; text \"Given: … To find: …\"; math line with the rule or formula; math line substituting the numbers; one math line per operation; the answer; a check line. A reaction must use this order: chem word equation; chem skeletal equation (say it is unbalanced); a table line counting atoms (head Element, Reactants (LHS), Products (RHS); one row per element); then one text line per fix (which atom is short, what number goes in front, reason in why) followed by the chem line after that fix; finally the balanced chem line and a text line with the reaction type. Give a why on every step that needs a reason. When the book shows its own steps (Step I, Step II…), follow the book's order and show the same intermediate equations it shows. Equations and formulas always go in chem or math lines, never as words in a text line.",
           items: {
             type: "object",
             properties: {
-              kind: { type: "string", enum: ["math", "chem", "text", "label"] },
+              kind: { type: "string", enum: ["math", "chem", "text", "label", "table"] },
               tex: { type: "string", description: "LaTeX for a math line, one step, for example 2x + 3 = 11." },
               chem: { type: "string", description: "Plain chemical equation for a chem line in English letters joined with + and ->, for example 3Fe + 4H2O -> Fe3O4 + 4H2 or Magnesium + Oxygen -> Magnesium oxide." },
               text: { type: "string", description: "Words for a text or label line, at most twelve words." },
               say: { type: "string", description: "Exactly what you will say aloud while this line appears, in the language you are speaking." },
               why: { type: "string", description: "One sentence on why this step is done, if it needs a reason." },
+              table: {
+                type: "object",
+                description: "For a table line, for example an atom count: head is the column titles, rows the cells.",
+                properties: {
+                  head: { type: "array", items: { type: "string" } },
+                  rows: { type: "array", items: { type: "array", items: { type: "string" } } },
+                },
+              },
             },
             required: ["kind", "say"],
           },

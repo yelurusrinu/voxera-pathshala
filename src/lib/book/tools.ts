@@ -42,6 +42,17 @@ function toPassage(book: Book, i: number): Passage {
   };
 }
 
+// The word search splits "1.5" into "1" and "5", so "check equation 1.5" found nothing.
+function numberedPassages(book: Book, query: string, maxChunk?: number): Passage[] {
+  const label = query.match(/\b(\d{1,2}\.\d{1,2})\b/)?.[1];
+  if (!label) return [];
+  const mark = `(${label})`;
+  return book.chunks
+    .filter((c) => c.text.includes(mark) && (maxChunk === undefined || c.index <= maxChunk))
+    .slice(0, 2)
+    .map((c) => toPassage(book, c.index));
+}
+
 function forModel(p: Passage) {
   return { passage: p.chunkIndex + 1, chapter: p.chapterTitle, text: p.text };
 }
@@ -63,11 +74,13 @@ export function searchBook(
     };
   }
 
-  const passages = search(index, args.query, {
+  const found = search(index, args.query, {
     limit: typeof args.limit === "number" ? Math.max(1, Math.min(20, Math.floor(args.limit))) : 4,
     maxChunkIndex: bounded ? state.furthestRead : undefined,
     chapterIndex: args.chapter ? args.chapter - 1 : undefined,
   });
+  const numbered = numberedPassages(book, args.query, bounded ? state.furthestRead : undefined);
+  const passages = [...numbered, ...found.filter((p) => !numbered.some((n) => n.chunkIndex === p.chunkIndex))].slice(0, Math.max(found.length, numbered.length));
 
   return {
     result: {

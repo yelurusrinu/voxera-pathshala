@@ -36,18 +36,18 @@ const str = (v: unknown, max: number): string | undefined => {
 function table(v: unknown): BoardLine["table"] | undefined {
   if (!v || typeof v !== "object") return undefined;
   const t = v as { head?: unknown; rows?: unknown };
-  const head = Array.isArray(t.head) ? t.head.slice(0, 6).map((h) => str(h, 40) ?? "") : [];
+  const head = Array.isArray(t.head) ? t.head.slice(0, 6).map((h) => str(typeof h === "number" ? String(h) : h, 40) ?? "") : [];
   const rows = Array.isArray(t.rows)
     ? t.rows
         .filter(Array.isArray)
         .slice(0, 8)
-        .map((r: unknown[]) => r.slice(0, 6).map((c) => str(c, 60) ?? ""))
+        .map((r: unknown[]) => r.slice(0, 6).map((c) => str(typeof c === "number" ? String(c) : c, 60) ?? ""))
     : [];
   return head.length || rows.length ? { head, rows } : undefined;
 }
 
 export function shownText(line: BoardLine): string {
-  return line.tex ?? line.chem ?? line.text ?? (line.table ? line.table.head.join(" | ") : "");
+  return line.tex ?? line.chem ?? line.text ?? (line.table ? (line.table.head.join(" | ") || (line.table.rows[0] ?? []).join(" | ")) : "");
 }
 
 const SKELETAL = /\b(?:unbalanced|skeletal|not (?:yet )?balanced|before balancing)\b|असंतुलित|కంకాళ|అసమతుల్య|ಅಸಮತೋಲ|ಅಸಂತುಲಿತ|சமநிலையற்ற|சமன்செய்யப்படாத|അസന്തുലിത|সমতাবিহীন|অসমতুল|અસંતુલિત|ਅਸੰਤੁਲਿਤ/i;
@@ -125,7 +125,8 @@ export function captionBoard(caption: string, meta: Omit<BoardMeta, "source">, t
 function readLine(raw: unknown): BoardLine | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const kind = (KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as Kind) : r.chem ? "chem" : r.tex ? "math" : "text";
+  const tableOnly = r.table && typeof r.table === "object" && !str(r.text, 300);
+  const kind = tableOnly ? "table" : (KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as Kind) : r.chem ? "chem" : r.tex ? "math" : "text";
   const text = str(r.text, 300);
   const line: BoardLine = { id: "", kind };
   if (kind === "math") line.tex = str(r.tex, 300) ?? text;
