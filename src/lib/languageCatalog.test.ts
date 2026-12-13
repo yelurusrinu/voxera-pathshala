@@ -19,3 +19,11 @@ describe("language catalog", () => {
     expect(findCatalogLanguage("kannada")?.code).toBe("kn");
   });
 });
+
+describe("language order", () => {
+  it("lists Indian languages straight after English and the mixed ones", () => {
+    const names = engineLanguages("gemini").map((l) => l.name);
+    expect(names.slice(0, 6)).toEqual(["English", "Tenglish", "Hinglish", "Hindi", "Telugu", "Tamil"]);
+    expect(names.indexOf("Afrikaans")).toBeGreaterThan(names.indexOf("Urdu"));
+  });
+});

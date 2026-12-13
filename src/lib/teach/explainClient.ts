@@ -7,7 +7,7 @@ export interface Explained {
   fallback?: boolean;
 }
 
-export async function askExplain(input: { bookId: string; chapter: number; question: string; context?: string }): Promise<Explained | { error: string }> {
+export async function askExplain(input: { bookId: string; chapter: number; question: string; context?: string; language?: string }): Promise<Explained | { error: string }> {
   try {
     const res = await fetch("/api/teach/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
     const data = (await res.json().catch(() => null)) as (Explained & { error?: string }) | null;

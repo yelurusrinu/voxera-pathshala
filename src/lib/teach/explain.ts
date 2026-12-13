@@ -18,6 +18,7 @@ export interface ExplainInput {
   chapter: number;
   question: string;
   context?: string;
+  language?: string;
   mode: "lesson" | "test";
 }
 
@@ -63,7 +64,8 @@ export function readExplainBody(raw: unknown): Omit<ExplainInput, "mode"> | stri
   if (!question || question.length > 1000) return "Please type a doubt of up to 1000 characters.";
   if (b.context !== undefined && typeof b.context !== "string") return "Invalid context.";
   const context = typeof b.context === "string" ? b.context.trim().slice(0, 2000) : "";
-  return { bookId: b.bookId, chapter: b.chapter as number, question, ...(context ? { context } : {}) };
+  const language = typeof b.language === "string" && /^[\p{L}\p{M} ()+-]{2,40}$/u.test(b.language.trim()) ? b.language.trim() : "";
+  return { bookId: b.bookId, chapter: b.chapter as number, question, ...(context ? { context } : {}), ...(language ? { language } : {}) };
 }
 
 const LINE_SCHEMA = {
@@ -100,7 +102,7 @@ export function explainPrompt(input: ExplainInput, lesson = "", grade?: number |
       : "Answer the doubt directly, then explain why.";
   return [
     `You are a kind, clear NCERT teacher in India explaining to ${level}. ${rule}`,
-    "Write the answer in plain, warm words, at most 120 words. Use the same language as the doubt.",
+    `Write the answer in plain, warm words, at most 120 words. ${input.language ? `Write the answer and every board line's text and say in ${input.language}, whatever language the doubt is in.` : "Use the same language as the doubt."}`,
     "If the idea needs a formula, a chemical equation or a worked step, also fill board: a short title and 2 to 8 short lines.",
     "Board line kinds: math (tex = LaTeX, one step per line), chem (chem = plain equation like 2H2 + O2 -> 2H2O), text or label (text). Each line has say = what a teacher says while writing it, and why when the step needs a reason.",
     "Every number and equation on the board must be correct and checked. If you show an unbalanced skeletal equation, its say must contain the word unbalanced.",

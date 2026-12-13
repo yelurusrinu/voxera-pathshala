@@ -447,7 +447,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
       const passage = b.chunks[speakingRef.current?.chunk ?? state.position]?.text;
       const context = inTest ? `Test question: ${drill.items[drill.next]?.q ?? ""}` : (passageContext ?? passage)?.slice(0, 1500);
       setDoubtReply({ question: clean, mode, status: "loading", text: "" });
-      const out = await askExplain({ bookId: b.id, chapter: chapterNumber(b, chapterIndex), question: clean, context });
+      const out = await askExplain({ bookId: b.id, chapter: chapterNumber(b, chapterIndex), question: clean, context, language: state.language ?? undefined });
       if ("error" in out) {
         setDoubtReply({ question: clean, mode, status: "error", text: out.error });
         return;

@@ -36,10 +36,13 @@ export const MIXED_LANGUAGES: CatalogLanguage[] = [
   { code: "hi", name: "Hinglish", native: "Hinglish · हिन्दी + English" },
 ];
 
+const FIRST = "en hi te ta kn ml mr bn gu pa or as ur".split(" ");
+const rank = (code: string) => (FIRST.includes(code) ? FIRST.indexOf(code) : FIRST.length);
+
 export function engineLanguages(provider: Provider): CatalogLanguage[] {
   const plain = ENGINE_LANGUAGE_CODES[provider]
     .map(catalogLanguage)
-    .sort((a, b) => (a.code === "en" ? -1 : b.code === "en" ? 1 : a.name.localeCompare(b.name)));
+    .sort((a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name));
   const mixed = MIXED_LANGUAGES.filter((m) => ENGINE_LANGUAGE_CODES[provider].includes(m.code));
   return [plain[0], ...mixed, ...plain.slice(1)];
 }
