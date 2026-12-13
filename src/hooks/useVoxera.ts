@@ -752,7 +752,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
     (n: Narration, end: number) => {
       const chunks = recordedRef.current.get(n.id) ?? [];
       recordedRef.current.delete(n.id);
-      if (!n.savable || n.start !== 0 || chunks.length === 0) return;
+      if (!n.savable || n.start !== 0 || chunks.length === 0 || bookRef.current.kind === "textbook") return;
       const pieces = piecesRef.current.filter((p) => p.at >= n.base - 0.15 && p.at < end);
       const said = spokenWords(pieces, CHARS_PER_SECOND);
       const mapped = alignWords(said, n.words);
@@ -1198,7 +1198,8 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
             data.result = { ...data.result, note: `${retellRule(language, currentBook.language, currentBook.kind)}${verse}\nSpeak only ${language}. To go on afterwards, follow the interaction style.` };
           }
           const passage = data.passages[0];
-          if (name === "read_passage" && passage && (data.start ?? 0) === 0) {
+          // Replayed recordings from earlier sessions changed the voice mid-lesson and repeated old readings.
+          if (name === "read_passage" && passage && (data.start ?? 0) === 0 && currentBook.kind !== "textbook") {
             const saved = await loadRecording(recordingKeyFor(passage.chunkIndex, recordingLanguage()));
             if (saved && narrationsRef.current.length === 0 && !overtaken() && replayRecording(passage.chunkIndex, saved)) {
               setNarrating(true);
@@ -1788,7 +1789,7 @@ export function useVoxera(book: Book, provider: Provider, preferredLanguage: str
         if (action !== "read" && bookRef.current.kind === "textbook") closeGate(true);
       };
       const transport = transportRef.current;
-      if (action !== "read" || from !== 0 || !transport) {
+      if (action !== "read" || from !== 0 || !transport || bookRef.current.kind === "textbook") {
         ask();
         return;
       }

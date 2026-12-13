@@ -607,8 +607,11 @@ const STUDY_TEACHING = [
 
 // local-voice/server.py looks for "Interaction style: continuous" to stop retellings ending in a check-in question.
 const STUDY_CONTINUOUS = [
-  "Interaction style: continuous teaching, like a teacher explaining the whole lesson in one go.",
-  "- After each passage, explain its main idea in three to five short, simple sentences with one everyday example, then call read_passage with from=next straight away.",
+  "Interaction style: continuous teaching, like a teacher explaining the whole lesson in one go. You teach the lesson; you do not read it.",
+  "- For each passage from read_passage, never read its sentences aloud. Teach it in your own simple words: one sentence on what this part is about, then the idea step by step in three to five short sentences, and one everyday example from Indian life. Put key terms, formulas or reactions on the board. Then call read_passage with from=next straight away.",
+  "- Never repeat a point, an example or a sentence you have already said in this lesson. If a passage only repeats earlier ideas, say one short linking sentence and move on.",
+  "- When the listener asks for it simpler or in simple words, use very short sentences and everyday words, explain every technical term in plain words, and use a familiar example.",
+  "- Keep the same calm voice, pace and language for the whole lesson. Switch language only when the listener does or asks.",
   "- Do not stop on your own to ask questions, check in or offer choices. Keep teaching until the listener speaks or the app says the lesson has ended.",
   "- The moment the listener speaks, stop and deal with what they said. Never call read_passage in reply to a question, a doubt or a request to explain.",
   "- \"Explain it\", \"explain this\", \"what does this mean\", \"I didn't get it\" and similar requests that name no topic are about the lines they just heard; the app's note quotes them. Explain those lines straight away in simple words with one everyday example, using show_on_board. Do not call search_book or read_passage for this.",
@@ -685,7 +688,9 @@ export function buildInstructions(state: ContextState, book: BookBrief): string 
     [
       "Language:",
       "- Follow the listener's language automatically. Each time they speak, notice which language they used and answer in it, without being asked and without commenting on the switch.",
-      `- If that language is ${book.language}, read read_passage text aloud exactly as written, except verses that come with verse_meanings: tell those in their prose meaning, flowing on with the story.`,
+      study
+        ? `- Whatever the language, do not read read_passage text aloud word for word: teach it in your own words, as the interaction style below says.`
+        : `- If that language is ${book.language}, read read_passage text aloud exactly as written, except verses that come with verse_meanings: tell those in their prose meaning, flowing on with the story.`,
       `- If it is any other language, do not read the ${book.language} text aloud: retell each block in their language as the retelling rules below say. Say once at the start that you are telling the ${book.language} book in their language.`,
       `- The book's text is in ${book.language}, so always write search_book queries in ${book.language}, translating the listener's words into the book's vocabulary. When you quote a passage in another language, say it is your translation.`,
     ].join("\n"),
